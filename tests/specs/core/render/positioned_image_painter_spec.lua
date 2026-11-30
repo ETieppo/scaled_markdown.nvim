@@ -43,6 +43,23 @@ local function place_image(row)
 end
 
 ---@return string[]
+local function capture_editor_commands()
+  ---@type string[]
+  local commands = {}
+  local original_cmd = vim.cmd
+  stub.replace(
+    vim,
+    'cmd',
+    setmetatable({}, {
+      __index = original_cmd,
+      ---@param command string
+      __call = function(_, command) commands[#commands + 1] = command end,
+    })
+  )
+  return commands
+end
+
+---@return string[]
 local function capture_terminal_output()
   ---@type string[]
   local sent = {}
@@ -141,4 +158,28 @@ spec.describe('positioned image painter', function()
       expect.equal(#sent, 2, 'requested repaint')
     end
   )
+
+  spec.it('paints added images without clearing the screen', function()
+    capture_terminal_output()
+    stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)
+    place_image(2)
+    positioned_image_painter.paint()
+    local commands = capture_editor_commands()
+    place_image(10)
+    positioned_image_painter.paint()
+    expect.deep_equal(commands, {}, 'no clear')
+  end)
+
+  spec.it('clears the screen once when a painted image is dropped', function()
+    capture_terminal_output()
+    stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)
+    local buf = place_image(2)
+    place_image(10)
+    positioned_image_painter.paint()
+    local commands = capture_editor_commands()
+    image_placement_registry.clear(buf)
+    place_image(10)
+    positioned_image_painter.paint()
+    expect.deep_equal(commands, { 'mode' }, 'cleared once')
+  end)
 end)

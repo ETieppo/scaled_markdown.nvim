@@ -21,12 +21,14 @@ local CLEAR_AND_REDRAW_COMMAND = 'mode'
 local positioned_image_painter = {}
 
 local painted_signature = EMPTY_SIGNATURE
+---@type table<string, boolean>
+local painted_entries = {}
 local is_paint_scheduled = false
 local needs_repaint = false
 
 ---@param screen_placements ScreenImagePlacementProps[]
----@return string
-local function build_signature(screen_placements)
+---@return string[]
+local function build_entries(screen_placements)
   ---@type string[]
   local entries = {}
   for index, screen_placement in ipairs(screen_placements) do
@@ -36,7 +38,29 @@ local function build_signature(screen_placements)
       screen_placement.screen_col
     )
   end
-  return table.concat(entries, SIGNATURE_SEPARATOR)
+  return entries
+end
+
+---@param entries string[]
+---@return boolean
+local function drops_painted_entry(entries)
+  ---@type table<string, boolean>
+  local is_kept = {}
+  for _, entry in ipairs(entries) do
+    is_kept[entry] = true
+  end
+  for entry in pairs(painted_entries) do
+    if not is_kept[entry] then return true end
+  end
+  return false
+end
+
+---@param entries string[]
+local function remember_painted(entries)
+  painted_entries = {}
+  for _, entry in ipairs(entries) do
+    painted_entries[entry] = true
+  end
 end
 
 ---@param screen_placements ScreenImagePlacementProps[]
@@ -61,21 +85,20 @@ end
 
 function positioned_image_painter.paint()
   if terminal_capability.protocol() ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
-    painted_signature = EMPTY_SIGNATURE
-    needs_repaint = false
+    positioned_image_painter.reset()
     return
   end
   local screen_placements = screen_image_geometry.collect()
-  local signature = build_signature(screen_placements)
+  local entries = build_entries(screen_placements)
+  local signature = table.concat(entries, SIGNATURE_SEPARATOR)
   if signature == painted_signature and not needs_repaint then return end
-  if
-    painted_signature ~= EMPTY_SIGNATURE and signature ~= painted_signature
-  then
+  if drops_painted_entry(entries) then
     vim.cmd(CLEAR_AND_REDRAW_COMMAND)
   else
     vim.api.nvim__redraw { flush = true }
   end
   painted_signature = signature
+  remember_painted(entries)
   needs_repaint = false
   if #screen_placements == 0 then return end
   vim.api.nvim_ui_send(positioned_image_painter.build_output(screen_placements))
@@ -97,6 +120,7 @@ end
 
 function positioned_image_painter.reset()
   painted_signature = EMPTY_SIGNATURE
+  painted_entries = {}
   needs_repaint = false
 end
 

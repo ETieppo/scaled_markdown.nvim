@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local conceal_reader = require 'helpers.conceal_reader'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
@@ -13,19 +12,9 @@ local ICON_GROUP = 'ScaledMarkdownImageIcon'
 local IMAGE_COLUMN = 4
 local CUSTOM_ICON = '[img] '
 
----@param lines string[]
----@param mod_config? ImageConfigProps
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
-
 spec.describe('image render', function()
   spec.it('shows only the description behind an icon', function()
-    local buf = render { LINE }
+    local buf = plugin_session.render_only(MOD_NAME, { LINE })
     local mod_config = plugin_session.mod_config(MOD_NAME) --[[@as ImageConfigProps]]
     expect.equal(conceal_reader.visible_text(buf, 0), 'see A cat here', 'text')
     local icon = extmark_reader.find(buf, extmark_predicates.is_inline)
@@ -41,7 +30,11 @@ spec.describe('image render', function()
     'highlights the description',
     function()
       expect.equal(
-        conceal_reader.highlighted_text(render { LINE }, 0, DESCRIPTION_GROUP),
+        conceal_reader.highlighted_text(
+          plugin_session.render_only(MOD_NAME, { LINE }),
+          0,
+          DESCRIPTION_GROUP
+        ),
         'A cat',
         'description'
       )
@@ -52,7 +45,9 @@ spec.describe('image render', function()
     'skips images without a description',
     function()
       expect.equal(
-        #extmark_reader.list(render { '![](./cat.png)' }),
+        #extmark_reader.list(
+          plugin_session.render_only(MOD_NAME, { '![](./cat.png)' })
+        ),
         0,
         'nothing rendered'
       )
@@ -60,7 +55,11 @@ spec.describe('image render', function()
   )
 
   spec.it('uses the configured icon', function()
-    local buf = render({ LINE }, { icon = CUSTOM_ICON })
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { LINE },
+      { icon = CUSTOM_ICON }
+    )
     expect.equal(
       extmark_reader.find(buf, extmark_predicates.is_inline).details.virt_text[1][1],
       CUSTOM_ICON,
