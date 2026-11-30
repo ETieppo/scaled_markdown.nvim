@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -23,16 +22,6 @@ local INLINE_CODE_TABLE_LINES = {
   '| :--- | -----: |',
   '| alpha | `x = 1` and `y` |',
 }
-
----@param lines string[]
----@param mod_config? TableConfigProps
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
 
 ---@param buf integer
 ---@param row integer
@@ -75,7 +64,7 @@ end
 
 spec.describe('table render', function()
   spec.it('draws aligned cells between vertical borders', function()
-    local buf = render(TABLE_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, TABLE_LINES)
     expect.equal(
       row_text(buf, 0),
       '│ Name  │ Value │ Notes │',
@@ -92,7 +81,7 @@ spec.describe('table render', function()
     'turns the delimiter row into a grid separator',
     function()
       expect.equal(
-        row_text(render(TABLE_LINES), 1),
+        row_text(plugin_session.render_only(MOD_NAME, TABLE_LINES), 1),
         '├───────┼───────┼───────┤',
         'separator'
       )
@@ -100,13 +89,13 @@ spec.describe('table render', function()
   )
 
   spec.it('uses header and body cell groups', function()
-    local buf = render(TABLE_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, TABLE_LINES)
     expect.contains(row_groups(buf, 0), HEADER_GROUP, 'header group')
     expect.contains(row_groups(buf, 2), BODY_GROUP, 'body group')
   end)
 
   spec.it('adds top and bottom borders as virtual lines', function()
-    local buf = render(TABLE_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, TABLE_LINES)
     local top = extmark_reader.find(buf, extmark_predicates.virt_lines_above)
     local bottom = extmark_reader.find(buf, extmark_predicates.virt_lines_below)
     expect.equal(top.row, 0, 'top above header')
@@ -124,7 +113,8 @@ spec.describe('table render', function()
   end)
 
   spec.it('covers the whole source line of short rendered rows', function()
-    local buf = render(
+    local buf = plugin_session.render_only(
+      MOD_NAME,
       { WIDE_SOURCE_LINE, '| - | - |' },
       { cell_padding = 0, min_column_width = 1 }
     )
@@ -138,7 +128,7 @@ spec.describe('table render', function()
   end)
 
   spec.it('renders inline code in cells without backticks', function()
-    local buf = render(INLINE_CODE_TABLE_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, INLINE_CODE_TABLE_LINES)
     expect.equal(
       row_text(buf, 0),
       '│ Name  │        Code │',
@@ -150,7 +140,7 @@ spec.describe('table render', function()
   spec.it(
     'highlights inline code in cells with the inline code group',
     function()
-      local buf = render(INLINE_CODE_TABLE_LINES)
+      local buf = plugin_session.render_only(MOD_NAME, INLINE_CODE_TABLE_LINES)
       expect.deep_equal(
         chunk_texts_with_group(buf, 0, INLINE_CODE_GROUP),
         { 'Code' },

@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -27,13 +26,11 @@ local DEFAULT_ICON = '\u{F121} '
 ---@param extra_config? table<string, any>
 ---@return integer
 local function render(lines, extra_config)
-  plugin_session.start_with_only(
+  return plugin_session.render_only(
     MOD_NAME,
+    lines,
     vim.tbl_extend('force', { min_width = MIN_WIDTH }, extra_config or {})
   )
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
 end
 
 ---@param buf integer
@@ -199,21 +196,8 @@ spec.describe('code_block render', function()
   end)
 
   spec.it('continues the quote bar on borders inside quotes', function()
-    plugin_session.start()
-    ---@type table<string, ModConfigProps>
-    local mods_config = {}
-    for _, name in ipairs(plugin_session.mod_names()) do
-      mods_config[name] = {
-        enabled = name == MOD_NAME or name == QUOTE_MOD_NAME,
-      }
-    end
-    plugin_session.start {
-      renderer = 'plain',
-      reveal = { cursor_line = false, visual_selection = false },
-      mods = mods_config,
-    }
-    local buf = buffer_factory.from_lines(QUOTED_FENCED_LINES)
-    plugin_session.render(buf)
+    plugin_session.start_with_mods { MOD_NAME, QUOTE_MOD_NAME }
+    local buf = plugin_session.render_lines(QUOTED_FENCED_LINES)
     local bar = (
       plugin_session.mod_config(QUOTE_MOD_NAME) --[[@as QuoteConfigProps]]
     ).bar

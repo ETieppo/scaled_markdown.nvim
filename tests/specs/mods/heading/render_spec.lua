@@ -4,6 +4,7 @@ local expect = require 'harness.assertions'
 local extmark_reader = require 'helpers.extmark_reader'
 local fake_renderer = require 'helpers.fake_renderer'
 local plugin_session = require 'helpers.plugin_session'
+local scaled_markdown = require 'scaled_markdown'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 local text_art_service =
@@ -17,6 +18,11 @@ local DEEPLY_QUOTED_HEADING_COLUMN = 6
 local LONG_HEADING_SOURCE = '###### A very long heading source'
 local ART_FIRST_LINE_PATTERN = '^#+'
 local CURSOR_REVEAL = { cursor_line = true, visual_selection = false }
+local ATX_MARKER_PATTERN = '^#+%s*'
+---@type string[]
+local EDITED_HEADING_LINES = { '# Title', '', 'body' }
+---@type string[]
+local EDITED_SOURCES = { '# Title e', '# Title ed', '# Title edited' }
 
 ---@param buf integer
 ---@param row integer
@@ -38,8 +44,7 @@ spec.describe('heading render', function()
     spec.before_each(function() plugin_session.start_with_only(MOD_NAME) end)
 
     spec.it('overlays a single styled line on the heading row', function()
-      local buf = buffer_factory.from_lines { '# Title' }
-      plugin_session.render(buf)
+      local buf = plugin_session.render_lines { '# Title' }
       local overlay = overlay_on_row(buf, 0)
       expect.truthy(overlay, 'overlay extmark')
       expect.matches(
@@ -51,8 +56,7 @@ spec.describe('heading render', function()
     end)
 
     spec.it('pads the overlay to hide the whole source line', function()
-      local buf = buffer_factory.from_lines { LONG_HEADING_SOURCE }
-      plugin_session.render(buf)
+      local buf = plugin_session.render_lines { LONG_HEADING_SOURCE }
       expect.at_least(
         utf8_text.display_width(
           extmark_reader.virt_text_string(overlay_on_row(buf, 0).details)
@@ -63,8 +67,7 @@ spec.describe('heading render', function()
     end)
 
     spec.it('hides the setext underline line', function()
-      local buf = buffer_factory.from_lines { 'Title', '=====' }
-      plugin_session.render(buf)
+      local buf = plugin_session.render_lines { 'Title', '=====' }
       expect.truthy(
         extmark_reader.find(
           buf,
@@ -80,15 +83,13 @@ spec.describe('heading render', function()
     end)
 
     spec.it('renders nothing for empty headings', function()
-      local buf = buffer_factory.from_lines { '#', '', '##   ' }
-      plugin_session.render(buf)
+      local buf = plugin_session.render_lines { '#', '', '##   ' }
       expect.equal(#extmark_reader.list(buf), 0, 'no extmarks')
     end)
 
     spec.it('shows the source of a revealed single line heading', function()
       plugin_session.start_with_only(MOD_NAME, {}, { reveal = CURSOR_REVEAL })
-      local buf = buffer_factory.from_lines { '# Title' }
-      plugin_session.render(buf)
+      local buf = plugin_session.render_lines { '# Title' }
       expect.equal(#extmark_reader.list(buf), 0, 'single line heading revealed')
     end)
   end)
@@ -141,6 +142,50 @@ spec.describe('heading render', function()
         )
       end
     )
+
+    spec.it(
+      'reuses the drawn art while the revealed heading is edited',
+      function()
+        plugin_session.start_with_only(MOD_NAME, {}, {
+          renderer = RENDERER_ENUM.TOILET,
+          reveal = CURSOR_REVEAL,
+        })
+        local calls = fake_renderer.install(RENDERER_ENUM.TOILET, {})
+        local buf = buffer_factory.from_lines(EDITED_HEADING_LINES)
+        expect.truthy(plugin_session.render_until_settled(buf), 'settled')
+        local settled_call_count = #calls
+        for _, edited_source in ipairs(EDITED_SOURCES) do
+          vim.api.nvim_buf_set_lines(buf, 0, 1, false, { edited_source })
+          plugin_session.render_until_settled(buf)
+        end
+        expect.equal(#calls, settled_call_count, 'no render while revealed')
+        expect.equal(
+          #extmark_reader.on_row(buf, 0)[1].details.virt_lines,
+          fake_renderer.ART_HEIGHT - 1,
+          'height kept'
+        )
+        buffer_factory.move_cursor_away(buf)
+        plugin_session.render_until_settled(buf)
+        expect.equal(#calls, settled_call_count + 1, 'one render after leaving')
+        expect.equal(
+          calls[#calls].text,
+          EDITED_SOURCES[#EDITED_SOURCES]:gsub(ATX_MARKER_PATTERN, ''),
+          'final text rendered'
+        )
+      end
+    )
+
+    spec.it('drops the reused art once the renderer is plain', function()
+      plugin_session.start_with_only(MOD_NAME, {}, {
+        renderer = RENDERER_ENUM.TOILET,
+        reveal = CURSOR_REVEAL,
+      })
+      local buf = buffer_factory.from_lines(EDITED_HEADING_LINES)
+      plugin_session.render_until_settled(buf)
+      scaled_markdown.set_renderer(RENDERER_ENUM.PLAIN)
+      plugin_session.render(buf)
+      expect.deep_equal(extmark_reader.on_row(buf, 0), {}, 'source only')
+    end)
 
     spec.it(
       'requests art at least one column wide in narrow windows',

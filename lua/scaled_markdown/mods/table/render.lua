@@ -8,6 +8,8 @@ local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
 local table_highlight = require 'scaled_markdown.mods.table.highlight'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@alias LeadingWidthFunctionProps fun(free_width: integer): integer
 
@@ -114,16 +116,6 @@ local function build_row_chunks(row_dto, table_dto, padded_widths, context_dto)
   )
 end
 
----@param chunks [string, string][]
----@return integer
-local function measure_chunks(chunks)
-  local width = 0
-  for _, chunk in ipairs(chunks) do
-    width = width + utf8_text.display_width(chunk[1])
-  end
-  return width
-end
-
 ---@param row_dto TableRowProps
 ---@param chunks [string, string][]
 ---@param table_dto TableProps
@@ -131,7 +123,8 @@ end
 local function overlay_row(row_dto, chunks, table_dto, context_dto)
   local source_width = utf8_text.display_width(context_dto.line_at(row_dto.row))
     - table_dto.left_col
-  local uncovered_width = source_width - measure_chunks(chunks)
+  local uncovered_width = source_width
+    - virtual_text_chunks.measure_width(chunks)
   if uncovered_width > 0 then
     chunks[#chunks + 1] =
       { string.rep(' ', uncovered_width), CORE_CONSTANTS.PADDING_HIGHLIGHT }

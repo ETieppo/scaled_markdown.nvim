@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
@@ -15,16 +14,6 @@ local CUSTOM_CHARACTER = '='
 ---@type string[]
 local BREAK_MARKERS = { '***', '___', '- - -' }
 
----@param lines string[]
----@param mod_config? ThematicBreakConfigProps
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
-
 ---@param buf integer
 ---@return string
 local function rendered_line(buf)
@@ -34,7 +23,7 @@ end
 
 spec.describe('thematic_break render', function()
   spec.it('draws a line across the whole text area', function()
-    local line = rendered_line(render(LINES))
+    local line = rendered_line(plugin_session.render_only(MOD_NAME, LINES))
     local line_width = utf8_text.display_width(line)
     expect.equal(line_width, window_geometry.text_area_width(0), 'full width')
     expect.equal(line, string.rep(DEFAULT_CHARACTER, line_width), 'characters')
@@ -42,7 +31,7 @@ spec.describe('thematic_break render', function()
 
   spec.it('accepts every thematic break marker', function()
     for _, marker in ipairs(BREAK_MARKERS) do
-      local buf = render { 'above', '', marker }
+      local buf = plugin_session.render_only(MOD_NAME, { 'above', '', marker })
       expect.equal(
         #extmark_reader.on_row(buf, BREAK_ROW),
         1,
@@ -55,7 +44,13 @@ spec.describe('thematic_break render', function()
     'uses the configured character',
     function()
       expect.matches(
-        rendered_line(render(LINES, { character = CUSTOM_CHARACTER })),
+        rendered_line(
+          plugin_session.render_only(
+            MOD_NAME,
+            LINES,
+            { character = CUSTOM_CHARACTER }
+          )
+        ),
         '^' .. CUSTOM_CHARACTER .. '+$',
         'custom character'
       )

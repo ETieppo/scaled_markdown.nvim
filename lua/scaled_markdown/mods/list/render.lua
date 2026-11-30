@@ -1,3 +1,5 @@
+local highlighted_range =
+  require 'scaled_markdown.core.render.highlighted_range'
 local LIST_CAPTURE_ENUM = require 'scaled_markdown.mods.list.list_capture_enum'
 local list_highlight = require 'scaled_markdown.mods.list.highlight'
 
@@ -48,11 +50,14 @@ function list_render.render(capture_dto, mod_context_dto)
     render_bullet(capture_dto, context_dto)
     return
   end
-  context_dto.writer.set_extmark(capture_dto.start_row, capture_dto.start_col, {
-    end_row = capture_dto.end_row,
-    end_col = capture_dto.end_col,
-    hl_group = list_highlight.GROUPS.ORDERED,
-  })
+  highlighted_range.apply(
+    context_dto.writer,
+    capture_dto.start_row,
+    capture_dto.start_col,
+    capture_dto.end_row,
+    capture_dto.end_col,
+    list_highlight.GROUPS.ORDERED
+  )
 end
 
 return list_render

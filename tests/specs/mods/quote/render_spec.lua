@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -12,14 +11,6 @@ local NOTE_TYPE = 'NOTE'
 local NESTED_BAR_COLUMNS = { 0, 2 }
 local CALLOUT_MARKER_START = 2
 local CALLOUT_MARKER_END = 9
-
----@param lines string[]
----@return integer
-local function render(lines)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
 
 ---@param buf integer
 ---@param row integer
@@ -45,7 +36,7 @@ spec.describe('quote render', function()
   spec.before_each(function() plugin_session.start_with_only(MOD_NAME) end)
 
   spec.it('overlays a gradient bar on every quote marker', function()
-    local buf = render { '> one', '> two', '> three' }
+    local buf = plugin_session.render_lines { '> one', '> two', '> three' }
     local bar = (plugin_session.mod_config(MOD_NAME) --[[@as QuoteConfigProps]]).bar
     for row = 0, 2 do
       local bars = bars_on_row(buf, row)
@@ -57,7 +48,7 @@ spec.describe('quote render', function()
   end)
 
   spec.it('draws one bar per nesting level without duplicates', function()
-    local buf = render { '> outer', '> > inner' }
+    local buf = plugin_session.render_lines { '> outer', '> > inner' }
     expect.equal(#bars_on_row(buf, 0), 1, 'outer row')
     local inner_columns = vim.tbl_map(
       ---@param entry ExtmarkEntryProps
@@ -70,7 +61,7 @@ spec.describe('quote render', function()
   end)
 
   spec.it('renders callouts with icon, title and callout color', function()
-    local buf = render { '> [!NOTE]', '> body' }
+    local buf = plugin_session.render_lines { '> [!NOTE]', '> body' }
     local callout = (
       plugin_session.mod_config(MOD_NAME) --[[@as QuoteConfigProps]]
     ).callouts[NOTE_TYPE]
@@ -95,14 +86,16 @@ spec.describe('quote render', function()
     'accepts lower case callout types',
     function()
       expect.truthy(
-        find_callout_title(render { '> [!note]', '> body' }),
+        find_callout_title(
+          plugin_session.render_lines { '> [!note]', '> body' }
+        ),
         'callout title'
       )
     end
   )
 
   spec.it('treats unknown callout types as plain quotes', function()
-    local buf = render { '> [!UNKNOWN]', '> body' }
+    local buf = plugin_session.render_lines { '> [!UNKNOWN]', '> body' }
     expect.is_nil(find_callout_title(buf), 'no callout title')
     expect.matches(first_bar_group(buf, 0), GRADIENT_PATTERN, 'gradient bar')
   end)
@@ -110,7 +103,10 @@ spec.describe('quote render', function()
   spec.it(
     'ignores callout markers that are not at the start',
     function()
-      expect.is_nil(find_callout_title(render { '> text [!NOTE]' }), 'no title')
+      expect.is_nil(
+        find_callout_title(plugin_session.render_lines { '> text [!NOTE]' }),
+        'no title'
+      )
     end
   )
 end)

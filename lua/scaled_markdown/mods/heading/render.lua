@@ -1,5 +1,7 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
+local heading_art_store =
+  require 'scaled_markdown.mods.heading.heading_art_store'
 local heading_dto_builder =
   require 'scaled_markdown.mods.heading.heading_dto_builder'
 local heading_line_builder =
@@ -11,21 +13,13 @@ local heading_style_resolver =
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@alias HeadingContextProps RenderContextProps<HeadingConfigProps>
 
 ---@class heading_render
 local heading_render = {}
-
----@param lines string[]
----@return integer
-local function measure_widest(lines)
-  local widest = 0
-  for _, line in ipairs(lines) do
-    widest = math.max(widest, utf8_text.display_width(line))
-  end
-  return widest
-end
 
 ---@param heading_dto HeadingProps
 ---@param context_dto HeadingContextProps
@@ -80,16 +74,6 @@ local function measure_source_width(heading_dto, context_dto)
 end
 
 ---@param chunks [string, string][]
----@return integer
-local function measure_chunks_width(chunks)
-  local width = 0
-  for _, chunk in ipairs(chunks) do
-    width = width + utf8_text.display_width(chunk[1])
-  end
-  return width
-end
-
----@param chunks [string, string][]
 ---@param covered_width integer
 ---@param target_width integer
 ---@return [string, string][]
@@ -108,7 +92,7 @@ end
 ---@param context_dto HeadingContextProps
 local function render_text_art(heading_dto, text_art_dto, context_dto)
   local art_lines = text_art_dto.lines
-  local art_width = measure_widest(art_lines)
+  local art_width = utf8_text.max_display_width(art_lines)
   local first_line_chunks = append_padding(
     color_art_line(art_lines[1], art_width, text_art_dto),
     utf8_text.display_width(art_lines[1]),
@@ -149,7 +133,7 @@ local function render_single_line_text(heading_dto, context_dto)
     heading_line_builder.build(heading_dto, context_dto.mod_config)
   local text_chunks = append_padding(
     line_chunks,
-    measure_chunks_width(line_chunks),
+    virtual_text_chunks.measure_width(line_chunks),
     measure_source_width(heading_dto, context_dto)
   )
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
@@ -157,6 +141,30 @@ local function render_single_line_text(heading_dto, context_dto)
     virt_text_pos = 'overlay',
   })
   hide_setext_underline(heading_dto, context_dto)
+end
+
+---@param heading_dto HeadingProps
+---@param context_dto HeadingContextProps
+---@return TextArtProps?
+local function recall_revealed_art(heading_dto, context_dto)
+  if not context_dto.writer.is_revealed(heading_dto.row) then return nil end
+  if not text_art_service.is_active() then return nil end
+  return heading_art_store.recall(context_dto.buf, heading_dto.row)
+end
+
+---@param heading_dto HeadingProps
+---@param context_dto HeadingContextProps
+---@param available_width integer
+---@return TextArtProps?
+local function request_art(heading_dto, context_dto, available_width)
+  return text_art_service.request(
+    heading_dto.text,
+    heading_style_resolver.resolve(
+      context_dto.mod_config.styles,
+      heading_dto.level
+    ),
+    available_width
+  )
 end
 
 ---@param capture_dto CaptureProps
@@ -168,18 +176,13 @@ function heading_render.render(capture_dto, mod_context_dto)
   if not heading_dto or heading_dto.text == '' then return end
   local available_width =
     math.max(1, context_dto.text_area_width - heading_dto.start_col)
-  local style_by_renderer = heading_style_resolver.resolve(
-    context_dto.mod_config.styles,
-    heading_dto.level
-  )
-  local text_art_dto = text_art_service.request(
-    heading_dto.text,
-    style_by_renderer,
-    available_width
-  )
+  local text_art_dto = recall_revealed_art(heading_dto, context_dto)
+    or request_art(heading_dto, context_dto, available_width)
   if text_art_dto then
+    heading_art_store.remember(context_dto.buf, heading_dto.row, text_art_dto)
     render_text_art(heading_dto, text_art_dto, context_dto)
   else
+    heading_art_store.forget(context_dto.buf, heading_dto.row)
     render_single_line_text(heading_dto, context_dto)
   end
 end

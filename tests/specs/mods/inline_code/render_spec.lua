@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -14,19 +13,10 @@ local SPAN_END_COLUMN = 15
 local DELIMITER_COLUMNS = { 4, 14 }
 local DEFAULT_REPLACEMENT = ' '
 
----@param mod_config? InlineCodeConfigProps
----@return integer
-local function render(mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines { LINE }
-  plugin_session.render(buf)
-  return buf
-end
-
 spec.describe('inline_code render', function()
   spec.it('highlights the whole code span', function()
     local span = extmark_reader.find(
-      render(),
+      plugin_session.render_only(MOD_NAME, { LINE }),
       extmark_predicates.with_highlight(CODE_SPAN_GROUP)
     )
     expect.truthy(span, 'span extmark')
@@ -35,8 +25,10 @@ spec.describe('inline_code render', function()
   end)
 
   spec.it('replaces both backtick delimiters', function()
-    local delimiters =
-      extmark_reader.find_all(render(), extmark_predicates.has_conceal)
+    local delimiters = extmark_reader.find_all(
+      plugin_session.render_only(MOD_NAME, { LINE }),
+      extmark_predicates.has_conceal
+    )
     expect.equal(#delimiters, 2, 'two delimiters')
     for _, delimiter in ipairs(delimiters) do
       expect.equal(
@@ -59,7 +51,11 @@ spec.describe('inline_code render', function()
 
   spec.it('uses the configured delimiter replacement', function()
     local delimiter = extmark_reader.find(
-      render { delimiter_replacement = '' },
+      plugin_session.render_only(
+        MOD_NAME,
+        { LINE },
+        { delimiter_replacement = '' }
+      ),
       extmark_predicates.has_conceal
     )
     expect.equal(delimiter.details.conceal, '', 'hidden delimiter')

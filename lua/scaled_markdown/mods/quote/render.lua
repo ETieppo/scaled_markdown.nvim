@@ -1,7 +1,10 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
+local inline_virtual_text =
+  require 'scaled_markdown.core.render.inline_virtual_text'
 
 local BLOCK_QUOTE_NODE_TYPE = 'block_quote'
 local QUOTE_MARKER = '>'
@@ -72,16 +75,14 @@ end
 ---@param callout CalloutMatchProps
 ---@param writer ExtmarkWriterProps
 local function render_callout_title(row, callout, writer)
-  writer.set_extmark(row, callout.start_col, {
-    end_col = callout.end_col,
-    conceal = '',
-  })
-  writer.set_extmark(row, callout.start_col, {
-    virt_text = {
-      { callout.props.icon .. callout.props.title, callout.props.color },
-    },
-    virt_text_pos = 'inline',
-  })
+  concealed_range.hide(writer, row, callout.start_col, row, callout.end_col)
+  inline_virtual_text.add(
+    writer,
+    row,
+    callout.start_col,
+    callout.props.icon .. callout.props.title,
+    callout.props.color
+  )
 end
 
 ---@param buf integer

@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -21,16 +20,6 @@ local NESTED_LINES = {
   '        - level five',
 }
 
----@param lines string[]
----@param mod_config? ListConfigProps
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
-
 ---@param buf integer
 ---@param row integer
 ---@return ExtmarkEntryProps
@@ -43,7 +32,8 @@ local function bullets() return (plugin_session.mod_config(MOD_NAME)).bullets en
 
 spec.describe('list render', function()
   spec.it('overlays the bullet character at its column', function()
-    local bullet = bullet_on_row(render { '  - indented' }, 0)
+    local bullet =
+      bullet_on_row(plugin_session.render_only(MOD_NAME, { '  - indented' }), 0)
     expect.equal(bullet.col, INDENTED_BULLET_COLUMN, 'bullet column')
     expect.deep_equal(
       bullet.details.virt_text,
@@ -53,7 +43,7 @@ spec.describe('list render', function()
   end)
 
   spec.it('cycles bullets by nesting depth', function()
-    local buf = render(NESTED_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, NESTED_LINES)
     local configured_bullets = bullets()
     for row = 0, #NESTED_LINES - 1 do
       expect.equal(
@@ -65,14 +55,15 @@ spec.describe('list render', function()
   end)
 
   spec.it('replaces minus, plus and star markers', function()
-    local buf = render { '- a', '', '+ b', '', '* c' }
+    local buf =
+      plugin_session.render_only(MOD_NAME, { '- a', '', '+ b', '', '* c' })
     for _, row in ipairs(BULLET_ROWS) do
       expect.truthy(bullet_on_row(buf, row), ('bullet on row %d'):format(row))
     end
   end)
 
   spec.it('highlights ordered markers without replacing them', function()
-    local buf = render { '1. one', '2) two' }
+    local buf = plugin_session.render_only(MOD_NAME, { '1. one', '2) two' })
     local ordered = extmark_reader.find_all(
       buf,
       extmark_predicates.with_highlight(ORDERED_GROUP)
@@ -82,7 +73,11 @@ spec.describe('list render', function()
   end)
 
   spec.it('uses the configured bullets', function()
-    local buf = render({ '- a', '  - b' }, { bullets = { CUSTOM_BULLET } })
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { '- a', '  - b' },
+      { bullets = { CUSTOM_BULLET } }
+    )
     expect.equal(
       bullet_on_row(buf, 0).details.virt_text[1][1],
       CUSTOM_BULLET,
