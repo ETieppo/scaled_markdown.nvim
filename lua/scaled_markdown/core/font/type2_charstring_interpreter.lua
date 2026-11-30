@@ -1,5 +1,7 @@
 local PATH_COMMAND_KIND_ENUM =
   require 'scaled_markdown.core.enums.path_command_kind_enum'
+local compact_font_integer_operand =
+  require 'scaled_markdown.core.font.compact_font_integer_operand'
 local compact_font_structure_reader =
   require 'scaled_markdown.core.font.compact_font_structure_reader'
 local font_binary_reader =
@@ -14,13 +16,6 @@ local LARGE_SUBROUTINE_BIAS = 32768
 local SHORT_INTEGER_PREFIX = 28
 local FIXED_NUMBER_PREFIX = 255
 local SMALL_INTEGER_FIRST = 32
-local SMALL_INTEGER_LAST = 246
-local SMALL_INTEGER_BIAS = 139
-local POSITIVE_INTEGER_LAST = 250
-local POSITIVE_INTEGER_FIRST = 247
-local NEGATIVE_INTEGER_FIRST = 251
-local TWO_BYTE_INTEGER_BIAS = 108
-local BYTE_RANGE = 256
 local FIXED_DIVISOR = 65536
 local MASK_BITS_PER_BYTE = 8
 
@@ -341,30 +336,15 @@ end
 ---@return integer
 local function read_operand(data, offset)
   local first_byte = font_binary_reader.read_uint8(data, offset)
-  if first_byte >= SMALL_INTEGER_FIRST and first_byte <= SMALL_INTEGER_LAST then
-    return first_byte - SMALL_INTEGER_BIAS, offset + 1
-  end
-  if
-    first_byte >= POSITIVE_INTEGER_FIRST
-    and first_byte <= POSITIVE_INTEGER_LAST
-  then
-    return (first_byte - POSITIVE_INTEGER_FIRST) * BYTE_RANGE
-      + font_binary_reader.read_uint8(data, offset + 1)
-      + TWO_BYTE_INTEGER_BIAS,
-      offset + 2
-  end
+  local integer, next_offset =
+    compact_font_integer_operand.read(data, offset, first_byte)
+  if integer then return integer, next_offset end
   if first_byte == SHORT_INTEGER_PREFIX then
     return font_binary_reader.read_int16(data, offset + 1), offset + 3
   end
   if first_byte == FIXED_NUMBER_PREFIX then
     return font_binary_reader.read_int32(data, offset + 1) / FIXED_DIVISOR,
       offset + 5
-  end
-  if first_byte >= NEGATIVE_INTEGER_FIRST then
-    return -(first_byte - NEGATIVE_INTEGER_FIRST) * BYTE_RANGE
-      - font_binary_reader.read_uint8(data, offset + 1)
-      - TWO_BYTE_INTEGER_BIAS,
-      offset + 2
   end
   return nil, offset + 1
 end

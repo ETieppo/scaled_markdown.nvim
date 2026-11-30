@@ -48,6 +48,19 @@ local function midpoint(first, second)
 end
 
 ---@param commands PathCommandProps[]
+---@param control GlyphPointProps
+---@param target GlyphPointProps
+local function append_quadratic(commands, control, target)
+  commands[#commands + 1] = {
+    kind = PATH_COMMAND_KIND_ENUM.QUADRATIC,
+    control_x = control.x,
+    control_y = control.y,
+    x = target.x,
+    y = target.y,
+  }
+end
+
+---@param commands PathCommandProps[]
 ---@param points GlyphPointProps[]
 ---@param first_index integer
 ---@param last_index integer
@@ -80,13 +93,7 @@ local function append_contour(commands, points, first_index, last_index)
   for _, point in ipairs(ordered_points) do
     if point.is_on_curve then
       if pending_control then
-        commands[#commands + 1] = {
-          kind = PATH_COMMAND_KIND_ENUM.QUADRATIC,
-          control_x = pending_control.x,
-          control_y = pending_control.y,
-          x = point.x,
-          y = point.y,
-        }
+        append_quadratic(commands, pending_control, point)
       else
         commands[#commands + 1] = {
           kind = PATH_COMMAND_KIND_ENUM.LINE,
@@ -97,14 +104,11 @@ local function append_contour(commands, points, first_index, last_index)
       pending_control = nil
     else
       if pending_control then
-        local implied_point = midpoint(pending_control, point)
-        commands[#commands + 1] = {
-          kind = PATH_COMMAND_KIND_ENUM.QUADRATIC,
-          control_x = pending_control.x,
-          control_y = pending_control.y,
-          x = implied_point.x,
-          y = implied_point.y,
-        }
+        append_quadratic(
+          commands,
+          pending_control,
+          midpoint(pending_control, point)
+        )
       end
       pending_control = point
     end

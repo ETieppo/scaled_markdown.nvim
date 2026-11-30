@@ -1,3 +1,5 @@
+local font_catalog_store =
+  require 'scaled_markdown.core.font.font_catalog_store'
 local font_directories = require 'scaled_markdown.core.font.font_directories'
 local font_name_reader = require 'scaled_markdown.core.font.font_name_reader'
 local font_style_reader = require 'scaled_markdown.core.font.font_style_reader'
@@ -19,6 +21,9 @@ local font_catalog = {}
 local font_files = nil
 ---@type table<string, FontCatalogEntryProps[]>
 local entries_by_path = {}
+---@type table<string, FontCatalogRecordProps>?
+local stored_records = nil
+local is_save_scheduled = false
 
 ---@param name string
 ---@return boolean
@@ -113,11 +118,54 @@ function font_catalog.list_files()
   return font_files
 end
 
+---@return table<string, FontCatalogRecordProps>
+local function load_stored_records()
+  if not stored_records then stored_records = font_catalog_store.load() end
+  return stored_records
+end
+
+---@return table<string, FontCatalogRecordProps>
+local function collect_current_records()
+  local records = load_stored_records()
+  ---@type table<string, FontCatalogRecordProps>
+  local current_records = {}
+  for _, path in ipairs(font_catalog.list_files()) do
+    current_records[path] = records[path]
+  end
+  return current_records
+end
+
+local function schedule_save()
+  if is_save_scheduled then return end
+  is_save_scheduled = true
+  vim.schedule(function()
+    is_save_scheduled = false
+    font_catalog_store.save(collect_current_records())
+  end)
+end
+
+---@param path string
+---@return FontCatalogEntryProps[]
+local function load_entries(path)
+  local stat = vim.uv.fs_stat(path)
+  if not stat then return {} end
+  local records = load_stored_records()
+  local record = records[path]
+  if record and record.mtime == stat.mtime.sec and record.size == stat.size then
+    return record.entries
+  end
+  local entries = read_file_entries(path)
+  records[path] =
+    { mtime = stat.mtime.sec, size = stat.size, entries = entries }
+  schedule_save()
+  return entries
+end
+
 ---@param path string
 ---@return FontCatalogEntryProps[]
 function font_catalog.read_entries(path)
   if not entries_by_path[path] then
-    entries_by_path[path] = read_file_entries(path)
+    entries_by_path[path] = load_entries(path)
   end
   return entries_by_path[path]
 end

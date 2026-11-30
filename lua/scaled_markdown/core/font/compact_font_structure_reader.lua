@@ -1,3 +1,5 @@
+local compact_font_integer_operand =
+  require 'scaled_markdown.core.font.compact_font_integer_operand'
 local font_binary_reader =
   require 'scaled_markdown.core.font.font_binary_reader'
 
@@ -9,15 +11,6 @@ local LAST_OPERATOR = 21
 local SHORT_INTEGER_PREFIX = 28
 local LONG_INTEGER_PREFIX = 29
 local REAL_NUMBER_PREFIX = 30
-local SMALL_INTEGER_FIRST = 32
-local SMALL_INTEGER_LAST = 246
-local SMALL_INTEGER_BIAS = 139
-local POSITIVE_INTEGER_LAST = 250
-local NEGATIVE_INTEGER_LAST = 254
-local POSITIVE_INTEGER_FIRST = 247
-local NEGATIVE_INTEGER_FIRST = 251
-local TWO_BYTE_INTEGER_BIAS = 108
-local BYTE_RANGE = 256
 local REAL_END_NIBBLE = 15
 ---@type table<integer, string>
 local REAL_NIBBLE_TEXT = {
@@ -107,27 +100,9 @@ end
 ---@return integer
 local function read_operand(data, offset)
   local first_byte = font_binary_reader.read_uint8(data, offset)
-  if first_byte >= SMALL_INTEGER_FIRST and first_byte <= SMALL_INTEGER_LAST then
-    return first_byte - SMALL_INTEGER_BIAS, offset + 1
-  end
-  if
-    first_byte >= POSITIVE_INTEGER_FIRST
-    and first_byte <= POSITIVE_INTEGER_LAST
-  then
-    return (first_byte - POSITIVE_INTEGER_FIRST) * BYTE_RANGE
-      + font_binary_reader.read_uint8(data, offset + 1)
-      + TWO_BYTE_INTEGER_BIAS,
-      offset + 2
-  end
-  if
-    first_byte >= NEGATIVE_INTEGER_FIRST
-    and first_byte <= NEGATIVE_INTEGER_LAST
-  then
-    return -(first_byte - NEGATIVE_INTEGER_FIRST) * BYTE_RANGE
-      - font_binary_reader.read_uint8(data, offset + 1)
-      - TWO_BYTE_INTEGER_BIAS,
-      offset + 2
-  end
+  local integer, next_offset =
+    compact_font_integer_operand.read(data, offset, first_byte)
+  if integer then return integer, next_offset end
   if first_byte == SHORT_INTEGER_PREFIX then
     return font_binary_reader.read_int16(data, offset + 1), offset + 3
   end
