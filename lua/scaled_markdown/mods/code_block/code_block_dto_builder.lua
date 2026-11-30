@@ -1,3 +1,5 @@
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+
 local DELIMITER_NODE_TYPE = 'fenced_code_block_delimiter'
 local INFO_STRING_NODE_TYPE = 'info_string'
 local LANGUAGE_NODE_TYPE = 'language'
@@ -25,7 +27,7 @@ local function skip_trailing_blank_rows(buf, first_row, last_row)
   while last_row > first_row do
     local line = vim.api.nvim_buf_get_lines(buf, last_row, last_row + 1, false)[1]
       or ''
-    if vim.trim(line) ~= '' then break end
+    if not utf8_text.is_blank(line) then break end
     last_row = last_row - 1
   end
   return last_row
