@@ -1,5 +1,6 @@
 local expect = require 'harness.assertions'
 local spec = require 'harness.spec'
+local text_art_factory = require 'helpers.text_art_factory'
 local text_art_cache = require 'scaled_markdown.core.text_art.text_art_cache'
 
 local RENDERER = 'typeface'
@@ -8,6 +9,9 @@ local WIDTH = 80
 local TEXT = 'Heading'
 local OTHER_TEXT = 'Other'
 local TABLE_ADDRESS_MARKER = 'table: '
+local KEY_FORMAT = 'key %d'
+local OLDEST_KEY = 'oldest'
+local NEWEST_KEY = 'newest'
 
 ---@return TextArtStyleProps
 local function build_style()
@@ -19,6 +23,16 @@ local function build_list_style()
   ---@type table<string, any>
   local list_style = { font = { 'a', 'b' } }
   return list_style
+end
+
+---@param count integer
+local function fill(count)
+  for index = 1, count do
+    text_art_cache.store(
+      KEY_FORMAT:format(index),
+      text_art_factory.single_line(tostring(index))
+    )
+  end
 end
 
 spec.describe('text_art_cache', function()
@@ -123,6 +137,75 @@ spec.describe('text_art_cache', function()
       text_art_cache.store('key', { lines = { 'x' } })
       text_art_cache.clear()
       expect.is_nil(text_art_cache.lookup 'key', 'cleared')
+    end)
+  end)
+
+  spec.describe('eviction', function()
+    spec.it('evicts nothing while within capacity', function()
+      for index = 1, text_art_cache.CAPACITY do
+        expect.is_nil(
+          text_art_cache.store(
+            KEY_FORMAT:format(index),
+            text_art_factory.single_line(tostring(index))
+          ),
+          'nothing evicted'
+        )
+      end
+      expect.truthy(text_art_cache.lookup(KEY_FORMAT:format(1)), 'kept')
+    end)
+
+    spec.it('returns the least recently used entry past capacity', function()
+      local oldest_art = text_art_factory.single_line(tostring(0))
+      text_art_cache.store(OLDEST_KEY, oldest_art)
+      fill(text_art_cache.CAPACITY - 1)
+      local evicted = text_art_cache.store(
+        NEWEST_KEY,
+        text_art_factory.single_line(tostring(-1))
+      )
+      expect.equal(evicted, oldest_art, 'oldest evicted')
+      expect.is_nil(text_art_cache.lookup(OLDEST_KEY), 'forgotten')
+      expect.truthy(text_art_cache.lookup(NEWEST_KEY), 'newest kept')
+    end)
+
+    spec.it('keeps entries refreshed by lookup', function()
+      text_art_cache.store(
+        OLDEST_KEY,
+        text_art_factory.single_line(tostring(0))
+      )
+      fill(text_art_cache.CAPACITY - 1)
+      text_art_cache.lookup(OLDEST_KEY)
+      text_art_cache.store(
+        NEWEST_KEY,
+        text_art_factory.single_line(tostring(-1))
+      )
+      expect.truthy(text_art_cache.lookup(OLDEST_KEY), 'refreshed kept')
+      expect.is_nil(
+        text_art_cache.lookup(KEY_FORMAT:format(1)),
+        'least recently used evicted'
+      )
+    end)
+
+    spec.it('does not evict when a stored key is stored again', function()
+      fill(text_art_cache.CAPACITY)
+      expect.is_nil(
+        text_art_cache.store(
+          KEY_FORMAT:format(1),
+          text_art_factory.single_line(tostring(-1))
+        ),
+        'overwrite'
+      )
+    end)
+
+    spec.it('starts empty again after clear', function()
+      fill(text_art_cache.CAPACITY)
+      text_art_cache.clear()
+      expect.is_nil(
+        text_art_cache.store(
+          NEWEST_KEY,
+          text_art_factory.single_line(tostring(-1))
+        ),
+        'empty'
+      )
     end)
   end)
 end)

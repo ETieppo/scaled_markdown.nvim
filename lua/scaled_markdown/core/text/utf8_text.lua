@@ -1,4 +1,5 @@
 local CHARACTER_SPLIT_PATTERN = '\\zs'
+local BLANK_PATTERN = '^%s*$'
 
 ---@class utf8_text
 local utf8_text = {}
@@ -50,6 +51,20 @@ function utf8_text.pad_center(text, width)
     .. text
     .. string.rep(' ', free_width - left_width)
 end
+
+---@param lines string[]
+---@return integer
+function utf8_text.max_display_width(lines)
+  local widest = 0
+  for _, line in ipairs(lines) do
+    widest = math.max(widest, utf8_text.display_width(line))
+  end
+  return widest
+end
+
+---@param text string
+---@return boolean
+function utf8_text.is_blank(text) return text:match(BLANK_PATTERN) ~= nil end
 
 ---@param text string
 ---@return string

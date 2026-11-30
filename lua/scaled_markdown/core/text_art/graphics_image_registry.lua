@@ -12,7 +12,7 @@ local graphics_image_registry = {}
 local next_image_id = (vim.fn.getpid() % IMAGE_ID_PROCESS_SPREAD)
     * IMAGE_ID_BLOCK_SIZE
   + 1
----@type integer[]
+---@type table<integer, boolean>
 local transmitted_image_ids = {}
 ---@type table<integer, PositionedImageProps>
 local positioned_images_by_id = {}
@@ -24,17 +24,30 @@ local function next_id()
   return image_id
 end
 
+---@param image_id integer
+---@return string
+local function build_highlight_group(image_id)
+  return IMAGE_HIGHLIGHT_PREFIX .. image_id
+end
+
+---@param image_id integer
+local function delete_transmitted(image_id)
+  pcall(kitty_graphics_protocol.delete_image, image_id)
+  vim.api.nvim_set_hl(0, build_highlight_group(image_id), {})
+  transmitted_image_ids[image_id] = nil
+end
+
 ---@return integer
 ---@return string
 function graphics_image_registry.allocate()
   local image_id = next_id()
-  local highlight_group = IMAGE_HIGHLIGHT_PREFIX .. image_id
+  local highlight_group = build_highlight_group(image_id)
   vim.api.nvim_set_hl(
     0,
     highlight_group,
     { fg = IMAGE_ID_COLOR_FORMAT:format(image_id) }
   )
-  transmitted_image_ids[#transmitted_image_ids + 1] = image_id
+  transmitted_image_ids[image_id] = true
   return image_id, highlight_group
 end
 
@@ -55,11 +68,21 @@ function graphics_image_registry.positioned(image_id)
   return positioned_images_by_id[image_id]
 end
 
-function graphics_image_registry.release_all()
-  for _, image_id in ipairs(transmitted_image_ids) do
-    pcall(kitty_graphics_protocol.delete_image, image_id)
+---@param art (TextArtProps|boolean)?
+function graphics_image_registry.release(art)
+  if type(art) ~= 'table' then return end
+  if art.transmitted_image_id then
+    delete_transmitted(art.transmitted_image_id)
   end
-  transmitted_image_ids = {}
+  if art.positioned_image_id then
+    positioned_images_by_id[art.positioned_image_id] = nil
+  end
+end
+
+function graphics_image_registry.release_all()
+  for image_id in pairs(transmitted_image_ids) do
+    delete_transmitted(image_id)
+  end
   positioned_images_by_id = {}
 end
 

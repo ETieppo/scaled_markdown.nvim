@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local conceal_reader = require 'helpers.conceal_reader'
 local expect = require 'harness.assertions'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -41,20 +40,12 @@ local function highlight_ranges(buf)
   return ranges
 end
 
----@param mod_config? TextConfigProps
----@return integer
-local function render(mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines { LINE }
-  plugin_session.render(buf)
-  return buf
-end
-
 spec.describe('text render', function()
   spec.it(
     'highlights emphasis, strong emphasis and strikethrough spans',
     function()
-      local ranges = highlight_ranges(render())
+      local ranges =
+        highlight_ranges(plugin_session.render_only(MOD_NAME, { LINE }))
       expect.deep_equal(ranges[EMPHASIS_GROUP], { { 2, 6 } }, 'emphasis span')
       expect.deep_equal(ranges[STRONG_GROUP], { { 9, 19 } }, 'strong span')
       expect.contains(ranges[STRIKETHROUGH_GROUP], { 22, 30 }, 'strike span')
@@ -65,7 +56,10 @@ spec.describe('text render', function()
     'conceals every delimiter by default',
     function()
       expect.deep_equal(
-        conceal_reader.concealed_texts(render(), 0),
+        conceal_reader.concealed_texts(
+          plugin_session.render_only(MOD_NAME, { LINE }),
+          0
+        ),
         ALL_DELIMITERS,
         'delimiters'
       )
@@ -73,7 +67,11 @@ spec.describe('text render', function()
   )
 
   spec.it('keeps delimiters visible when conceal is disabled', function()
-    local buf = render { conceal_delimiters = false }
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { LINE },
+      { conceal_delimiters = false }
+    )
     expect.deep_equal(
       conceal_reader.concealed_texts(buf, 0),
       {},

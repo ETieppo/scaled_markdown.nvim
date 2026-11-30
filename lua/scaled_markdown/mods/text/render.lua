@@ -1,3 +1,6 @@
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local highlighted_range =
+  require 'scaled_markdown.core.render.highlighted_range'
 local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.text_capture_enum'
 local text_highlight = require 'scaled_markdown.mods.text.highlight'
 
@@ -20,23 +23,24 @@ function text_render.render(capture_dto, mod_context_dto)
   local context_dto = mod_context_dto
   if capture_dto.name == TEXT_CAPTURE_ENUM.DELIMITER then
     if context_dto.mod_config.conceal_delimiters then
-      context_dto.writer.set_extmark(
+      concealed_range.hide(
+        context_dto.writer,
         capture_dto.start_row,
         capture_dto.start_col,
-        {
-          end_row = capture_dto.end_row,
-          end_col = capture_dto.end_col,
-          conceal = '',
-        }
+        capture_dto.end_row,
+        capture_dto.end_col
       )
     end
     return
   end
-  context_dto.writer.set_extmark(capture_dto.start_row, capture_dto.start_col, {
-    end_row = capture_dto.end_row,
-    end_col = capture_dto.end_col,
-    hl_group = HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name],
-  })
+  highlighted_range.apply(
+    context_dto.writer,
+    capture_dto.start_row,
+    capture_dto.start_col,
+    capture_dto.end_row,
+    capture_dto.end_col,
+    HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name]
+  )
 end
 
 return text_render

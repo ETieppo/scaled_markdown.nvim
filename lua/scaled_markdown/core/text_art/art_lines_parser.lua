@@ -1,11 +1,9 @@
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+
 local LINE_SEPARATOR = '\n'
 
 ---@class art_lines_parser
 local art_lines_parser = {}
-
----@param line string
----@return boolean
-local function is_blank(line) return line:match '^%s*$' ~= nil end
 
 ---@param stdout? string
 ---@return string[]
@@ -19,10 +17,10 @@ end
 ---@return string[]
 function art_lines_parser.trim_blank_edges(lines)
   local first_index, last_index = 1, #lines
-  while first_index <= last_index and is_blank(lines[first_index]) do
+  while first_index <= last_index and utf8_text.is_blank(lines[first_index]) do
     first_index = first_index + 1
   end
-  while last_index >= first_index and is_blank(lines[last_index]) do
+  while last_index >= first_index and utf8_text.is_blank(lines[last_index]) do
     last_index = last_index - 1
   end
   return vim.list_slice(lines, first_index, last_index)

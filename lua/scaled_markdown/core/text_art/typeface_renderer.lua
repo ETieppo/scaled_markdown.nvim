@@ -12,6 +12,8 @@ local symbol_art_builder =
 local symbol_catalog = require 'scaled_markdown.core.symbolize.symbol_catalog'
 local symbol_grid_fitter =
   require 'scaled_markdown.core.symbolize.symbol_grid_fitter'
+local text_art_job_queue =
+  require 'scaled_markdown.core.text_art.text_art_job_queue'
 local text_line_layout = require 'scaled_markdown.core.layout.text_line_layout'
 local typeface_glyph_box =
   require 'scaled_markdown.core.text_art.typeface_glyph_box'
@@ -96,10 +98,10 @@ function typeface_renderer.is_available() return font_resolver.is_available() en
 ---@param width integer
 ---@param on_done fun(art: TextArtProps?)
 function typeface_renderer.render_async(text, style_props, width, on_done)
-  vim.schedule(function()
-    local ok, art = pcall(render, text, style_props, width)
-    on_done(ok and art or nil)
-  end)
+  text_art_job_queue.enqueue(
+    function() return render(text, style_props, width) end,
+    on_done
+  )
 end
 
 return typeface_renderer

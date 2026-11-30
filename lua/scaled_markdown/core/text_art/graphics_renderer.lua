@@ -21,6 +21,8 @@ local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
+local text_art_job_queue =
+  require 'scaled_markdown.core.text_art.text_art_job_queue'
 local text_line_layout = require 'scaled_markdown.core.layout.text_line_layout'
 local text_word_wrapper =
   require 'scaled_markdown.core.layout.text_word_wrapper'
@@ -193,6 +195,7 @@ local function place_image(image, style_props, cell_size, protocol)
   return {
     lines = graphics_placeholder_builder.build_lines(columns, rows),
     highlight = highlight_group,
+    transmitted_image_id = image_id,
   }
 end
 
@@ -219,10 +222,10 @@ end
 ---@param width integer
 ---@param on_done fun(art: TextArtProps?)
 function graphics_renderer.render_async(text, style_props, width, on_done)
-  vim.schedule(function()
-    local ok, art = pcall(render, text, style_props, width)
-    on_done(ok and art or nil)
-  end)
+  text_art_job_queue.enqueue(
+    function() return render(text, style_props, width) end,
+    on_done
+  )
 end
 
 return graphics_renderer

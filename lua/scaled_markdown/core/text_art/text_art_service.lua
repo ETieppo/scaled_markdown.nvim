@@ -60,16 +60,6 @@ local function resolve_renderer_order(preferred_renderer)
   return renderer_order
 end
 
----@param text_art_dto TextArtProps
----@return integer
-local function measure_widest(text_art_dto)
-  local widest = 0
-  for _, line in ipairs(text_art_dto.lines) do
-    widest = math.max(widest, utf8_text.display_width(line))
-  end
-  return widest
-end
-
 ---@param key string
 ---@param renderer RendererEnum
 ---@param text string
@@ -86,7 +76,7 @@ local function start_render(key, renderer, text, style_props, width)
     function(art_lines)
       vim.schedule(function()
         pending_keys[key] = nil
-        text_art_cache.store(key, art_lines)
+        graphics_image_registry.release(text_art_cache.store(key, art_lines))
         if ready_listener then ready_listener() end
       end)
     end
@@ -120,7 +110,10 @@ local function request_fitting_segment(renderer, style_props, width, segment)
     CORE_CONSTANTS.UNBOUNDED_TEXT_ART_WIDTH,
     segment
   )
-  if type(segment_art) == 'table' and measure_widest(segment_art) > width then
+  if
+    type(segment_art) == 'table'
+    and utf8_text.max_display_width(segment_art.lines) > width
+  then
     return request_single(renderer, style_props, width, segment)
   end
   return segment_art
@@ -139,12 +132,20 @@ local function request_wrapped(renderer, style_props, width, text)
     text
   )
   if not (type(full_art) == 'table') then return full_art end
-  if measure_widest(full_art) <= width then return full_art end
+  if utf8_text.max_display_width(full_art.lines) <= width then
+    return full_art
+  end
   ---@type string[]
   local stacked_lines = {}
   local is_pending = false
   for _, segment in
-    ipairs(text_art_line_wrapper.wrap(text, measure_widest(full_art), width))
+    ipairs(
+      text_art_line_wrapper.wrap(
+        text,
+        utf8_text.max_display_width(full_art.lines),
+        width
+      )
+    )
   do
     local segment_art =
       request_fitting_segment(renderer, style_props, width, segment)
@@ -171,13 +172,18 @@ local function request_with_renderer(renderer, style_props, width, text)
   return request_wrapped(renderer, style_props, width, text)
 end
 
+---@return boolean
+function text_art_service.is_active()
+  return config_store.get().renderer ~= RENDERER_ENUM.PLAIN
+end
+
 ---@param text string
 ---@param style_by_renderer table<RendererEnum, TextArtStyleProps>
 ---@param width integer
 ---@return TextArtProps?
 function text_art_service.request(text, style_by_renderer, width)
+  if not text_art_service.is_active() then return nil end
   local preferred_renderer = config_store.get().renderer --[[@as RendererEnum]]
-  if preferred_renderer == RENDERER_ENUM.PLAIN then return nil end
   for _, renderer in ipairs(resolve_renderer_order(preferred_renderer)) do
     local style_props = style_by_renderer[renderer]
     if style_props and RENDERER_BY_ENUM[renderer].is_available() then

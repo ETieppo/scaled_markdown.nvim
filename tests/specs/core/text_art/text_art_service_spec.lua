@@ -2,8 +2,12 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local expect = require 'harness.assertions'
 local fake_renderer = require 'helpers.fake_renderer'
+local graphics_image_registry =
+  require 'scaled_markdown.core.text_art.graphics_image_registry'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
+local text_art_cache = require 'scaled_markdown.core.text_art.text_art_cache'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 
@@ -162,6 +166,29 @@ spec.describe('text_art_service', function()
     text_art_service.clear_cache()
     request_settled(TEXT, WIDE_WIDTH)
     expect.equal(#calls, 2, 'rendered twice')
+  end)
+
+  spec.it('releases the images of art evicted from the cache', function()
+    config_store.set_renderer(RENDERER_ENUM.TOILET)
+    fake_renderer.install(RENDERER_ENUM.TOILET, {})
+    ---@type TextArtProps
+    local evicted_art = { lines = { 'old' }, transmitted_image_id = 1 }
+    local store = text_art_cache.store
+    stub.replace(
+      text_art_cache,
+      'store',
+      ---@param key string
+      ---@param art TextArtProps?
+      ---@return TextArtProps
+      function(key, art)
+        store(key, art)
+        return evicted_art
+      end
+    )
+    local released = stub.spy(graphics_image_registry, 'release')
+    request_settled(TEXT, WIDE_WIDTH)
+    expect.equal(#released, 1, 'released once')
+    expect.equal(released[1][1], evicted_art, 'evicted art released')
   end)
 
   spec.it('wraps words for renderers that cannot wrap natively', function()
