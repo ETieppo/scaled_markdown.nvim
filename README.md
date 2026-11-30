@@ -9,7 +9,7 @@ Most markdown plugins can only change colors and add icons, because a terminal c
 - **Scaled headings** with a per-level size, a theme-aware color gradient, icons and pill-shaped line styles
 - **Five renderers**, with automatic fallback when one is not available
 - **Pure Lua font engine** that reads TrueType and CFF/OpenType fonts, rasterizes glyphs and maps them to Unicode symbols, with no `magick`, `chafa` or `fc-match` needed
-- **Full set of markdown elements**: text emphasis, inline code, links, link references, images, lists, checkboxes, block quotes with GitHub callouts, code blocks, tables, thematic breaks and LaTeX math
+- **Full set of markdown elements**: text emphasis, inline code, links, link references, images, lists, checkboxes, block quotes with GitHub callouts, code blocks, tables, thematic breaks, LaTeX math and inline and block HTML tags
 - **Reveal on cursor**: the raw markdown comes back on the cursor line and in visual selections
 - **Viewport rendering** with debounced updates, so large files stay fast
 - **Modular design**: each markdown element is its own mod and can be configured or turned off on its own
@@ -198,6 +198,13 @@ mods = {
   },
   text = { conceal_delimiters = true },
   thematic_break = { character = '─' },
+  html_tag = {
+    elements = { kbd = { highlight = 'ScaledMarkdownHtmlKeyboard', padding = ' ' } },
+    link_icon = '🔗',
+    image_icon = '▣ ',
+    conceal_comments = false,
+  },
+  html_block = { conceal_comments = true },
 }
 ```
 
@@ -217,7 +224,9 @@ With `highlight_symbols`, each kind of symbol gets its own highlight group, link
 
 When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, or `solid+half+quad+eighth` in macOS Terminal, which draws these characters from the font. If headings show broken or missing pieces in another terminal, set `symbols = 'solid+half+quad+eighth'`. Gaps between rows usually mean the terminal's line spacing is above 1.0.
 
-Available mods: `heading`, `text`, `inline_code`, `latex`, `link`, `link_reference`, `image`, `list`, `checkbox`, `quote`, `code_block`, `table`, `thematic_break`.
+`html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with `link_icon`. `img` becomes `image_icon` followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding }`, is merged with the built-in table, and lets you style any tag. Tags inside code spans stay untouched, and no HTML parser is needed.
+
+Available mods: `heading`, `text`, `inline_code`, `latex`, `link`, `link_reference`, `image`, `list`, `checkbox`, `quote`, `code_block`, `table`, `thematic_break`, `html_tag`, `html_block`.
 
 ## Usage
 
@@ -258,6 +267,7 @@ lua/scaled_markdown/
 │   ├── terminal/     Kitty graphics protocol and cell size detection
 │   ├── render/       pipeline, extmarks, viewport and reveal ranges
 │   ├── highlight/    gradients and theme color resolution
+│   ├── html/         HTML tag parsing, element pairing and rendering
 │   └── ...
 └── mods/             one folder per markdown element
     └── <mod>/        init, query, render, highlight, default_config, config_props
