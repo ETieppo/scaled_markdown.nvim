@@ -8,6 +8,8 @@ local LATEX_LIMIT_OPERATORS =
   require 'scaled_markdown.mods.latex.latex_limit_operators'
 local LATEX_NODE_KIND_ENUM =
   require 'scaled_markdown.mods.latex.latex_node_kind_enum'
+local latex_node_predicates =
+  require 'scaled_markdown.mods.latex.latex_node_predicates'
 local LATEX_TOKEN_KIND_ENUM =
   require 'scaled_markdown.mods.latex.latex_token_kind_enum'
 local latex_font_styler = require 'scaled_markdown.mods.latex.latex_font_styler'
@@ -24,7 +26,6 @@ local BEGIN_COMMAND = 'begin'
 local END_COMMAND = 'end'
 local LEFT_COMMAND = 'left'
 local RIGHT_COMMAND = 'right'
-local BLANK_PATTERN = '^%s*$'
 
 ---@type table<string, string>
 local CHARACTER_REPLACEMENTS = {
@@ -118,14 +119,6 @@ local function skip_whitespace(state)
   end
 end
 
----@param node LatexNodeProps?
----@return boolean
-local function is_blank_text(node)
-  return node ~= nil
-    and node.kind == LATEX_NODE_KIND_ENUM.TEXT
-    and node.text:match(BLANK_PATTERN) ~= nil
-end
-
 ---@param token LatexTokenProps
 ---@return boolean
 local function is_group_close(token)
@@ -170,7 +163,7 @@ end
 ---@param token LatexTokenProps
 ---@param argument LatexNodeProps
 local function attach_script(children, token, argument)
-  while is_blank_text(children[#children]) do
+  while latex_node_predicates.is_blank_text(children[#children]) do
     table.remove(children)
   end
   local is_superscript = token.kind == LATEX_TOKEN_KIND_ENUM.SUPERSCRIPT

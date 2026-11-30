@@ -6,6 +6,8 @@ local LATEX_SYMBOL_CLASSES =
   require 'scaled_markdown.mods.latex.latex_symbol_classes'
 local latex_highlight = require 'scaled_markdown.mods.latex.highlight'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 local LETTER_PATTERN = '^%a$'
 local WORD_SEPARATOR = ' '
@@ -20,18 +22,6 @@ end
 
 ---@class latex_symbol_highlighter
 local latex_symbol_highlighter = {}
-
----@param chunks [string, string][]
----@param text string
----@param highlight_group string
-local function append_chunk(chunks, text, highlight_group)
-  local last_chunk = chunks[#chunks]
-  if last_chunk and last_chunk[2] == highlight_group then
-    last_chunk[1] = last_chunk[1] .. text
-    return
-  end
-  chunks[#chunks + 1] = { text, highlight_group }
-end
 
 ---@param symbol_class LatexSymbolClassEnum?
 ---@return string
@@ -66,7 +56,7 @@ function latex_symbol_highlighter.to_chunks(text)
     if character:match(LETTER_PATTERN) then
       local end_index = find_word_end(characters, index)
       local word = table.concat(characters, '', index, end_index)
-      append_chunk(
+      virtual_text_chunks.append(
         chunks,
         word,
         group_for_class(
@@ -75,7 +65,7 @@ function latex_symbol_highlighter.to_chunks(text)
       )
       index = end_index + 1
     else
-      append_chunk(
+      virtual_text_chunks.append(
         chunks,
         character,
         group_for_class(

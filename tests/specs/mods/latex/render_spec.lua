@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
@@ -24,34 +23,6 @@ local DISPLAY_CONCEALED_ROWS = { 0, 1, 2 }
 local QUOTED_DISPLAY_LINES = { '> [!NOTE]', '> $$', '> x^2', '> $$' }
 local QUOTED_TEXT = 'x²'
 local QUOTE_PREFIX_WIDTH = 2
----@type RevealProps
-local NO_REVEAL = { cursor_line = false, visual_selection = false }
-
-local function start_with_quote()
-  plugin_session.start()
-  ---@type table<string, ModConfigProps>
-  local mods_config = {}
-  for _, name in ipairs(plugin_session.mod_names()) do
-    mods_config[name] = {
-      enabled = name == MOD_NAME or name == QUOTE_MOD_NAME,
-    }
-  end
-  plugin_session.start {
-    renderer = 'plain',
-    reveal = NO_REVEAL,
-    mods = mods_config,
-  }
-end
-
----@param lines string[]
----@param mod_config? table<string, any>
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
 
 ---@param buf integer
 ---@return ExtmarkEntryProps
@@ -94,7 +65,7 @@ end
 
 spec.describe('latex render', function()
   spec.it('replaces inline math with its unicode form', function()
-    local buf = render { INLINE_LINE }
+    local buf = plugin_session.render_only(MOD_NAME, { INLINE_LINE })
     local conceal = extmark_reader.find(buf, extmark_predicates.has_conceal)
     expect.equal(conceal.col, INLINE_START_COLUMN, 'conceal start')
     expect.equal(conceal.details.end_col, INLINE_END_COLUMN, 'conceal end')
@@ -108,7 +79,8 @@ spec.describe('latex render', function()
   end)
 
   spec.it('highlights symbols by class', function()
-    local math_text = find_math_text(render { INLINE_LINE })
+    local math_text =
+      find_math_text(plugin_session.render_only(MOD_NAME, { INLINE_LINE }))
     expect.deep_equal(math_text.details.virt_text, {
       { 'E ', MATH_GROUP },
       { '=', RELATION_GROUP },
@@ -118,8 +90,13 @@ spec.describe('latex render', function()
   end)
 
   spec.it('uses one highlight when symbol highlighting is off', function()
-    local math_text =
-      find_math_text(render({ INLINE_LINE }, { highlight_symbols = false }))
+    local math_text = find_math_text(
+      plugin_session.render_only(
+        MOD_NAME,
+        { INLINE_LINE },
+        { highlight_symbols = false }
+      )
+    )
     expect.deep_equal(
       math_text.details.virt_text,
       { { 'E = mc²', MATH_GROUP } },
@@ -128,13 +105,17 @@ spec.describe('latex render', function()
   end)
 
   spec.it('stacks display fractions over the source rows', function()
-    local buf = render(DISPLAY_LINES)
+    local buf = plugin_session.render_only(MOD_NAME, DISPLAY_LINES)
     expect.deep_equal(concealed_rows(buf), DISPLAY_CONCEALED_ROWS, 'rows')
     expect.deep_equal(math_lines_by_row(buf), DISPLAY_BOX_LINES, 'box lines')
   end)
 
   spec.it('centers display math when enabled', function()
-    local buf = render(DISPLAY_LINES, { center_display_math = true })
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      DISPLAY_LINES,
+      { center_display_math = true }
+    )
     for _, line in ipairs(math_lines_by_row(buf)) do
       expect.matches(line, '^  +', 'leading padding')
     end
@@ -143,7 +124,9 @@ spec.describe('latex render', function()
   spec.it(
     'renders display math sharing a row with prose on one line',
     function()
-      local math_text = find_math_text(render { [[see $$\frac{1}{2}$$ here]] })
+      local math_text = find_math_text(
+        plugin_session.render_only(MOD_NAME, { [[see $$\frac{1}{2}$$ here]] })
+      )
       expect.equal(
         extmark_reader.virt_text_string(math_text.details),
         '¹⁄₂',
@@ -153,7 +136,8 @@ spec.describe('latex render', function()
   )
 
   spec.it('lays out inline math alone on its line in two dimensions', function()
-    local buf = render { [[$\sqrt{3x-1}+(1+x)^2$]] }
+    local buf =
+      plugin_session.render_only(MOD_NAME, { [[$\sqrt{3x-1}+(1+x)^2$]] })
     expect.deep_equal(
       math_lines_by_row(buf),
       { '√3x − 1 + (1 + x)²' },
@@ -168,7 +152,7 @@ spec.describe('latex render', function()
   end)
 
   spec.it('places fraction parts around a single source row', function()
-    local buf = render { [[$$\frac{a}{b}$$]] }
+    local buf = plugin_session.render_only(MOD_NAME, { [[$$\frac{a}{b}$$]] })
     expect.deep_equal(
       math_lines_by_row(buf),
       { '───' },
@@ -185,7 +169,9 @@ spec.describe('latex render', function()
   end)
 
   spec.it('overlines roots of inline math inside prose', function()
-    local math_text = find_math_text(render { [[root $\sqrt{x+1}$ here]] })
+    local math_text = find_math_text(
+      plugin_session.render_only(MOD_NAME, { [[root $\sqrt{x+1}$ here]] })
+    )
     expect.equal(
       extmark_reader.virt_text_string(math_text.details),
       '√x\u{0305}+\u{0305}1\u{0305}',
@@ -195,7 +181,11 @@ spec.describe('latex render', function()
 
   spec.it('uses configured command symbols', function()
     local math_text = find_math_text(
-      render({ [[$\star$]] }, { command_symbols = { star = '★' } })
+      plugin_session.render_only(
+        MOD_NAME,
+        { [[$\star$]] },
+        { command_symbols = { star = '★' } }
+      )
     )
     expect.equal(
       extmark_reader.virt_text_string(math_text.details),
@@ -205,19 +195,19 @@ spec.describe('latex render', function()
   end)
 
   spec.it('ignores dollar amounts in prose', function()
-    local buf = render { 'cost $5 and $10 today' }
+    local buf =
+      plugin_session.render_only(MOD_NAME, { 'cost $5 and $10 today' })
     expect.deep_equal(extmark_reader.list(buf), {}, 'no extmarks')
   end)
 
   spec.it('ignores inline math wrapped in spaces', function()
-    local buf = render { 'a $ x $ b' }
+    local buf = plugin_session.render_only(MOD_NAME, { 'a $ x $ b' })
     expect.deep_equal(extmark_reader.list(buf), {}, 'no extmarks')
   end)
 
   spec.it('keeps quote prefixes out of quoted display math', function()
-    start_with_quote()
-    local buf = buffer_factory.from_lines(QUOTED_DISPLAY_LINES)
-    plugin_session.render(buf)
+    plugin_session.start_with_mods { MOD_NAME, QUOTE_MOD_NAME }
+    local buf = plugin_session.render_lines(QUOTED_DISPLAY_LINES)
     local math_text = find_math_text(buf)
     expect.truthy(math_text, 'math text')
     expect.equal(
@@ -246,7 +236,7 @@ spec.describe('latex render', function()
   end)
 
   spec.it('ignores unclosed math', function()
-    local buf = render { 'cost $5 only' }
+    local buf = plugin_session.render_only(MOD_NAME, { 'cost $5 only' })
     expect.deep_equal(extmark_reader.list(buf), {}, 'no extmarks')
   end)
 end)

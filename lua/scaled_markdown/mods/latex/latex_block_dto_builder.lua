@@ -1,7 +1,8 @@
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+
 local DELIMITER_NODE_TYPE = 'latex_span_delimiter'
 local DISPLAY_DELIMITER = '$$'
 local ROW_SEPARATOR = '\n'
-local BLANK_PATTERN = '^%s*$'
 local CONTINUATION_PREFIX_PATTERN = '^[%s>]*'
 local EDGE_WHITESPACE_PATTERN = '^%s'
 local TRAILING_WHITESPACE_PATTERN = '%s$'
@@ -74,7 +75,7 @@ local function resolve_anchor(row_slices, opening_width, line_at)
     first_slice.end_col
   )
   local anchor_slice = row_slices[2]
-  if not rest_of_opening_row:match(BLANK_PATTERN) or not anchor_slice then
+  if not utf8_text.is_blank(rest_of_opening_row) or not anchor_slice then
     return first_slice.row, first_slice.start_col
   end
   return anchor_slice.row, anchor_slice.start_col
@@ -107,7 +108,7 @@ local function is_standalone(capture_dto, line_at)
     line_at(capture_dto.start_row):sub(1, capture_dto.start_col)
   local text_after = line_at(capture_dto.end_row):sub(capture_dto.end_col + 1)
   return text_before:match(LINE_PREFIX_ONLY_PATTERN) ~= nil
-    and text_after:match(BLANK_PATTERN) ~= nil
+    and utf8_text.is_blank(text_after)
 end
 
 ---@param capture_dto CaptureProps

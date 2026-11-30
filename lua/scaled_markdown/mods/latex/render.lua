@@ -1,3 +1,4 @@
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local latex_block_dto_builder =
   require 'scaled_markdown.mods.latex.latex_block_dto_builder'
 local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
@@ -6,7 +7,6 @@ local latex_symbol_highlighter =
   require 'scaled_markdown.mods.latex.latex_symbol_highlighter'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
-local HIDDEN_TEXT = ''
 local INLINE_POSITION = 'inline'
 local TRAILING_WHITESPACE_PATTERN = '%s+$'
 
@@ -30,10 +30,13 @@ end
 local function conceal_source_rows(latex_block_dto, writer)
   for _, row_slice in ipairs(latex_block_dto.row_slices) do
     if row_slice.end_col > row_slice.start_col then
-      writer.set_extmark(row_slice.row, row_slice.start_col, {
-        end_col = row_slice.end_col,
-        conceal = HIDDEN_TEXT,
-      })
+      concealed_range.hide(
+        writer,
+        row_slice.row,
+        row_slice.start_col,
+        row_slice.row,
+        row_slice.end_col
+      )
     end
   end
 end

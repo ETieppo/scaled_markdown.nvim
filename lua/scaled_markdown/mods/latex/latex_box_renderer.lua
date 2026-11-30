@@ -4,6 +4,8 @@ local LATEX_DELIMITER_PIECES =
   require 'scaled_markdown.mods.latex.latex_delimiter_pieces'
 local LATEX_NODE_KIND_ENUM =
   require 'scaled_markdown.mods.latex.latex_node_kind_enum'
+local latex_node_predicates =
+  require 'scaled_markdown.mods.latex.latex_node_predicates'
 local LATEX_SPACED_OPERATORS =
   require 'scaled_markdown.mods.latex.latex_spaced_operators'
 local latex_box = require 'scaled_markdown.mods.latex.latex_box'
@@ -22,7 +24,6 @@ local TALL_ROOT_STEM = '│'
 local TALL_ROOT_FOOT = '╲'
 local BINOMIAL_LEFT_DELIMITER = '('
 local BINOMIAL_RIGHT_DELIMITER = ')'
-local BLANK_PATTERN = '^%s*$'
 local OPERATOR_SPACE = ' '
 
 ---@type table<string, boolean>
@@ -39,21 +40,20 @@ local latex_box_renderer = {}
 
 local render_node
 
----@param node LatexNodeProps
----@return boolean
-local function is_blank_text(node)
-  return node.kind == LATEX_NODE_KIND_ENUM.TEXT
-    and node.text:match(BLANK_PATTERN) ~= nil
-end
-
 ---@param children LatexNodeProps[]
 ---@return LatexNodeProps[]
 local function trim_blank_edges(children)
   local first_index, last_index = 1, #children
-  while first_index <= last_index and is_blank_text(children[first_index]) do
+  while
+    first_index <= last_index
+    and latex_node_predicates.is_blank_text(children[first_index])
+  do
     first_index = first_index + 1
   end
-  while last_index >= first_index and is_blank_text(children[last_index]) do
+  while
+    last_index >= first_index
+    and latex_node_predicates.is_blank_text(children[last_index])
+  do
     last_index = last_index - 1
   end
   ---@type LatexNodeProps[]
@@ -82,7 +82,7 @@ end
 
 ---@param nodes LatexNodeProps[]
 local function drop_trailing_blanks(nodes)
-  while nodes[#nodes] and is_blank_text(nodes[#nodes]) do
+  while nodes[#nodes] and latex_node_predicates.is_blank_text(nodes[#nodes]) do
     table.remove(nodes)
   end
 end
@@ -96,7 +96,7 @@ local function space_operators(children)
   local previous_visible
   local follows_spaced_operator = false
   for _, child in ipairs(children) do
-    if is_blank_text(child) then
+    if latex_node_predicates.is_blank_text(child) then
       if not follows_spaced_operator then
         spaced_children[#spaced_children + 1] = child
       end
