@@ -1,21 +1,11 @@
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@class gradient_chunks
 local gradient_chunks = {}
-
----@param chunks [string, string][]
----@param text string
----@param highlight string
-local function append_chunk(chunks, text, highlight)
-  local last_chunk = chunks[#chunks]
-  if last_chunk and last_chunk[2] == highlight then
-    last_chunk[1] = last_chunk[1] .. text
-  else
-    chunks[#chunks + 1] = { text, highlight }
-  end
-end
 
 ---@param segments GradientSegmentProps[]
 ---@return integer
@@ -37,7 +27,7 @@ function gradient_chunks.from_segments(segments, gradient_width)
   local column = 0
   for _, segment in ipairs(segments) do
     if segment.highlight then
-      append_chunk(chunks, segment.text, segment.highlight)
+      virtual_text_chunks.append(chunks, segment.text, segment.highlight)
       column = column + utf8_text.display_width(segment.text)
     else
       for _, character in ipairs(utf8_text.split_characters(segment.text)) do
@@ -46,7 +36,7 @@ function gradient_chunks.from_segments(segments, gradient_width)
           total_width,
           segment.variant
         )
-        append_chunk(chunks, character, highlight_group)
+        virtual_text_chunks.append(chunks, character, highlight_group)
         column = column + utf8_text.display_width(character)
       end
     end
