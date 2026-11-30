@@ -1,5 +1,7 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local buffer_factory = require 'helpers.buffer_factory'
+local capture_dto_builder =
+  require 'scaled_markdown.core.parser.capture_dto_builder'
 
 ---@class capture_builder
 local capture_builder = {}
@@ -16,16 +18,8 @@ function capture_builder.from_lines(lines, query_text)
   ---@type CaptureProps[]
   local captures = {}
   for capture_id, node in query:iter_captures(root, buf) do
-    local start_row, start_col, end_row, end_col = node:range()
-    captures[#captures + 1] = {
-      name = query.captures[capture_id],
-      node = node,
-      start_row = start_row,
-      start_col = start_col,
-      end_row = end_row,
-      end_col = end_col,
-      text = vim.treesitter.get_node_text(node, buf),
-    }
+    captures[#captures + 1] =
+      capture_dto_builder.build(buf, query.captures[capture_id], node)
   end
   return captures, buf
 end

@@ -1,3 +1,4 @@
+local buffer_factory = require 'helpers.buffer_factory'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
@@ -33,18 +34,28 @@ function plugin_session.mod_names()
   return names
 end
 
----@param mod_name string
----@param mod_config? table<string, any>
+---@param enabled_mod_names string[]
+---@param config_by_mod_name? table<string, table<string, any>>
 ---@param base_config? ConfigProps
-function plugin_session.start_with_only(mod_name, mod_config, base_config)
+function plugin_session.start_with_mods(
+  enabled_mod_names,
+  config_by_mod_name,
+  base_config
+)
   plugin_session.start()
+  ---@type table<string, boolean>
+  local is_enabled_by_name = {}
+  for _, name in ipairs(enabled_mod_names) do
+    is_enabled_by_name[name] = true
+  end
   ---@type table<string, ModConfigProps>
   local mods_config = {}
   for _, name in ipairs(plugin_session.mod_names()) do
-    mods_config[name] = { enabled = name == mod_name }
+    mods_config[name] = { enabled = is_enabled_by_name[name] == true }
   end
-  mods_config[mod_name] =
-    vim.tbl_extend('force', { enabled = true }, mod_config or {})
+  for name, mod_config in pairs(config_by_mod_name or {}) do
+    mods_config[name] = vim.tbl_extend('force', mods_config[name], mod_config)
+  end
   ---@type ConfigProps
   local session_config = vim.tbl_extend(
     'force',
@@ -54,8 +65,36 @@ function plugin_session.start_with_only(mod_name, mod_config, base_config)
   plugin_session.start(session_config)
 end
 
+---@param mod_name string
+---@param mod_config? table<string, any>
+---@param base_config? ConfigProps
+function plugin_session.start_with_only(mod_name, mod_config, base_config)
+  plugin_session.start_with_mods(
+    { mod_name },
+    { [mod_name] = mod_config or {} },
+    base_config
+  )
+end
+
 ---@param buf integer
 function plugin_session.render(buf) render_pipeline.render(buf) end
+
+---@param lines string[]
+---@return integer
+function plugin_session.render_lines(lines)
+  local buf = buffer_factory.from_lines(lines)
+  plugin_session.render(buf)
+  return buf
+end
+
+---@param mod_name string
+---@param lines string[]
+---@param mod_config? table<string, any>
+---@return integer
+function plugin_session.render_only(mod_name, lines, mod_config)
+  plugin_session.start_with_only(mod_name, mod_config)
+  return plugin_session.render_lines(lines)
+end
 
 ---@return boolean
 function plugin_session.wait_for_text_art()
