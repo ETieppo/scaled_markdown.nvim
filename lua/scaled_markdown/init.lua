@@ -22,6 +22,8 @@ local MOD_PROPS_LIST = {
   require 'scaled_markdown.mods.code_block',
   require 'scaled_markdown.mods.table',
   require 'scaled_markdown.mods.thematic_break',
+  require 'scaled_markdown.mods.html_tag',
+  require 'scaled_markdown.mods.html_block',
 }
 
 ---@param user_config? ConfigProps
