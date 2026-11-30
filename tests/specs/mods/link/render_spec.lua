@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local conceal_reader = require 'helpers.conceal_reader'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
@@ -12,16 +11,6 @@ local ICON_GROUP = 'ScaledMarkdownLinkIcon'
 local LINK_COLUMN = 4
 local CUSTOM_ICON = '>> '
 
----@param lines string[]
----@param mod_config? LinkConfigProps
----@return integer
-local function render(lines, mod_config)
-  plugin_session.start_with_only(MOD_NAME, mod_config)
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
-end
-
 ---@return LinkConfigProps
 local function link_config()
   return plugin_session.mod_config(MOD_NAME) --[[@as LinkConfigProps]]
@@ -29,7 +18,10 @@ end
 
 spec.describe('link render', function()
   spec.it('shows only the label of inline links behind an icon', function()
-    local buf = render { 'see [Neovim](https://neovim.io) now' }
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'see [Neovim](https://neovim.io) now' }
+    )
     expect.equal(conceal_reader.visible_text(buf, 0), 'see Neovim now', 'label')
     local icon = extmark_reader.find(buf, extmark_predicates.is_inline)
     expect.deep_equal(
@@ -45,12 +37,16 @@ spec.describe('link render', function()
   end)
 
   spec.it('renders full reference links like inline links', function()
-    local buf = render { 'a [Label][ref] b', '', '[ref]: https://x.y' }
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a [Label][ref] b', '', '[ref]: https://x.y' }
+    )
     expect.equal(conceal_reader.visible_text(buf, 0), 'a Label b', 'label only')
   end)
 
   spec.it('strips the angle brackets of autolinks', function()
-    local buf = render { 'go <https://example.com> now' }
+    local buf =
+      plugin_session.render_only(MOD_NAME, { 'go <https://example.com> now' })
     expect.equal(
       conceal_reader.visible_text(buf, 0),
       'go https://example.com now',
@@ -64,7 +60,11 @@ spec.describe('link render', function()
   end)
 
   spec.it('uses the configured icons', function()
-    local buf = render({ '[a](b)' }, { icon = CUSTOM_ICON })
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { '[a](b)' },
+      { icon = CUSTOM_ICON }
+    )
     expect.equal(
       extmark_reader.find(buf, extmark_predicates.is_inline).details.virt_text[1][1],
       CUSTOM_ICON,

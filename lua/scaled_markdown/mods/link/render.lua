@@ -1,3 +1,9 @@
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local node_children = require 'scaled_markdown.core.parser.node_children'
+local highlighted_range =
+  require 'scaled_markdown.core.render.highlighted_range'
+local inline_virtual_text =
+  require 'scaled_markdown.core.render.inline_virtual_text'
 local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.link_capture_enum'
 local link_highlight = require 'scaled_markdown.mods.link.highlight'
 
@@ -9,66 +15,38 @@ local LINK_TEXT_NODE_TYPE = 'link_text'
 ---@class link_render
 local link_render = {}
 
----@param link_node TSNode
----@return TSNode?
-local function find_link_text_node(link_node)
-  for child in link_node:iter_children() do
-    if child:type() == LINK_TEXT_NODE_TYPE then return child end
-  end
-  return nil
-end
-
----@param writer ExtmarkWriterProps
----@param row integer
----@param start_col integer
----@param end_row integer
----@param end_col integer
-local function conceal_range(writer, row, start_col, end_row, end_col)
-  writer.set_extmark(
-    row,
-    start_col,
-    { end_row = end_row, end_col = end_col, conceal = '' }
-  )
-end
-
----@param writer ExtmarkWriterProps
----@param row integer
----@param col integer
----@param icon string
-local function add_icon(writer, row, col, icon)
-  writer.set_extmark(row, col, {
-    virt_text = { { icon, link_highlight.GROUPS.ICON } },
-    virt_text_pos = 'inline',
-  })
-end
-
 ---@param link_capture_dto CaptureProps
 ---@param context_dto LinkContextProps
 local function render_labeled_link(link_capture_dto, context_dto)
-  local text_node = find_link_text_node(link_capture_dto.node)
+  local text_node =
+    node_children.find_by_type(link_capture_dto.node, LINK_TEXT_NODE_TYPE)
   if not text_node then return end
   local text_start_row, text_start_col, text_end_row, text_end_col =
     text_node:range()
   local writer = context_dto.writer
-  add_icon(
+  inline_virtual_text.add(
     writer,
     link_capture_dto.start_row,
     link_capture_dto.start_col,
-    context_dto.mod_config.icon
+    context_dto.mod_config.icon,
+    link_highlight.GROUPS.ICON
   )
-  conceal_range(
+  concealed_range.hide(
     writer,
     link_capture_dto.start_row,
     link_capture_dto.start_col,
     text_start_row,
     text_start_col
   )
-  writer.set_extmark(text_start_row, text_start_col, {
-    end_row = text_end_row,
-    end_col = text_end_col,
-    hl_group = link_highlight.GROUPS.TEXT,
-  })
-  conceal_range(
+  highlighted_range.apply(
+    writer,
+    text_start_row,
+    text_start_col,
+    text_end_row,
+    text_end_col,
+    link_highlight.GROUPS.TEXT
+  )
+  concealed_range.hide(
     writer,
     text_end_row,
     text_end_col,
@@ -83,19 +61,35 @@ local function render_autolink(capture_dto, context_dto)
   local writer = context_dto.writer
   local row, start_col, end_col =
     capture_dto.start_row, capture_dto.start_col, capture_dto.end_col
-  add_icon(writer, row, start_col, context_dto.mod_config.autolink_icon)
-  conceal_range(
+  inline_virtual_text.add(
+    writer,
+    row,
+    start_col,
+    context_dto.mod_config.autolink_icon,
+    link_highlight.GROUPS.ICON
+  )
+  concealed_range.hide(
     writer,
     row,
     start_col,
     row,
     start_col + AUTOLINK_DELIMITER_WIDTH
   )
-  writer.set_extmark(row, start_col + AUTOLINK_DELIMITER_WIDTH, {
-    end_col = end_col - AUTOLINK_DELIMITER_WIDTH,
-    hl_group = link_highlight.GROUPS.TEXT,
-  })
-  conceal_range(writer, row, end_col - AUTOLINK_DELIMITER_WIDTH, row, end_col)
+  highlighted_range.apply(
+    writer,
+    row,
+    start_col + AUTOLINK_DELIMITER_WIDTH,
+    row,
+    end_col - AUTOLINK_DELIMITER_WIDTH,
+    link_highlight.GROUPS.TEXT
+  )
+  concealed_range.hide(
+    writer,
+    row,
+    end_col - AUTOLINK_DELIMITER_WIDTH,
+    row,
+    end_col
+  )
 end
 
 ---@param capture_dto CaptureProps

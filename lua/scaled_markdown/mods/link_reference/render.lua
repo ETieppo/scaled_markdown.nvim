@@ -1,3 +1,7 @@
+local highlighted_range =
+  require 'scaled_markdown.core.render.highlighted_range'
+local inline_virtual_text =
+  require 'scaled_markdown.core.render.inline_virtual_text'
 local link_reference_highlight =
   require 'scaled_markdown.mods.link_reference.highlight'
 
@@ -19,21 +23,25 @@ function link_reference_render.render(capture_dto, mod_context_dto)
   ---@type LinkReferenceContextProps
   local context_dto = mod_context_dto
   local writer = context_dto.writer
-  writer.set_extmark(capture_dto.start_row, capture_dto.start_col, {
-    virt_text = {
-      { context_dto.mod_config.icon, link_reference_highlight.GROUPS.ICON },
-    },
-    virt_text_pos = 'inline',
-  })
+  inline_virtual_text.add(
+    writer,
+    capture_dto.start_row,
+    capture_dto.start_col,
+    context_dto.mod_config.icon,
+    link_reference_highlight.GROUPS.ICON
+  )
   for child in capture_dto.node:iter_children() do
     local highlight_group = HIGHLIGHT_GROUP_BY_NODE_TYPE[child:type()]
     if highlight_group then
       local start_row, start_col, end_row, end_col = child:range()
-      writer.set_extmark(start_row, start_col, {
-        end_row = end_row,
-        end_col = end_col,
-        hl_group = highlight_group,
-      })
+      highlighted_range.apply(
+        writer,
+        start_row,
+        start_col,
+        end_row,
+        end_col,
+        highlight_group
+      )
     end
   end
 end

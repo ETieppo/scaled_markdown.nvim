@@ -1,4 +1,3 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local conceal_reader = require 'helpers.conceal_reader'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
@@ -14,19 +13,14 @@ local LABEL_GROUP = 'ScaledMarkdownLinkReferenceLabel'
 local DESTINATION_GROUP = 'ScaledMarkdownLinkReferenceDestination'
 local TITLE_GROUP = 'ScaledMarkdownLinkReferenceTitle'
 
----@param line string
----@return integer
-local function render(line)
-  local buf = buffer_factory.from_lines { line }
-  plugin_session.render(buf)
-  return buf
-end
-
 spec.describe('link_reference render', function()
   spec.before_each(function() plugin_session.start_with_only(MOD_NAME) end)
 
   spec.it('adds the icon before the definition', function()
-    local icon = extmark_reader.find(render(LINE), extmark_predicates.is_inline)
+    local icon = extmark_reader.find(
+      plugin_session.render_lines { LINE },
+      extmark_predicates.is_inline
+    )
     local mod_config = plugin_session.mod_config(MOD_NAME) --[[@as LinkReferenceConfigProps]]
     expect.equal(icon.col, 0, 'icon column')
     expect.deep_equal(
@@ -37,7 +31,7 @@ spec.describe('link_reference render', function()
   end)
 
   spec.it('highlights label, destination and title', function()
-    local buf = render(LINE)
+    local buf = plugin_session.render_lines { LINE }
     expect.equal(
       conceal_reader.highlighted_text(buf, 0, LABEL_GROUP),
       '[ref]',
@@ -60,7 +54,7 @@ spec.describe('link_reference render', function()
     function()
       expect.is_nil(
         extmark_reader.find(
-          render(UNTITLED_LINE),
+          plugin_session.render_lines { UNTITLED_LINE },
           extmark_predicates.with_highlight(TITLE_GROUP)
         ),
         'no title highlight'
