@@ -1,0 +1,172 @@
+local HTML_TAG_KIND_ENUM =
+  require 'scaled_markdown.core.enums.html_tag_kind_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local html_element_pairer =
+  require 'scaled_markdown.core.html.html_element_pairer'
+local html_empty_row_concealer =
+  require 'scaled_markdown.core.html.html_empty_row_concealer'
+local html_highlight = require 'scaled_markdown.core.html.html_highlight'
+local highlighted_range =
+  require 'scaled_markdown.core.render.highlighted_range'
+local inline_virtual_text =
+  require 'scaled_markdown.core.render.inline_virtual_text'
+
+local LINK_ELEMENT = 'a'
+local IMAGE_ELEMENT = 'img'
+---@type string[]
+local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
+local IMAGE_SOURCE_ATTRIBUTE = 'src'
+
+---@class html_element_renderer
+local html_element_renderer = {}
+
+---@param tag HtmlTagProps
+---@return string
+local function resolve_image_label(tag)
+  for _, attribute_name in ipairs(IMAGE_LABEL_ATTRIBUTES) do
+    local label = tag.attributes[attribute_name]
+    if label and label ~= '' then return label end
+  end
+  return vim.fs.basename(tag.attributes[IMAGE_SOURCE_ATTRIBUTE] or '')
+end
+
+---@param state HtmlRenderStateProps
+---@param row integer
+---@param col integer
+---@param text string
+---@param highlight_group string
+local function add_anchored_text(state, row, col, text, highlight_group)
+  state.anchored_rows[row] = true
+  inline_virtual_text.add(state.writer, row, col, text, highlight_group)
+end
+
+---@param state HtmlRenderStateProps
+---@param tag HtmlTagProps
+local function hide_tag(state, tag)
+  state.hidden_tags[#state.hidden_tags + 1] = tag
+  concealed_range.hide(
+    state.writer,
+    tag.start_row,
+    tag.start_col,
+    tag.end_row,
+    tag.end_col
+  )
+end
+
+---@param state HtmlRenderStateProps
+---@param tag HtmlTagProps
+local function render_comment(state, tag)
+  if state.mod_config.conceal_comments then
+    hide_tag(state, tag)
+    return
+  end
+  highlighted_range.apply(
+    state.writer,
+    tag.start_row,
+    tag.start_col,
+    tag.end_row,
+    tag.end_col,
+    html_highlight.GROUPS.COMMENT
+  )
+end
+
+---@param state HtmlRenderStateProps
+---@param tag HtmlTagProps
+local function render_tag(state, tag)
+  if tag.kind == HTML_TAG_KIND_ENUM.COMMENT then
+    render_comment(state, tag)
+    return
+  end
+  if tag.name == IMAGE_ELEMENT then
+    add_anchored_text(
+      state,
+      tag.start_row,
+      tag.start_col,
+      state.mod_config.image_icon .. resolve_image_label(tag),
+      html_highlight.GROUPS.ICON
+    )
+  end
+  hide_tag(state, tag)
+end
+
+---@param element HtmlElementProps
+---@return boolean
+local function has_content(element)
+  local opening_tag, closing_tag = element.opening_tag, element.closing_tag
+  if not closing_tag then return false end
+  return opening_tag.end_row < closing_tag.start_row
+    or opening_tag.end_col < closing_tag.start_col
+end
+
+---@param state HtmlRenderStateProps
+---@param element HtmlElementProps
+---@param style HtmlElementStyleProps
+local function render_styled_content(state, element, style)
+  local opening_tag = element.opening_tag
+  local closing_tag = element.closing_tag --[[@as HtmlTagProps]]
+  if style.highlight then
+    highlighted_range.apply(
+      state.writer,
+      opening_tag.end_row,
+      opening_tag.end_col,
+      closing_tag.start_row,
+      closing_tag.start_col,
+      style.highlight
+    )
+  end
+  if style.padding and style.padding ~= '' then
+    local padding_highlight = style.highlight or html_highlight.GROUPS.ICON
+    add_anchored_text(
+      state,
+      opening_tag.end_row,
+      opening_tag.end_col,
+      style.padding,
+      padding_highlight
+    )
+    add_anchored_text(
+      state,
+      closing_tag.start_row,
+      closing_tag.start_col,
+      style.padding,
+      padding_highlight
+    )
+  end
+end
+
+---@param state HtmlRenderStateProps
+---@param element HtmlElementProps
+local function render_element(state, element)
+  if not has_content(element) then return end
+  if element.name == LINK_ELEMENT then
+    add_anchored_text(
+      state,
+      element.opening_tag.start_row,
+      element.opening_tag.start_col,
+      state.mod_config.link_icon,
+      html_highlight.GROUPS.ICON
+    )
+  end
+  local style = state.mod_config.elements[element.name]
+  if style then render_styled_content(state, element, style) end
+end
+
+---@param tags HtmlTagProps[]
+---@param context_dto RenderContextProps<HtmlRenderConfigProps>
+function html_element_renderer.render(tags, context_dto)
+  ---@type HtmlRenderStateProps
+  local state = {
+    writer = context_dto.writer,
+    mod_config = context_dto.mod_config,
+    hidden_tags = {},
+    anchored_rows = {},
+  }
+  for _, tag in ipairs(tags) do
+    render_tag(state, tag)
+  end
+  for _, element in ipairs(html_element_pairer.pair(tags)) do
+    render_element(state, element)
+  end
+  html_empty_row_concealer.conceal(state, context_dto.line_at)
+end
+
+return html_element_renderer
