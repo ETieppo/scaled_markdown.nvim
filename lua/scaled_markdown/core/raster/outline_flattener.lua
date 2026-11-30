@@ -161,4 +161,19 @@ function outline_flattener.flatten(outline, offset_x, transform, emit_line)
   close_contour()
 end
 
+---@param face FontFaceProps
+---@param placements GlyphPlacementProps[]
+---@param transform RasterTransformProps
+---@param emit_line LineEmitterProps
+function outline_flattener.flatten_run(face, placements, transform, emit_line)
+  for _, placement in ipairs(placements) do
+    outline_flattener.flatten(
+      face.load_outline(placement.glyph_index),
+      placement.x,
+      transform,
+      emit_line
+    )
+  end
+end
+
 return outline_flattener

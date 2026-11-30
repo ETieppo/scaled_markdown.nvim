@@ -18,14 +18,7 @@ function glyph_run_rasterizer.draw(canvas, face, placements, transform)
   local function draw_line(start_x, start_y, end_x, end_y)
     coverage_rasterizer.draw_line(canvas, start_x, start_y, end_x, end_y)
   end
-  for _, placement in ipairs(placements) do
-    outline_flattener.flatten(
-      face.load_outline(placement.glyph_index),
-      placement.x,
-      transform,
-      draw_line
-    )
-  end
+  outline_flattener.flatten_run(face, placements, transform, draw_line)
 end
 
 ---@param face FontFaceProps

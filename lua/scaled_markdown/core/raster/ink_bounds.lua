@@ -26,21 +26,19 @@ function ink_bounds.measure(face, placements)
     bounds.max_x = math.max(bounds.max_x, x)
     bounds.max_y = math.max(bounds.max_y, y)
   end
-  for _, placement in ipairs(placements) do
-    outline_flattener.flatten(
-      face.load_outline(placement.glyph_index),
-      placement.x,
-      FONT_UNIT_TRANSFORM,
-      ---@param start_x number
-      ---@param start_y number
-      ---@param end_x number
-      ---@param end_y number
-      function(start_x, start_y, end_x, end_y)
-        include_point(start_x, start_y)
-        include_point(end_x, end_y)
-      end
-    )
-  end
+  outline_flattener.flatten_run(
+    face,
+    placements,
+    FONT_UNIT_TRANSFORM,
+    ---@param start_x number
+    ---@param start_y number
+    ---@param end_x number
+    ---@param end_y number
+    function(start_x, start_y, end_x, end_y)
+      include_point(start_x, start_y)
+      include_point(end_x, end_y)
+    end
+  )
   return bounds
 end
 
