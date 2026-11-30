@@ -68,3 +68,5 @@ fn main(){
 ---
 
 <div>html block</div>
+
+Press <kbd>Ctrl</kbd> for <b>inline html</b>.

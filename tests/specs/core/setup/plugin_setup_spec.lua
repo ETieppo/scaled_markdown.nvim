@@ -25,6 +25,8 @@ local EXPECTED_MOD_NAMES = {
   'code_block',
   'table',
   'thematic_break',
+  'html_tag',
+  'html_block',
 }
 local MOD_HIGHLIGHT_GROUP = 'ScaledMarkdownTextEmphasis'
 local GRADIENT_GROUP = 'ScaledMarkdownGradient1'
