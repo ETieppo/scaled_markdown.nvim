@@ -53,7 +53,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ```lua
 return {
-  'tieppo/scaled_markdown.nvim',
+  'etieppo/scaled_markdown.nvim',
   ft = 'markdown',
   opts = {},
 }
