@@ -8,12 +8,8 @@ local viewport_range = {}
 ---@return integer
 ---@return integer
 function viewport_range.resolve(win, buf)
-  local top_row, bottom_row = vim.api.nvim_win_call(
-    win,
-    ---@return integer
-    ---@return integer
-    function() return vim.fn.line 'w0' - 1, vim.fn.line 'w$' end
-  )
+  local top_row = vim.fn.line('w0', win) - 1
+  local bottom_row = vim.fn.line('w$', win)
   local line_count = vim.api.nvim_buf_line_count(buf)
   local start_row = math.max(0, top_row - CORE_CONSTANTS.VIEWPORT_MARGIN_LINES)
   local end_row =
