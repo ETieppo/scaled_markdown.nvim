@@ -54,7 +54,7 @@ spec.describe('link render', function()
     )
     expect.deep_equal(
       extmark_reader.find(buf, extmark_predicates.is_inline).details.virt_text,
-      { { link_config().autolink_icon, ICON_GROUP } },
+      { { link_config().autolink.icon, ICON_GROUP } },
       'autolink icon'
     )
   end)

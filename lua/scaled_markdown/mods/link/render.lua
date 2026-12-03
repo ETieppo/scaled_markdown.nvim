@@ -18,6 +18,7 @@ local link_render = {}
 ---@param link_capture_dto CaptureProps
 ---@param context_dto LinkContextProps
 local function render_labeled_link(link_capture_dto, context_dto)
+  if context_dto.mod_config.enabled == false then return end
   local text_node =
     node_children.find_by_type(link_capture_dto.node, LINK_TEXT_NODE_TYPE)
   if not text_node then return end
@@ -58,6 +59,9 @@ end
 ---@param capture_dto CaptureProps
 ---@param context_dto LinkContextProps
 local function render_autolink(capture_dto, context_dto)
+  local autolink_props = context_dto.mod_config.autolink
+    or context_dto.mod_config
+  if autolink_props.enabled == false then return end
   local writer = context_dto.writer
   local row, start_col, end_col =
     capture_dto.start_row, capture_dto.start_col, capture_dto.end_col
@@ -65,7 +69,7 @@ local function render_autolink(capture_dto, context_dto)
     writer,
     row,
     start_col,
-    context_dto.mod_config.autolink_icon,
+    autolink_props.icon,
     link_highlight.GROUPS.ICON
   )
   concealed_range.hide(
