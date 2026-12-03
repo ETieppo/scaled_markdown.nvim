@@ -19,8 +19,9 @@ end
 
 ---@param segments GradientSegmentProps[]
 ---@param gradient_width? integer
+---@param palette? GradientPaletteProps
 ---@return [string, string][]
-function gradient_chunks.from_segments(segments, gradient_width)
+function gradient_chunks.from_segments(segments, gradient_width, palette)
   local total_width = gradient_width or measure_segments(segments)
   ---@type [string, string][]
   local chunks = {}
@@ -34,7 +35,8 @@ function gradient_chunks.from_segments(segments, gradient_width)
         local highlight_group = gradient_palette.group_for_position(
           column,
           total_width,
-          segment.variant
+          segment.variant,
+          palette
         )
         virtual_text_chunks.append(chunks, character, highlight_group)
         column = column + utf8_text.display_width(character)
@@ -46,9 +48,14 @@ end
 
 ---@param text string
 ---@param gradient_width? integer
+---@param palette? GradientPaletteProps
 ---@return [string, string][]
-function gradient_chunks.from_text(text, gradient_width)
-  return gradient_chunks.from_segments({ { text = text } }, gradient_width)
+function gradient_chunks.from_text(text, gradient_width, palette)
+  return gradient_chunks.from_segments(
+    { { text = text } },
+    gradient_width,
+    palette
+  )
 end
 
 return gradient_chunks
