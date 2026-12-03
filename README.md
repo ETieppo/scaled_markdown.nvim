@@ -134,7 +134,8 @@ With sixel, keep these limits in mind:
 
 - the screen briefly redraws when headings move, for example while scrolling
 - a heading is not drawn while it is partly off screen, under a floating window or the completion menu, or on the last screen rows
-- the image edges are blended with the `Normal` background color
+- the image edges are blended with the `Normal` background color, or with the terminal background when `Normal` has none
+- iTerm2 paints the cells under an image with its own profile background, so the plugin uses that color there; headings only blend in when the iTerm2 profile background matches the colorscheme
 - inside tmux, sixel needs a tmux built with sixel support (`tmux display -p '#{sixel_support}'` prints `1`) and a client terminal that tmux knows has the `sixel` feature
 - xterm needs sixel turned on and enough color registers, for example `xterm -ti vt340 -xrm 'XTerm*numColorRegisters: 256'`
 
@@ -222,7 +223,7 @@ With `highlight_symbols`, each kind of symbol gets its own highlight group, link
 - `sextant`, `octant` and `wedge` come from newer Unicode ranges. Terminals such as foot, Kitty, WezTerm and Ghostty draw them on their own, but others depend on the font and may show gaps or fallback glyphs
 - `wedge` adds diagonal edges. It smooths slanted strokes but can leave small spikes, so it is not on by default
 
-When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, or `solid+half+quad+eighth` in macOS Terminal, which draws these characters from the font. If headings show broken or missing pieces in another terminal, set `symbols = 'solid+half+quad+eighth'`. Gaps between rows usually mean the terminal's line spacing is above 1.0.
+When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, `sextant+solid+half+quad+eighth` in iTerm2, which draws sextants but not octants on its own, or `solid+half+quad+eighth` in macOS Terminal, which draws these characters from the font. If headings show broken or missing pieces in another terminal, set `symbols = 'solid+half+quad+eighth'`. Gaps between rows usually mean the terminal's line spacing is above 1.0.
 
 `html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with `link_icon`. `img` becomes `image_icon` followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding }`, is merged with the built-in table, and lets you style any tag. Tags inside code spans stay untouched, and no HTML parser is needed.
 
