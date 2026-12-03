@@ -37,9 +37,55 @@ spec.describe('terminal_query', function()
     expect.falsy(terminal_query.handle_response '\27[?62;4c', 'same answer')
   end)
 
+  spec.it('reads the background color from OSC 11', function()
+    expect.truthy(
+      terminal_query.handle_response '\27]11;rgb:1414/1919/1f1f',
+      'changed'
+    )
+    expect.equal(
+      terminal_query.identity().background_color,
+      '#14191f',
+      'four digits'
+    )
+    terminal_query.handle_response '\27]11;rgb:ff/80/00\27\\'
+    expect.equal(
+      terminal_query.identity().background_color,
+      '#ff8000',
+      'two digits'
+    )
+    terminal_query.handle_response '\27]11;rgb:f/0/8'
+    expect.equal(
+      terminal_query.identity().background_color,
+      '#ff0088',
+      'one digit'
+    )
+    terminal_query.handle_response '\27]11;rgba:0000/ffff/0000/ffff'
+    expect.equal(
+      terminal_query.identity().background_color,
+      '#00ff00',
+      'alpha ignored'
+    )
+  end)
+
+  spec.it('rejects background channels longer than four digits', function()
+    expect.falsy(
+      terminal_query.handle_response '\27]11;rgb:12345/0000/0000',
+      'too long'
+    )
+    expect.deep_equal(terminal_query.identity(), {}, 'untouched')
+  end)
+
+  spec.it('reports an unchanged background as no change', function()
+    terminal_query.handle_response '\27]11;rgb:0000/0000/0000'
+    expect.falsy(
+      terminal_query.handle_response '\27]11;rgb:0000/0000/0000',
+      'same background'
+    )
+  end)
+
   spec.it('ignores unrelated responses', function()
     expect.falsy(
-      terminal_query.handle_response '\27]11;rgb:0000/0000/0000\27\\',
+      terminal_query.handle_response '\27]10;rgb:ffff/ffff/ffff\27\\',
       'osc'
     )
     expect.deep_equal(terminal_query.identity(), {}, 'untouched')
