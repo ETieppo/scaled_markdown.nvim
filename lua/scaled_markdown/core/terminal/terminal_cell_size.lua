@@ -2,7 +2,12 @@ local ffi = require 'ffi'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
-local TIOCGWINSZ = 0x5413
+---@type table<string, integer>
+local WINDOW_SIZE_REQUEST_BY_OS = {
+  OSX = 0x40087468,
+  Linux = 0x5413,
+}
+local WINDOW_SIZE_REQUEST = WINDOW_SIZE_REQUEST_BY_OS[ffi.os]
 local TTY_DEVICE_PATH = '/dev/tty'
 local READ_WRITE_FLAG = 2
 ---@type integer[]
@@ -38,6 +43,7 @@ end
 
 ---@return boolean
 local function declare_bindings()
+  if not WINDOW_SIZE_REQUEST then return false end
   if
     not pcall(ffi.typeof, WINSIZE_TYPE_NAME)
     and not pcall(ffi.cdef, WINSIZE_DECLARATION)
@@ -61,7 +67,7 @@ local terminal_cell_size = {}
 ---@return CellSizeProps?
 local function read_window_size(file_descriptor)
   local window_size = ffi.new(WINSIZE_TYPE_NAME) --[[@as WinsizeProps]]
-  if ffi.C.ioctl(file_descriptor, TIOCGWINSZ, window_size) ~= 0 then
+  if ffi.C.ioctl(file_descriptor, WINDOW_SIZE_REQUEST, window_size) ~= 0 then
     return nil
   end
   if
