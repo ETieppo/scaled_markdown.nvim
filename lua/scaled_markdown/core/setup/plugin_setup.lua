@@ -21,25 +21,20 @@ local UNSUPPORTED_NEOVIM_MESSAGE =
 ---@class plugin_setup
 local plugin_setup = {}
 
----@param refresh_terminal_state fun()
-local function refresh_when_protocol_changes(refresh_terminal_state)
-  local previous_protocol = terminal_capability.protocol()
-  refresh_terminal_state()
-  if terminal_capability.protocol() ~= previous_protocol then
-    positioned_image_painter.reset()
-    text_art_service.clear_cache()
-    buffer_attachment.schedule_refresh_all()
-  end
+local function rerender_all_art()
+  positioned_image_painter.reset()
+  text_art_service.clear_cache()
+  buffer_attachment.schedule_refresh_all()
 end
 
 local function refresh_on_terminal_change()
   positioned_image_painter.request_repaint()
   if not tmux_client.is_inside() then return end
-  refresh_when_protocol_changes(tmux_client.reset)
-end
-
-local function refresh_on_terminal_response()
-  refresh_when_protocol_changes(function() end)
+  local previous_protocol = terminal_capability.protocol()
+  tmux_client.reset()
+  if terminal_capability.protocol() ~= previous_protocol then
+    rerender_all_art()
+  end
 end
 
 local function release_terminal_resources()
@@ -74,7 +69,7 @@ function plugin_setup.run(user_config, mod_props_list)
     on_terminal_changed = refresh_on_terminal_change,
     on_layout_changed = positioned_image_painter.request_repaint,
   }
-  terminal_query.start(refresh_on_terminal_response)
+  terminal_query.start(rerender_all_art)
   autocmd_registry.attach_existing_buffers()
 end
 

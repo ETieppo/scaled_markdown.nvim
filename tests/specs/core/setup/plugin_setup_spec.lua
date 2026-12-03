@@ -7,6 +7,7 @@ local scaled_markdown = require 'scaled_markdown'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
+local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 
@@ -31,6 +32,7 @@ local EXPECTED_MOD_NAMES = {
 local MOD_HIGHLIGHT_GROUP = 'ScaledMarkdownTextEmphasis'
 local GRADIENT_GROUP = 'ScaledMarkdownGradient1'
 local REFRESH_WAIT_MS = 1000
+local BACKGROUND_RESPONSE = '\27]11;rgb:1414/1919/1f1f'
 
 ---@param group_name string
 ---@return boolean
@@ -65,6 +67,26 @@ spec.describe('plugin_setup', function()
       vim.api.nvim_exec_autocmds('ColorScheme', {})
       expect.equal(#clear_calls, 1, 'cache cleared')
       expect.truthy(is_highlight_defined(GRADIENT_GROUP), 'gradient redefined')
+    end
+  )
+
+  spec.it(
+    'clears art once when a terminal response changes the identity',
+    function()
+      plugin_session.start()
+      terminal_query.reset()
+      local clear_calls = stub.spy(text_art_service, 'clear_cache')
+      ---@param sequence string
+      local function respond(sequence)
+        vim.api.nvim_exec_autocmds('TermResponse', {
+          data = { sequence = sequence },
+        })
+      end
+      respond(BACKGROUND_RESPONSE)
+      expect.equal(#clear_calls, 1, 'cleared on change')
+      respond(BACKGROUND_RESPONSE)
+      expect.equal(#clear_calls, 1, 'not cleared on the same answer')
+      terminal_query.reset()
     end
   )
 
