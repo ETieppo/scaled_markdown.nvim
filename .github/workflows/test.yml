@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / nvim ${{ matrix.nvim }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        nvim: [stable, nightly]
+        include:
+          - os: ubuntu-latest
+            nvim_asset: nvim-linux-x86_64
+          - os: macos-latest
+            nvim_asset: nvim-macos-arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Neovim ${{ matrix.nvim }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NVIM_ASSET: ${{ matrix.nvim_asset }}
+          NVIM_TAG: ${{ matrix.nvim }}
+        run: |
+          gh release download "$NVIM_TAG" --repo neovim/neovim --pattern "$NVIM_ASSET.tar.gz" --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/$NVIM_ASSET.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$NVIM_ASSET/bin" >> "$GITHUB_PATH"
+
+      - name: Show Neovim version
+        run: nvim --version | head -n 1
+
+      - name: Run tests
+        run: make test
