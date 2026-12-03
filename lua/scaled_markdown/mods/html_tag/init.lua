@@ -1,4 +1,6 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local HTML_CONFIG_SCHEMA =
+  require 'scaled_markdown.core.html.html_config_schema'
 local DEFAULT_HTML_TAG_CONFIG =
   require 'scaled_markdown.mods.html_tag.default_config'
 local HTML_TAG_QUERY = require 'scaled_markdown.mods.html_tag.query'
@@ -11,6 +13,7 @@ local HTML_TAG_MOD = {
   language = LANGUAGE_ENUM.MARKDOWN_INLINE,
   query = HTML_TAG_QUERY,
   default_config = DEFAULT_HTML_TAG_CONFIG,
+  config_schema = HTML_CONFIG_SCHEMA,
   highlights = html_highlight.DEFINITIONS,
   render = html_tag_render.render,
 }

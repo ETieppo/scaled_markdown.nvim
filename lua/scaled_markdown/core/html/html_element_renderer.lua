@@ -1,6 +1,8 @@
 local HTML_TAG_KIND_ENUM =
   require 'scaled_markdown.core.enums.html_tag_kind_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local html_element_config =
+  require 'scaled_markdown.core.html.html_element_config'
 local html_element_pairer =
   require 'scaled_markdown.core.html.html_element_pairer'
 local html_empty_row_concealer =
@@ -11,8 +13,6 @@ local highlighted_range =
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
 
-local LINK_ELEMENT = 'a'
-local IMAGE_ELEMENT = 'img'
 ---@type string[]
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
@@ -77,12 +77,16 @@ local function render_tag(state, tag)
     render_comment(state, tag)
     return
   end
-  if tag.name == IMAGE_ELEMENT then
+  if not html_element_config.is_enabled(state.mod_config, tag.name) then
+    return
+  end
+  if tag.name == html_element_config.IMAGE_ELEMENT then
     add_anchored_text(
       state,
       tag.start_row,
       tag.start_col,
-      state.mod_config.image_icon .. resolve_image_label(tag),
+      (html_element_config.resolve(state.mod_config, tag.name).icon or '')
+        .. resolve_image_label(tag),
       html_highlight.GROUPS.ICON
     )
   end
@@ -137,17 +141,18 @@ end
 ---@param element HtmlElementProps
 local function render_element(state, element)
   if not has_content(element) then return end
-  if element.name == LINK_ELEMENT then
+  local style = html_element_config.resolve(state.mod_config, element.name)
+  if style.enabled == false then return end
+  if style.icon and style.icon ~= '' then
     add_anchored_text(
       state,
       element.opening_tag.start_row,
       element.opening_tag.start_col,
-      state.mod_config.link_icon,
+      style.icon,
       html_highlight.GROUPS.ICON
     )
   end
-  local style = state.mod_config.elements[element.name]
-  if style then render_styled_content(state, element, style) end
+  render_styled_content(state, element, style)
 end
 
 ---@param tags HtmlTagProps[]

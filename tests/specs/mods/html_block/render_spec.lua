@@ -68,7 +68,7 @@ spec.describe('html_block render', function()
     expect.deep_equal(
       extmark_reader.find(buf, extmark_predicates.inline_on_row(1)).details.virt_text,
       {
-        { html_block_config().image_icon .. 'Logo', ICON_GROUP },
+        { html_block_config().elements.img.icon .. 'Logo', ICON_GROUP },
       },
       'image label on its first row'
     )

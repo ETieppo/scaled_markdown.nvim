@@ -63,7 +63,7 @@ spec.describe('html_tag render', function()
     expect.equal(conceal_reader.visible_text(buf, 0), 'ab ', 'tags hidden')
     expect.deep_equal(
       extmark_reader.find(buf, extmark_predicates.is_inline).details.virt_text,
-      { { html_tag_config().image_icon .. 'Logo', ICON_GROUP } },
+      { { html_tag_config().elements.img.icon .. 'Logo', ICON_GROUP } },
       'image label'
     )
   end)
@@ -73,7 +73,7 @@ spec.describe('html_tag render', function()
       plugin_session.render_only(MOD_NAME, { 'see <img src="dir/logo.png"/>' })
     expect.deep_equal(
       inline_texts(buf),
-      { html_tag_config().image_icon .. 'logo.png' },
+      { html_tag_config().elements.img.icon .. 'logo.png' },
       'file name label'
     )
   end)
@@ -84,7 +84,7 @@ spec.describe('html_tag render', function()
     expect.equal(conceal_reader.visible_text(buf, 0), 'site', 'label only')
     expect.deep_equal(
       inline_texts(buf),
-      { html_tag_config().link_icon },
+      { html_tag_config().elements.a.icon },
       'icon'
     )
     expect.equal(
