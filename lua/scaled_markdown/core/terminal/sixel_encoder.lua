@@ -14,6 +14,8 @@ local MIN_REPEAT_LENGTH = 4
 local MAX_CHANNEL_VALUE = 255
 local MAX_PERCENT = 100
 local TRANSPARENT_INDEX = 0
+local BACKGROUND_REGISTER = 255
+local EMPTY_SIXEL = '?'
 
 ---@class sixel_encoder
 local sixel_encoder = {}
@@ -84,6 +86,29 @@ local function collect_band(pixel_indices, width, height, band_top)
   return bits_by_index, last_column_by_index
 end
 
+---@param register integer
+---@param rgb integer[]
+---@return string
+local function format_color_definition(register, rgb)
+  return COLOR_DEFINITION_FORMAT:format(
+    register,
+    to_percent(rgb[1]),
+    to_percent(rgb[2]),
+    to_percent(rgb[3])
+  )
+end
+
+---@param background_rgb integer[]
+---@return string[]
+local function build_background_register(background_rgb)
+  return {
+    format_color_definition(BACKGROUND_REGISTER, background_rgb),
+    COLOR_SELECTION_FORMAT:format(BACKGROUND_REGISTER),
+    EMPTY_SIXEL,
+    CARRIAGE_RETURN,
+  }
+end
+
 ---@param pixel_indices integer[]
 ---@param palette integer[][]
 ---@return string[]
@@ -97,12 +122,7 @@ local function build_color_definitions(pixel_indices, palette)
   local definitions = {}
   for index, rgb in ipairs(palette) do
     if used_indices[index] then
-      definitions[#definitions + 1] = COLOR_DEFINITION_FORMAT:format(
-        index - 1,
-        to_percent(rgb[1]),
-        to_percent(rgb[2]),
-        to_percent(rgb[3])
-      )
+      definitions[#definitions + 1] = format_color_definition(index - 1, rgb)
     end
   end
   return definitions
@@ -112,11 +132,19 @@ end
 ---@param width integer
 ---@param height integer
 ---@param palette integer[][]
+---@param background_rgb integer[]
 ---@return string
-function sixel_encoder.encode(pixel_indices, width, height, palette)
+function sixel_encoder.encode(
+  pixel_indices,
+  width,
+  height,
+  palette,
+  background_rgb
+)
   ---@type string[]
   local parts =
     { SEQUENCE_START, RASTER_ATTRIBUTES_FORMAT:format(width, height) }
+  vim.list_extend(parts, build_background_register(background_rgb))
   vim.list_extend(parts, build_color_definitions(pixel_indices, palette))
   for band_top = 0, height - 1, BAND_HEIGHT do
     local bits_by_index, last_column_by_index =

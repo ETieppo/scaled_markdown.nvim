@@ -1,7 +1,7 @@
 local color_math = require 'scaled_markdown.core.highlight.color_math'
 local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
 
-local GRADIENT_LEVELS = 32
+local GRADIENT_LEVELS = 31
 local COVERAGE_LEVELS = 8
 local TRANSPARENT_INDEX = 0
 
@@ -26,10 +26,9 @@ local function blend(background_rgb, foreground_rgb, coverage)
 end
 
 ---@param gradient_colors string[]
----@param background_color string
+---@param background_rgb integer[]
 ---@return integer[][]
-local function build_palette(gradient_colors, background_color)
-  local background_rgb = color_math.hex_to_rgb(background_color)
+local function build_palette(gradient_colors, background_rgb)
   ---@type integer[][]
   local palette = {}
   for gradient_level = 1, GRADIENT_LEVELS do
@@ -75,6 +74,7 @@ function graphics_sixel_builder.build(
   background_color
 )
   local column_levels = build_column_levels(ink_width)
+  local background_rgb = color_math.hex_to_rgb(background_color)
   ---@type integer[]
   local pixel_indices = {}
   for row = 0, image_height - 1 do
@@ -94,7 +94,8 @@ function graphics_sixel_builder.build(
     pixel_indices,
     image_width,
     image_height,
-    build_palette(gradient_colors, background_color)
+    build_palette(gradient_colors, background_rgb),
+    background_rgb
   )
 end
 
