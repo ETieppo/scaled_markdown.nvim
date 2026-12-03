@@ -1,176 +1,123 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
-local ALIGNMENT_ENUM = require 'scaled_markdown.mods.table.alignment_enum'
-local TABLE_ROW_KIND_ENUM =
-  require 'scaled_markdown.mods.table.table_row_kind_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
+local table_column_fitter =
+  require 'scaled_markdown.mods.table.table_column_fitter'
 local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
-local table_highlight = require 'scaled_markdown.mods.table.highlight'
+local table_line_planner =
+  require 'scaled_markdown.mods.table.table_line_planner'
+local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
----@alias LeadingWidthFunctionProps fun(free_width: integer): integer
-
----@type table<AlignmentEnum, LeadingWidthFunctionProps>
-local LEADING_WIDTH_FUNCTION_BY_ALIGNMENT = {
-  [ALIGNMENT_ENUM.LEFT] = function() return 0 end,
-  [ALIGNMENT_ENUM.CENTER] = function(free_width)
-    return math.floor(free_width / 2)
-  end,
-  [ALIGNMENT_ENUM.RIGHT] = function(free_width) return free_width end,
-}
----@type TableCellProps
-local EMPTY_CELL = { text = '', segments = {} }
+local HIDDEN_LINE = ''
 
 ---@alias TableContextProps RenderContextProps<TableConfigProps>
 
 ---@class table_render
 local table_render = {}
 
----@param table_dto TableProps
+---@param column_widths integer[]
 ---@param cell_padding integer
 ---@return integer[]
-local function build_padded_widths(table_dto, cell_padding)
+local function build_padded_widths(column_widths, cell_padding)
   ---@type integer[]
   local padded_widths = {}
-  for column_index, column_width in ipairs(table_dto.column_widths) do
+  for column_index, column_width in ipairs(column_widths) do
     padded_widths[column_index] = column_width + cell_padding * 2
   end
   return padded_widths
 end
 
----@param segments GradientSegmentProps[]
----@param cell_dto TableCellProps
----@param leading_width integer
----@param trailing_width integer
----@param cell_highlight string
-local function append_cell_segments(
-  segments,
-  cell_dto,
-  leading_width,
-  trailing_width,
-  cell_highlight
-)
-  segments[#segments + 1] =
-    { text = string.rep(' ', leading_width), highlight = cell_highlight }
-  for _, cell_segment in ipairs(cell_dto.segments) do
-    segments[#segments + 1] = {
-      text = cell_segment.text,
-      highlight = cell_segment.is_code and table_highlight.GROUPS.INLINE_CODE
-        or cell_highlight,
-    }
-  end
-  segments[#segments + 1] =
-    { text = string.rep(' ', trailing_width), highlight = cell_highlight }
-end
-
----@param row_dto TableRowProps
----@param table_dto TableProps
----@param cell_padding integer
----@return GradientSegmentProps[]
-local function build_cell_row_segments(row_dto, table_dto, cell_padding)
-  local vertical = border_line_builder.vertical()
-  local cell_highlight = row_dto.kind == TABLE_ROW_KIND_ENUM.HEADER
-      and table_highlight.GROUPS.HEADER_CELL
-    or table_highlight.GROUPS.BODY_CELL
-  ---@type GradientSegmentProps[]
-  local segments = { { text = vertical } }
-  for column_index, column_width in ipairs(table_dto.column_widths) do
-    local alignment = table_dto.alignments[column_index] or ALIGNMENT_ENUM.LEFT
-    local cell_dto = row_dto.cells[column_index] or EMPTY_CELL
-    local free_width =
-      math.max(0, column_width - utf8_text.display_width(cell_dto.text))
-    local leading_width =
-      LEADING_WIDTH_FUNCTION_BY_ALIGNMENT[alignment](free_width)
-    append_cell_segments(
-      segments,
-      cell_dto,
-      cell_padding + leading_width,
-      cell_padding + free_width - leading_width,
-      cell_highlight
-    )
-    segments[#segments + 1] = { text = vertical }
-  end
-  return segments
-end
-
----@param row_dto TableRowProps
----@param table_dto TableProps
----@param padded_widths integer[]
----@param context_dto TableContextProps
----@return [string, string][]
-local function build_row_chunks(row_dto, table_dto, padded_widths, context_dto)
-  if row_dto.kind == TABLE_ROW_KIND_ENUM.DELIMITER then
-    return gradient_chunks.from_text(
-      border_line_builder.build_grid_separator(padded_widths)
-    )
-  end
-  return gradient_chunks.from_segments(
-    build_cell_row_segments(
-      row_dto,
-      table_dto,
-      context_dto.mod_config.cell_padding
-    )
-  )
-end
-
----@param row_dto TableRowProps
----@param chunks [string, string][]
+---@param row integer
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
-local function overlay_row(row_dto, chunks, table_dto, context_dto)
-  local source_width = utf8_text.display_width(context_dto.line_at(row_dto.row))
-    - table_dto.left_col
-  local uncovered_width = source_width
-    - virtual_text_chunks.measure_width(chunks)
+---@return integer
+local function measure_source_width(row, table_dto, context_dto)
+  return utf8_text.display_width(context_dto.line_at(row)) - table_dto.left_col
+end
+
+---@param table_dto TableProps
+---@param context_dto TableContextProps
+---@return integer?
+local function find_following_row(table_dto, context_dto)
+  local following_row = table_dto.rows[#table_dto.rows].row + 1
+  if following_row >= vim.api.nvim_buf_line_count(context_dto.buf) then
+    return nil
+  end
+  if context_dto.writer.is_revealed(following_row) then return nil end
+  return following_row
+end
+
+---@param table_dto TableProps
+---@param context_dto TableContextProps
+---@return integer?
+local function find_preceding_row(table_dto, context_dto)
+  local preceding_row = table_dto.rows[1].row - 1
+  if preceding_row < 0 then return nil end
+  if context_dto.writer.is_revealed(preceding_row) then return nil end
+  return preceding_row
+end
+
+---@param lines TableVirtualLineProps[]
+---@param table_dto TableProps
+---@return TableVirtualLineProps[]
+local function indent_lines(lines, table_dto)
+  ---@type [string, string]
+  local indent_chunk =
+    { string.rep(' ', table_dto.left_col), CORE_CONSTANTS.PADDING_HIGHLIGHT }
+  ---@type TableVirtualLineProps[]
+  local indented_lines = {}
+  for line_index, chunks in ipairs(lines) do
+    indented_lines[line_index] = { indent_chunk, unpack(chunks) }
+  end
+  return indented_lines
+end
+
+---@param anchor_dto TableAnchorProps
+---@param table_dto TableProps
+---@param context_dto TableContextProps
+local function overlay_anchor(anchor_dto, table_dto, context_dto)
+  local chunks = anchor_dto.overlay_line
+  if not chunks then return end
+  local uncovered_width = measure_source_width(
+    anchor_dto.row,
+    table_dto,
+    context_dto
+  ) - virtual_text_chunks.measure_width(chunks)
   if uncovered_width > 0 then
     chunks[#chunks + 1] =
       { string.rep(' ', uncovered_width), CORE_CONSTANTS.PADDING_HIGHLIGHT }
   end
-  context_dto.writer.set_extmark(row_dto.row, table_dto.left_col, {
+  context_dto.writer.set_extmark(anchor_dto.row, table_dto.left_col, {
     virt_text = chunks,
     virt_text_pos = 'overlay',
   })
 end
 
----@param border_text string
+---@param plan_dto TableLinePlanProps
 ---@param table_dto TableProps
----@return [string, string][]
-local function build_virtual_border_line(border_text, table_dto)
-  local chunks = gradient_chunks.from_text(border_text)
-  table.insert(
-    chunks,
-    1,
-    { string.rep(' ', table_dto.left_col), CORE_CONSTANTS.PADDING_HIGHLIGHT }
-  )
-  return chunks
-end
-
----@param table_dto TableProps
----@param padded_widths integer[]
 ---@param context_dto TableContextProps
-local function attach_outer_borders(table_dto, padded_widths, context_dto)
-  local first_row_dto, last_row_dto =
-    table_dto.rows[1], table_dto.rows[#table_dto.rows]
-  context_dto.writer.set_extmark(first_row_dto.row, 0, {
-    virt_lines = {
-      build_virtual_border_line(
-        border_line_builder.build_grid_top(padded_widths),
-        table_dto
-      ),
-    },
-    virt_lines_above = true,
-  })
-  context_dto.writer.set_extmark(last_row_dto.row, 0, {
-    virt_lines = {
-      build_virtual_border_line(
-        border_line_builder.build_grid_bottom(padded_widths),
-        table_dto
-      ),
-    },
-  })
+local function write_plan(plan_dto, table_dto, context_dto)
+  for _, row in ipairs(plan_dto.concealed_rows) do
+    context_dto.writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+  end
+  for _, anchor_dto in ipairs(plan_dto.anchors) do
+    overlay_anchor(anchor_dto, table_dto, context_dto)
+    if #anchor_dto.lines_above > 0 then
+      context_dto.writer.set_extmark(anchor_dto.row, 0, {
+        virt_lines = indent_lines(anchor_dto.lines_above, table_dto),
+        virt_lines_above = true,
+      })
+    end
+    if #anchor_dto.lines_below > 0 then
+      context_dto.writer.set_extmark(anchor_dto.row, 0, {
+        virt_lines = indent_lines(anchor_dto.lines_below, table_dto),
+      })
+    end
+  end
 end
 
 ---@param capture_dto CaptureProps
@@ -185,16 +132,44 @@ function table_render.render(capture_dto, mod_context_dto)
     mod_config.min_column_width
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
-  local padded_widths = build_padded_widths(table_dto, mod_config.cell_padding)
+  local available_width = context_dto.text_area_width - table_dto.left_col
+  local column_widths = table_column_fitter.fit(
+    table_dto.column_widths,
+    mod_config.cell_padding,
+    mod_config.min_column_width,
+    available_width
+  )
+  if not column_widths then return end
+  local padded_widths =
+    build_padded_widths(column_widths, mod_config.cell_padding)
+  ---@type TableRowEntryProps[]
+  local entries = {}
   for _, row_dto in ipairs(table_dto.rows) do
-    overlay_row(
-      row_dto,
-      build_row_chunks(row_dto, table_dto, padded_widths, context_dto),
-      table_dto,
-      context_dto
-    )
+    entries[#entries + 1] = {
+      row = row_dto.row,
+      lines = table_row_builder.build(
+        row_dto,
+        table_dto,
+        column_widths,
+        padded_widths,
+        mod_config.cell_padding
+      ),
+      is_wide = measure_source_width(row_dto.row, table_dto, context_dto)
+        > available_width,
+      is_revealed = context_dto.writer.is_revealed(row_dto.row),
+    }
   end
-  attach_outer_borders(table_dto, padded_widths, context_dto)
+  local plan_dto = table_line_planner.plan(
+    gradient_chunks.from_text(border_line_builder.build_grid_top(padded_widths)),
+    entries,
+    gradient_chunks.from_text(
+      border_line_builder.build_grid_bottom(padded_widths)
+    ),
+    find_preceding_row(table_dto, context_dto),
+    find_following_row(table_dto, context_dto)
+  )
+  if not plan_dto then return end
+  write_plan(plan_dto, table_dto, context_dto)
 end
 
 return table_render
