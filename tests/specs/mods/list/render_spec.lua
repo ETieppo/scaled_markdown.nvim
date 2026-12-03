@@ -2,6 +2,7 @@ local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
+local level_config = require 'scaled_markdown.mods.list.level_config'
 local spec = require 'harness.spec'
 
 local MOD_NAME = 'list'
@@ -28,7 +29,15 @@ local function bullet_on_row(buf, row)
 end
 
 ---@return string[]
-local function bullets() return (plugin_session.mod_config(MOD_NAME)).bullets end
+local function bullets()
+  local mod_config = plugin_session.mod_config(MOD_NAME) --[[@as ListConfigProps]]
+  ---@type string[]
+  local level_icons = {}
+  for level = 1, level_config.DEFAULT_LEVEL_COUNT do
+    level_icons[level] = mod_config[level_config.key(level)].icon
+  end
+  return level_icons
+end
 
 spec.describe('list render', function()
   spec.it('overlays the bullet character at its column', function()

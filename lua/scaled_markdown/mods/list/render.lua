@@ -1,6 +1,7 @@
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
 local LIST_CAPTURE_ENUM = require 'scaled_markdown.mods.list.list_capture_enum'
+local level_config = require 'scaled_markdown.mods.list.level_config'
 local list_highlight = require 'scaled_markdown.mods.list.highlight'
 
 local LIST_NODE_TYPE = 'list'
@@ -28,14 +29,16 @@ end
 local function render_bullet(capture_dto, context_dto)
   local bullet_offset = capture_dto.text:find(BULLET_CHARACTER_PATTERN)
   if not bullet_offset then return end
-  local bullets = context_dto.mod_config.bullets
-  local bullet =
-    bullets[(count_list_depth(capture_dto.node) - 1) % #bullets + 1]
+  local level_props = level_config.resolve(
+    context_dto.mod_config,
+    count_list_depth(capture_dto.node)
+  )
+  if level_props.enabled == false or not level_props.icon then return end
   context_dto.writer.set_extmark(
     capture_dto.start_row,
     capture_dto.start_col + bullet_offset - 1,
     {
-      virt_text = { { bullet, list_highlight.GROUPS.BULLET } },
+      virt_text = { { level_props.icon, list_highlight.GROUPS.BULLET } },
       virt_text_pos = 'overlay',
     }
   )
