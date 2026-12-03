@@ -76,4 +76,17 @@ spec.describe('text layout', function()
       'blank'
     )
   end)
+
+  spec.it('wraps by display width', function()
+    expect.deep_equal(
+      text_word_wrapper.wrap_display_width('alpha beta gamma', 10),
+      { 'alpha beta', 'gamma' },
+      'words'
+    )
+    expect.deep_equal(
+      text_word_wrapper.wrap_display_width('abcdefghij', 4),
+      { 'abcd', 'efgh', 'ij' },
+      'oversized word'
+    )
+  end)
 end)

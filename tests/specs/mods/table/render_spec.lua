@@ -4,6 +4,7 @@ local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 
 local MOD_NAME = 'table'
 ---@type string[]
@@ -22,6 +23,15 @@ local INLINE_CODE_TABLE_LINES = {
   '| :--- | -----: |',
   '| alpha | `x = 1` and `y` |',
 }
+---@type string[]
+local LONG_CELL_TABLE_LINES = {
+  '| Key | Description |',
+  '| --- | ----------- |',
+  '| a | ' .. string.rep('word ', 30) .. '|',
+  '| b | short |',
+}
+local LONG_CELL_ROW = 2
+local MANY_COLUMN_COUNT = 30
 
 ---@param buf integer
 ---@param row integer
@@ -61,6 +71,16 @@ local function row_groups(buf, row)
     overlay_details(buf, row).virt_text
   )
 end
+
+---@param details vim.api.keyset.set_extmark
+---@return boolean
+local function has_continuation_lines(details)
+  return details.virt_lines ~= nil and #details.virt_lines > 1
+end
+
+---@param details vim.api.keyset.set_extmark
+---@return boolean
+local function has_concealed_line(details) return details.conceal_lines ~= nil end
 
 spec.describe('table render', function()
   spec.it('draws aligned cells between vertical borders', function()
@@ -158,4 +178,47 @@ spec.describe('table render', function()
       )
     end
   )
+
+  spec.it('wraps long cells to fit the window', function()
+    local buf = plugin_session.render_only(MOD_NAME, LONG_CELL_TABLE_LINES)
+    local continuation = extmark_reader.find(buf, has_continuation_lines)
+    expect.truthy(continuation, 'continuation lines')
+    for _, virt_line in ipairs(continuation.details.virt_lines) do
+      expect.at_least(
+        window_geometry.text_area_width(0),
+        utf8_text.display_width(extmark_reader.virt_line_string(virt_line)),
+        'line fits the window'
+      )
+    end
+  end)
+
+  spec.it(
+    'hides rows wider than the window and draws them virtually',
+    function()
+      local buf = plugin_session.render_only(MOD_NAME, LONG_CELL_TABLE_LINES)
+      expect.equal(
+        extmark_reader.find(buf, has_concealed_line).row,
+        LONG_CELL_ROW,
+        'long row hidden'
+      )
+      expect.is_nil(
+        extmark_reader.find(
+          buf,
+          extmark_predicates.overlay_on_row(LONG_CELL_ROW)
+        ),
+        'no overlay on the hidden row'
+      )
+    end
+  )
+
+  spec.it('leaves the table as markdown when it cannot fit', function()
+    local buf = plugin_session.render_only(MOD_NAME, {
+      '|' .. string.rep(' x |', MANY_COLUMN_COUNT),
+      '|' .. string.rep(' - |', MANY_COLUMN_COUNT),
+    })
+    expect.is_nil(
+      extmark_reader.find(buf, extmark_predicates.overlay_on_row(0)),
+      'raw header'
+    )
+  end)
 end)
