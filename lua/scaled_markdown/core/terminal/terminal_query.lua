@@ -1,9 +1,15 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local color_math = require 'scaled_markdown.core.highlight.color_math'
 
 local PRIMARY_ATTRIBUTES_QUERY = '\27[c'
 local VERSION_QUERY = '\27[>0q'
+local BACKGROUND_QUERY = '\27]11;?\7'
 local PRIMARY_ATTRIBUTES_PATTERN = '^\27%[%?([%d;]*)c$'
 local VERSION_PATTERN = '^\27P>|(.-)\27?\\?$'
+local BACKGROUND_PATTERN = '^\27%]11;rgba?:(%x+)/(%x+)/(%x+)'
+local MAX_CHANNEL_DIGITS = 4
+local MAX_CHANNEL_VALUE = 255
+local HEX_BASE = 16
 ---@type string[]
 local NAME_AND_VERSION_PATTERNS =
   { '^([%w%-_]+)%(([^)]*)%)', '^([%w%-_]+)%s+(%S+)' }
@@ -40,9 +46,36 @@ local function split_name_and_version(version_text)
   return version_text:lower(), nil
 end
 
+---@param channel_text string
+---@return integer?
+local function parse_channel(channel_text)
+  if #channel_text > MAX_CHANNEL_DIGITS then return nil end
+  local channel_value = tonumber(channel_text, HEX_BASE) --[[@as number]]
+  local channel_max = HEX_BASE ^ #channel_text - 1
+  return math.floor(channel_value / channel_max * MAX_CHANNEL_VALUE + 0.5)
+end
+
+---@param sequence string
+---@return string?
+local function parse_background_color(sequence)
+  local red_text, green_text, blue_text = sequence:match(BACKGROUND_PATTERN)
+  if not red_text then return nil end
+  local red = parse_channel(red_text)
+  local green = parse_channel(green_text)
+  local blue = parse_channel(blue_text)
+  if not (red and green and blue) then return nil end
+  return color_math.rgb_to_hex { red, green, blue }
+end
+
 ---@param sequence string
 ---@return boolean
 function terminal_query.handle_response(sequence)
+  local background_color = parse_background_color(sequence)
+  if background_color then
+    if identity.background_color == background_color then return false end
+    identity.background_color = background_color
+    return true
+  end
   local attributes = sequence:match(PRIMARY_ATTRIBUTES_PATTERN)
   if attributes then
     local has_sixel = contains_sixel_attribute(attributes)
@@ -83,7 +116,10 @@ function terminal_query.start(on_change)
     end,
   })
   if #vim.api.nvim_list_uis() > 0 then
-    pcall(vim.api.nvim_ui_send, VERSION_QUERY .. PRIMARY_ATTRIBUTES_QUERY)
+    pcall(
+      vim.api.nvim_ui_send,
+      VERSION_QUERY .. BACKGROUND_QUERY .. PRIMARY_ATTRIBUTES_QUERY
+    )
   end
 end
 
