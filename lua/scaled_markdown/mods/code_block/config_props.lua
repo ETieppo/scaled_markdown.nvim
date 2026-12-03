@@ -1,7 +1,12 @@
 ---@meta
 
----@class CodeBlockConfigProps: ModConfigProps
----@field min_width integer
+---@class CodeBlockLanguageProps
+---@field enabled? boolean
+---@field icon? string
+---@field min_width? integer
 ---@field horizontal_padding? integer
----@field language_icons table<string, string>
----@field default_language_icon string
+
+---@class CodeBlockConfigProps: ModConfigProps, CodeBlockLanguageProps
+---@field languages? table<string, CodeBlockLanguageProps>
+---@field language_icons? table<string, string>
+---@field default_language_icon? string

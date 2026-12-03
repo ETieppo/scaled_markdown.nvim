@@ -3,6 +3,8 @@ local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local code_block_dto_builder =
   require 'scaled_markdown.mods.code_block.code_block_dto_builder'
+local language_config =
+  require 'scaled_markdown.mods.code_block.language_config'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
@@ -29,13 +31,11 @@ local function measure_content_width(code_block_dto, context_dto)
 end
 
 ---@param language string?
----@param mod_config CodeBlockConfigProps
+---@param language_props CodeBlockLanguageProps
 ---@return string?
-local function build_title(language, mod_config)
+local function build_title(language, language_props)
   if not language or language == '' then return nil end
-  local icon = mod_config.language_icons[language:lower()]
-    or mod_config.default_language_icon
-  return icon .. language
+  return (language_props.icon or '') .. language
 end
 
 ---@param code_block_dto CodeBlockProps
@@ -46,14 +46,14 @@ local function resolve_box_width(code_block_dto, context_dto)
   local content_width = measure_content_width(code_block_dto, context_dto)
   local padded_width = content_width
     + BORDER_COLUMN_COUNT
-    + mod_config.horizontal_padding * 2
+    + (mod_config.horizontal_padding or 0) * 2
   local title_width = utf8_text.display_width(
     build_title(code_block_dto.language, mod_config) or ''
   ) + TITLE_DECORATION_WIDTH
   local available_width = context_dto.text_area_width - code_block_dto.left_col
 
   return math.min(
-    math.max(padded_width, mod_config.min_width, title_width),
+    math.max(padded_width, mod_config.min_width or 0, title_width),
     available_width
   )
 end
@@ -92,7 +92,8 @@ local function render_side_borders(
   context_dto
 )
   local line = context_dto.line_at(row)
-  local padding = string.rep(' ', context_dto.mod_config.horizontal_padding)
+  local padding =
+    string.rep(' ', context_dto.mod_config.horizontal_padding or 0)
   local vertical = border_line_builder.vertical()
 
   context_dto.writer.set_extmark(
@@ -218,10 +219,16 @@ end
 ---@param capture_dto CaptureProps
 ---@param mod_context_dto RenderContextProps<ModConfigProps>
 function code_block_render.render(capture_dto, mod_context_dto)
-  ---@type CodeBlockContextProps
-  local context_dto = mod_context_dto
   local code_block_dto =
-    code_block_dto_builder.build(capture_dto, context_dto.buf)
+    code_block_dto_builder.build(capture_dto, mod_context_dto.buf)
+  local language_props = language_config.resolve(
+    mod_context_dto.mod_config --[[@as CodeBlockConfigProps]],
+    code_block_dto.language
+  )
+  if language_props.enabled == false then return end
+  ---@type CodeBlockContextProps
+  local context_dto =
+    vim.tbl_extend('force', mod_context_dto, { mod_config = language_props })
   local box_width = resolve_box_width(code_block_dto, context_dto)
   local first_row = code_block_dto.opening_fence_row
     or code_block_dto.first_content_row

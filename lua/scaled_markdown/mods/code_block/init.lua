@@ -1,4 +1,6 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local CODE_BLOCK_CONFIG_SCHEMA =
+  require 'scaled_markdown.mods.code_block.config_schema'
 local CODE_BLOCK_QUERY = require 'scaled_markdown.mods.code_block.query'
 local DEFAULT_CODE_BLOCK_CONFIG =
   require 'scaled_markdown.mods.code_block.default_config'
@@ -10,6 +12,7 @@ local CODE_BLOCK_MOD = {
   language = LANGUAGE_ENUM.MARKDOWN,
   query = CODE_BLOCK_QUERY,
   default_config = DEFAULT_CODE_BLOCK_CONFIG,
+  config_schema = CODE_BLOCK_CONFIG_SCHEMA,
   render = code_block_render.render,
 }
 
