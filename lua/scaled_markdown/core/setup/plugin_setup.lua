@@ -55,7 +55,11 @@ function plugin_setup.run(user_config, mod_props_list)
   tmux_client.reset()
   positioned_image_painter.reset()
   mod_registry.register_all(mod_props_list)
-  config_store.setup(user_config, mod_registry.collect_default_configs())
+  config_store.setup(
+    user_config,
+    mod_registry.collect_default_configs(),
+    mod_registry.collect_config_schemas()
+  )
   text_art_service.clear_cache()
   text_art_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   highlight_setup.apply()

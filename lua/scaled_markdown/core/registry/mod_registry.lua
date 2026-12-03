@@ -31,6 +31,12 @@ local function validate_mod_props(mod_props)
     true
   )
   vim.validate(
+    'mod_props.config_schema',
+    mod_props.config_schema,
+    'table',
+    true
+  )
+  vim.validate(
     'mod_props.highlights',
     mod_props.highlights,
     { 'table', 'function' },
@@ -73,6 +79,17 @@ function mod_registry.collect_default_configs()
       or {}
   end
   return default_configs
+end
+
+---@return table<string, ModConfigSchemaProps>
+function mod_registry.collect_config_schemas()
+  ---@type table<string, ModConfigSchemaProps>
+  local config_schemas = {}
+  for _, registered_mod in ipairs(registered_mods) do
+    config_schemas[registered_mod.props.name] =
+      registered_mod.props.config_schema
+  end
+  return config_schemas
 end
 
 ---@param highlights HighlightDefinitionsProps|(fun(): HighlightDefinitionsProps)

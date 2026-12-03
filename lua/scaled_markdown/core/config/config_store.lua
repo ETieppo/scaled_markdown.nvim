@@ -2,6 +2,7 @@ local DEFAULT_CONFIG = require 'scaled_markdown.core.config.default_config'
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
+local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 
 ---@class config_store
 local config_store = {}
@@ -44,10 +45,32 @@ local function validate_config(config)
   )
 end
 
+---@type ModConfigSchemaProps
+local FLAT_CONFIG_SCHEMA = { axes = {} }
+
+---@param default_config ModConfigProps
+---@param user_config ModConfigProps
+---@param config_schema ModConfigSchemaProps
+---@return ModConfigProps
+local function merge_mod_config(default_config, user_config, config_schema)
+  local migrated_user_config = config_schema.migrate
+      and config_schema.migrate(vim.deepcopy(user_config))
+    or user_config
+  return config_cascade.resolve(
+    { default_config, migrated_user_config },
+    config_schema.axes
+  )
+end
+
 ---@param user_config? ConfigProps
 ---@param mod_default_configs table<string, ModConfigProps>
+---@param mod_config_schemas? table<string, ModConfigSchemaProps>
 ---@return ConfigProps
-function config_store.setup(user_config, mod_default_configs)
+function config_store.setup(
+  user_config,
+  mod_default_configs,
+  mod_config_schemas
+)
   local merged_config = vim.tbl_deep_extend(
     'force',
     vim.deepcopy(DEFAULT_CONFIG),
@@ -59,8 +82,11 @@ function config_store.setup(user_config, mod_default_configs)
     local mod_user_config = merged_config.mods[mod_name] or {}
     local mod_base_config =
       vim.tbl_extend('force', { enabled = true }, mod_default_config)
-    merged_config.mods[mod_name] =
-      vim.tbl_deep_extend('force', mod_base_config, mod_user_config)
+    merged_config.mods[mod_name] = merge_mod_config(
+      mod_base_config,
+      mod_user_config,
+      (mod_config_schemas or {})[mod_name] or FLAT_CONFIG_SCHEMA
+    )
   end
 
   validate_config(merged_config)
