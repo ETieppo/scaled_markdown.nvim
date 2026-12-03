@@ -62,9 +62,8 @@ spec.describe('quote render', function()
 
   spec.it('renders callouts with icon, title and callout color', function()
     local buf = plugin_session.render_lines { '> [!NOTE]', '> body' }
-    local callout = (
-      plugin_session.mod_config(MOD_NAME) --[[@as QuoteConfigProps]]
-    ).callouts[NOTE_TYPE]
+    local callouts_by_type = plugin_session.mod_config(MOD_NAME) --[[@as table<string, CalloutProps>]]
+    local callout = callouts_by_type[NOTE_TYPE]
     expect.deep_equal(
       find_callout_title(buf).details.virt_text,
       { { callout.icon .. callout.title, callout.color } },

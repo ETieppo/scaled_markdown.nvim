@@ -1,10 +1,11 @@
 ---@meta
 
 ---@class CalloutProps
----@field icon string
----@field title string
----@field color string
+---@field enabled? boolean
+---@field bar? string
+---@field icon? string
+---@field title? string
+---@field color? string
 
----@class QuoteConfigProps: ModConfigProps
----@field bar string
----@field callouts table<string, CalloutProps>
+---@class QuoteConfigProps: ModConfigProps, CalloutProps
+---@field callouts? table<string, CalloutProps>

@@ -45,13 +45,22 @@ local function find_callout(first_line, mod_config)
   if not callout_type or tonumber(marker_start) ~= #prefix + 1 then
     return nil
   end
-  local callout_props = mod_config.callouts[callout_type:upper()]
-  if not callout_props then return nil end
+  ---@type table<string, CalloutProps>
+  local callouts_by_type = mod_config
+  local callout_props = callouts_by_type[callout_type:upper()]
+  if type(callout_props) ~= 'table' then return nil end
   return {
     props = callout_props,
     start_col = math.floor(tonumber(marker_start) --[[@as number]]) - 1,
     end_col = math.floor(tonumber(marker_end) --[[@as number]]) - 1,
   }
+end
+
+---@param first_line string
+---@param mod_config QuoteConfigProps
+---@return CalloutMatchProps
+local function resolve_quote_props(first_line, mod_config)
+  return find_callout(first_line, mod_config) or { props = mod_config }
 end
 
 ---@param row integer
@@ -80,7 +89,7 @@ local function render_callout_title(row, callout, writer)
     writer,
     row,
     callout.start_col,
-    callout.props.icon .. callout.props.title,
+    (callout.props.icon or '') .. (callout.props.title or ''),
     callout.props.color
   )
 end
@@ -122,9 +131,10 @@ function quote_render.decorate_line_prefix(row, prefix_col, mod_context_dto)
   local first_row = quote_node:start()
   local _, _, end_row, end_col = quote_node:range()
   local last_row = end_col == 0 and end_row - 1 or end_row
-  local callout =
-    find_callout(context_dto.line_at(first_row), context_dto.mod_config)
-  local highlight_group = callout and callout.props.color
+  local quote_props =
+    resolve_quote_props(context_dto.line_at(first_row), context_dto.mod_config)
+  if quote_props.props.enabled == false then return nil end
+  local highlight_group = quote_props.props.color
     or gradient_palette.group_for_position(
       row - first_row,
       last_row - first_row + 1
@@ -133,7 +143,7 @@ function quote_render.decorate_line_prefix(row, prefix_col, mod_context_dto)
   local chunks = {}
   for byte_index = 1, #prefix do
     chunks[#chunks + 1] = prefix:byte(byte_index) == QUOTE_MARKER_BYTE
-        and { context_dto.mod_config.bar, highlight_group }
+        and { quote_props.props.bar, highlight_group }
       or { ' ', CORE_CONSTANTS.PADDING_HIGHLIGHT }
   end
   return chunks
@@ -148,21 +158,22 @@ function quote_render.render(capture_dto, mod_context_dto)
   local first_row, last_row =
     capture_dto.start_row, resolve_last_row(capture_dto)
   local row_count = last_row - first_row + 1
-  local callout =
-    find_callout(context_dto.line_at(first_row), context_dto.mod_config)
+  local quote_props =
+    resolve_quote_props(context_dto.line_at(first_row), context_dto.mod_config)
+  if quote_props.props.enabled == false then return end
   for row = first_row, last_row do
-    local highlight_group = callout and callout.props.color
+    local highlight_group = quote_props.props.color
       or gradient_palette.group_for_position(row - first_row, row_count)
     render_bars(
       row,
       context_dto.line_at(row),
-      context_dto.mod_config.bar,
+      quote_props.props.bar,
       highlight_group,
       context_dto.writer
     )
   end
-  if callout then
-    render_callout_title(first_row, callout, context_dto.writer)
+  if quote_props.start_col then
+    render_callout_title(first_row, quote_props, context_dto.writer)
   end
 end
 
