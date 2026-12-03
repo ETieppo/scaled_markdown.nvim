@@ -160,35 +160,42 @@ set -as terminal-features ',xterm*:RGB'
 
 Each element is configured under `mods.<name>`, and any mod can be turned off with `enabled = false`.
 
+Mods with variants (heading levels, list levels, checkbox states, link kinds, callouts, code languages and HTML elements) take the same keys at every level: a key at the top of the mod applies to every variant, and the same key inside a variant overrides it for that variant only. Each variant also takes `enabled = false` to leave it untouched. Your values always win over the built-in ones, so `list = { icon = '-' }` changes every level even though each level has its own default bullet. The flat keys of earlier versions (`bullets`, `checked_icon`, `autolink_icon`, `callouts`, `language_icons`, `link_icon`, `icons_by_level`, …) still work and are converted to this shape.
+
 ```lua
 mods = {
   heading = {
-    icons_by_level = { '󰉫', '󰉬', '󰉭', '󰉮', '󰉯', '󰉰' },
-    line_styles_by_level = { 'pill', 'pill', 'pill', 'pill', 'accent', 'muted' },
-    styles = {
-      graphics = { font = 'FreeSans:bold', line_height_cells_by_level = { 3, 2, 1.5 } },
-      typeface = { font = 'FreeSans:bold', rows_by_level = { 7, 5, 4 } },
-      toilet = { fonts_by_level = { 'mono12', 'mono9', 'smblock' } },
-      figlet = { fonts_by_level = { 'big', 'standard', 'small' } },
-    },
+    style = 'pill',
+    colors = { '#89b4fa', '#cba6f7' },
+    icon_gap = ' ',
+    icon_position = 'middle',
+    graphics = { font = 'FreeSans:bold' },
+    typeface = { font = 'FreeSans:bold' },
+    h1 = { plain = { icon = '󰉫' }, graphics = { line_height = 3 }, typeface = { rows = 7 }, toilet = { font = 'mono12' }, figlet = { font = 'big' } },
+    h2 = { plain = { icon = '󰉬' }, graphics = { line_height = 2 }, typeface = { rows = 5 }, toilet = { font = 'mono9' }, figlet = { font = 'standard' } },
+    h3 = { plain = { icon = '󰉭' }, graphics = { line_height = 1.5 }, typeface = { rows = 4 }, toilet = { font = 'smblock' }, figlet = { font = 'small' } },
+    h4 = { plain = { icon = '󰉮' } },
+    h5 = { plain = { icon = '󰉯' }, style = 'accent' },
+    h6 = { plain = { icon = '󰉰' }, style = 'muted', colors = '#a6adc8' },
   },
-  list = { bullets = { '●', '○', '◆', '◇' } },
-  checkbox = { unchecked_icon = '☐', checked_icon = '■' },
+  list = { l1 = { icon = '●' }, l2 = { icon = '○' }, l3 = { icon = '◆' }, l4 = { icon = '◇' } },
+  checkbox = { unchecked = { icon = '☐' }, checked = { icon = '■' } },
   quote = {
     bar = '▌',
-    callouts = {
-      NOTE = { icon = '󰋽 ', title = 'Note', color = 'DiagnosticInfo' },
-      STAR = { icon = '★ ', title = 'Star', color = 'Special' },
-    },
+    NOTE = { icon = '󰋽 ', title = 'Note', color = 'DiagnosticInfo' },
+    STAR = { icon = '★ ', title = 'Star', color = 'Special' },
   },
   code_block = {
     min_width = 40,
     horizontal_padding = 1,
-    language_icons = { lua = ' ', python = ' ' },
-    default_language_icon = ' ',
+    languages = {
+      lua = { icon = ' ' },
+      python = { icon = ' ', min_width = 60 },
+      unknown = { icon = ' ' },
+    },
   },
   table = { cell_padding = 1, min_column_width = 3 },
-  link = { icon = '🔗', autolink_icon = '⌁ ' },
+  link = { icon = '🔗', autolink = { icon = '⌁ ' } },
   link_reference = { icon = '¶ ' },
   image = { icon = '▣ ' },
   inline_code = { delimiter_replacement = ' ' },
@@ -200,18 +207,22 @@ mods = {
   text = { conceal_delimiters = true },
   thematic_break = { character = '─' },
   html_tag = {
-    elements = { kbd = { highlight = 'ScaledMarkdownHtmlKeyboard', padding = ' ' } },
-    link_icon = '🔗',
-    image_icon = '▣ ',
+    elements = {
+      kbd = { highlight = 'ScaledMarkdownHtmlKeyboard', padding = ' ' },
+      a = { icon = '🔗' },
+      img = { icon = '▣ ' },
+    },
     conceal_comments = false,
   },
   html_block = { conceal_comments = true },
 }
 ```
 
-`quote.callouts` maps each `[!TYPE]` marker (case-insensitive) to its `icon`, `title` and `color`, where `color` is the highlight group used for the title and the bar. GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and Obsidian callouts (`ABSTRACT`, `SUMMARY`, `TLDR`, `INFO`, `TODO`, `HINT`, `SUCCESS`, `CHECK`, `DONE`, `QUESTION`, `HELP`, `FAQ`, `ATTENTION`, `FAILURE`, `FAIL`, `MISSING`, `DANGER`, `ERROR`, `BUG`, `EXAMPLE`, `QUOTE`, `CITE`) come built in. Override any field, or add new types with upper-case letter-only keys such as `STAR`.
+`heading` takes the same keys at the top and inside `h1`…`h6`: `icon`, `colors` (one hex color, or a list of them for a gradient: `colors = { '#ffff00', '#ff0000' }`), `style` (`pill`, `accent` or `muted`), `pill_caps` (`{ left, right }`), `pill_padding` (text on each side of a pill label), `icon_gap` (text between the icon and the heading), `icon_position` (`top`, `middle` or `bottom`: the row of a scaled heading the icon sits on), `fill_foreground` (text color on a pill), `enabled` and one table per renderer, which takes all of these keys too: `graphics = { icon, colors, font, line_height }`, `typeface = { icon, colors, font, symbols, rows }`, `toilet = { icon, colors, font }`, `figlet = { icon, colors, font }` and `plain = { icon, colors }`. A key at the top applies to every level, and the same key inside `hN` overrides it for that level only, so `{ icon = '#', h6 = { typeface = { rows = 3 } } }` gives `h6` the shared icon and its own size. `icon` and `colors` outside a renderer table apply to every renderer of that level, while a renderer's own `icon` or `colors` only apply when that renderer draws the heading; `plain` is used whenever a heading is drawn at text size (with the `plain` renderer, or when the active renderer has no size for that level). By default only `plain` has icons (`󰉫`…`󰉰`), so scaled headings show none; `icon = ''` hides one. A level is scaled when the renderer has what it needs (a font, plus `rows` or `line_height`). Without `colors`, headings use `gradient.colors`.
 
-`code_block` shows the language's icon before its name in the top border. `language_icons` maps a language (case-insensitive, aliases like `py` or `sh` included) to its icon and is merged with the built-in Nerd Font table, so you only list what you want to change. Languages without an entry use `default_language_icon`. Icons need a Nerd Font.
+`quote` takes `bar`, `icon`, `title`, `color` and `enabled`, at the top for every quote and inside an upper-case key for one `[!TYPE]` callout (the marker is case-insensitive). `color` is the highlight group used for the title and the bar; plain quotes without it use the gradient. GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and Obsidian callouts (`ABSTRACT`, `SUMMARY`, `TLDR`, `INFO`, `TODO`, `HINT`, `SUCCESS`, `CHECK`, `DONE`, `QUESTION`, `HELP`, `FAQ`, `ATTENTION`, `FAILURE`, `FAIL`, `MISSING`, `DANGER`, `ERROR`, `BUG`, `EXAMPLE`, `QUOTE`, `CITE`) come built in. Override any field, or add new types with upper-case letter-only keys such as `STAR`.
+
+`code_block` shows the language's icon before its name in the top border. `icon`, `min_width`, `horizontal_padding` and `enabled` apply to every block at the top and to one language inside `languages.<name>` (case-insensitive, aliases like `py` or `sh` included). `languages` is merged with the built-in Nerd Font table, so you only list what you want to change. Languages without an entry use `languages.unknown`. Icons need a Nerd Font.
 
 `latex` renders math in pure Lua, with no LaTeX install. Display math (`$$…$$` on its own lines) is laid out in two dimensions like TeX: fractions are stacked over a rule, `\lim`/`\sum`/`\prod` take their limits above and below, `\left(`…`\right)` delimiters grow with their content, roots get a bar, and `pmatrix`, `bmatrix`, `cases`, `aligned` and friends are aligned by column. The baseline sits on the source row, and lines that do not fit in the block's rows continue above or below it. Inline math (`$…$`) on a line of its own is laid out the same way. Inside a sentence it stays on one line, as in TeX's text style: `\frac{a}{b}` becomes `a/b`, roots get a combining overline (`√x̅+̅1̅`), and scripts without a Unicode form fall back to `x^(…)`. `command_symbols` maps command names (without the backslash) to their output, so you can override built-ins or add your own. Display math starts at the left; set `center_display_math = true` to center it.
 
@@ -225,7 +236,9 @@ With `highlight_symbols`, each kind of symbol gets its own highlight group, link
 
 When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, `sextant+solid+half+quad+eighth` in iTerm2, which draws sextants but not octants on its own, or `solid+half+quad+eighth` in macOS Terminal, which draws these characters from the font. If headings show broken or missing pieces in another terminal, set `symbols = 'solid+half+quad+eighth'`. Gaps between rows usually mean the terminal's line spacing is above 1.0.
 
-`html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with `link_icon`. `img` becomes `image_icon` followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding }`, is merged with the built-in table, and lets you style any tag. Tags inside code spans stay untouched, and no HTML parser is needed.
+`list` takes `icon` and `enabled` at the top and inside `l1`…`l4`; deeper lists cycle through the levels, and adding `l5` and beyond extends the cycle. `checkbox` takes them at the top and inside `checked` and `unchecked`, and `link` at the top (labeled links) and inside `autolink`.
+
+`html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with its icon. `img` becomes its icon followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding, icon, enabled }`, is merged with the built-in table, and lets you style any tag; the same keys at the top apply to every element. Tags inside code spans stay untouched, and no HTML parser is needed.
 
 Available mods: `heading`, `text`, `inline_code`, `latex`, `link`, `link_reference`, `image`, `list`, `checkbox`, `quote`, `code_block`, `table`, `thematic_break`, `html_tag`, `html_block`.
 
