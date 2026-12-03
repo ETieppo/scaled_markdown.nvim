@@ -6,6 +6,7 @@ local spec = require 'harness.spec'
 ---@type string[]
 local GRADIENT = { '#000000', '#ffffff' }
 local BACKGROUND = '#000000'
+local BACKGROUND_DEFINITION = '#255;2;0;0;0'
 
 ---@param sixel string
 ---@return string[]
@@ -30,7 +31,7 @@ spec.describe('graphics_sixel_builder', function()
     )
     expect.deep_equal(
       color_definitions(sixel),
-      { '#7;2;0;0;0', '#255;2;100;100;100' },
+      { BACKGROUND_DEFINITION, '#7;2;0;0;0', '#247;2;100;100;100' },
       'dark start and bright end'
     )
   end)
@@ -44,7 +45,11 @@ spec.describe('graphics_sixel_builder', function()
       { '#ffffff' },
       '#000000'
     )
-    expect.deep_equal(color_definitions(sixel), { '#3;2;50;50;50' }, 'half')
+    expect.deep_equal(
+      color_definitions(sixel),
+      { BACKGROUND_DEFINITION, '#3;2;50;50;50' },
+      'half'
+    )
   end)
 
   spec.it('leaves empty pixels and padding transparent', function()
@@ -56,7 +61,11 @@ spec.describe('graphics_sixel_builder', function()
       GRADIENT,
       BACKGROUND
     )
-    expect.deep_equal(color_definitions(sixel), {}, 'no colors')
+    expect.deep_equal(
+      color_definitions(sixel),
+      { BACKGROUND_DEFINITION },
+      'only the background'
+    )
     expect.matches(sixel, '"1;1;2;2', 'padded raster size')
   end)
 end)
