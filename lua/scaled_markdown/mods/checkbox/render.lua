@@ -14,11 +14,14 @@ function checkbox_render.render(capture_dto, mod_context_dto)
   local context_dto = mod_context_dto
   local is_checked = capture_dto.name == CHECKBOX_CAPTURE_ENUM.CHECKED
   local mod_config = context_dto.mod_config
+  local state_props = (
+    is_checked and mod_config.checked or mod_config.unchecked
+  ) or mod_config
+  if state_props.enabled == false then return end
   context_dto.writer.set_extmark(capture_dto.start_row, capture_dto.start_col, {
     end_row = capture_dto.end_row,
     end_col = capture_dto.end_col,
-    conceal = is_checked and mod_config.checked_icon
-      or mod_config.unchecked_icon,
+    conceal = state_props.icon,
     hl_group = is_checked and checkbox_highlight.GROUPS.CHECKED
       or checkbox_highlight.GROUPS.UNCHECKED,
   })

@@ -32,11 +32,11 @@ spec.describe('checkbox render', function()
     local checked = marker_on_row(buf, 1)
     expect.equal(
       unchecked.details.conceal,
-      mod_config.unchecked_icon,
+      mod_config.unchecked.icon,
       'unchecked'
     )
     expect.equal(unchecked.details.hl_group, UNCHECKED_GROUP, 'unchecked group')
-    expect.equal(checked.details.conceal, mod_config.checked_icon, 'checked')
+    expect.equal(checked.details.conceal, mod_config.checked.icon, 'checked')
     expect.equal(checked.details.hl_group, CHECKED_GROUP, 'checked group')
   end)
 

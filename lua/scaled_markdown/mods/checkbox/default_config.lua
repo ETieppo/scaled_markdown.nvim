@@ -1,7 +1,7 @@
 ---@type CheckboxConfigProps
 local DEFAULT_CHECKBOX_CONFIG = {
-  unchecked_icon = '☐',
-  checked_icon = '■',
+  checked = { icon = '■' },
+  unchecked = { icon = '☐' },
 }
 
 return DEFAULT_CHECKBOX_CONFIG
