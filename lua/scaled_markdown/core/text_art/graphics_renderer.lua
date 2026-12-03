@@ -19,6 +19,8 @@ local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
+local terminal_image_background =
+  require 'scaled_markdown.core.terminal.terminal_image_background'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
 local text_art_job_queue =
@@ -26,15 +28,12 @@ local text_art_job_queue =
 local text_line_layout = require 'scaled_markdown.core.layout.text_line_layout'
 local text_word_wrapper =
   require 'scaled_markdown.core.layout.text_word_wrapper'
-local theme_color_resolver =
-  require 'scaled_markdown.core.highlight.theme_color_resolver'
 
 local LINE_HEIGHT_TO_POINT_SIZE = 0.82
 local LINE_SPACING_PIXELS = 1
 local CANVAS_PADDING_PIXELS = 2
 local NO_INK_WIDTH = 0
 local MIN_VISIBLE_COVERAGE = 0.5 / 255
-local FALLBACK_BACKGROUND_COLOR = '#000000'
 
 ---@class GraphicsImageProps
 ---@field bitmap CoverageBitmapProps
@@ -151,8 +150,7 @@ local function place_sixel_image(image, style_props, columns, rows)
     image.width,
     image.height,
     style_props.gradient_colors,
-    theme_color_resolver.resolve_background(CORE_CONSTANTS.PADDING_HIGHLIGHT)
-      or FALLBACK_BACKGROUND_COLOR
+    terminal_image_background.resolve()
   )
   return {
     lines = build_blank_lines(columns, rows),
