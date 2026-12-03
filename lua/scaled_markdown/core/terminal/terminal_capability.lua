@@ -1,11 +1,13 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
+local TERM_PROGRAM_ENUM = require 'scaled_markdown.core.enums.term_program_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
 ---@type table<string, boolean>
-local PLACEHOLDER_TERM_PROGRAMS = { ghostty = true, kitty = true }
+local PLACEHOLDER_TERM_PROGRAMS =
+  { [TERM_PROGRAM_ENUM.GHOSTTY] = true, [TERM_PROGRAM_ENUM.KITTY] = true }
 ---@type string[]
 local PLACEHOLDER_TERMINAL_PATTERNS = { 'kitty', 'ghostty' }
 ---@type integer[]
