@@ -1,6 +1,6 @@
-local heading_style_resolver =
-  require 'scaled_markdown.mods.heading.heading_style_resolver'
+local level_config = require 'scaled_markdown.mods.heading.level_config'
 local plugin_session = require 'helpers.plugin_session'
+local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 
@@ -17,7 +17,7 @@ local heading_art = {}
 function heading_art.request(text, level, width)
   local heading_config = plugin_session.mod_config(HEADING_MOD_NAME) --[[@as HeadingConfigProps]]
   local style_by_renderer =
-    heading_style_resolver.resolve(heading_config.styles, level)
+    style_resolver.resolve(level_config.resolve(heading_config, level))
   for _ = 1, MAX_REQUEST_ROUNDS do
     local text_art_dto =
       text_art_service.request(text, style_by_renderer, width)

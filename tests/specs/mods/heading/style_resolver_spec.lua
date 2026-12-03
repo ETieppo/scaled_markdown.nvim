@@ -2,35 +2,35 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local expect = require 'harness.assertions'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
-local heading_style_resolver =
-  require 'scaled_markdown.mods.heading.heading_style_resolver'
+local level_config = require 'scaled_markdown.mods.heading.level_config'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
+local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 
-local UNCONFIGURED_LEVEL = 3
+local UNSCALED_LEVEL = 4
 ---@type string[]
 local METALLIC_COLORS =
   { '#6e4a0e', '#b8862b', '#f6dc8a', '#fff6d0', '#d4a13c' }
----@type table<RendererEnum, StyleProps>
-local STYLES = {
-  [RENDERER_ENUM.GRAPHICS] = {
-    font = 'Sans:bold',
-    line_height_cells_by_level = { 3, 2 },
-  },
-  [RENDERER_ENUM.TYPEFACE] = {
-    font = 'Sans:bold',
-    symbols = 'block',
-    rows_by_level = { 7, 5 },
-  },
-  [RENDERER_ENUM.TOILET] = { fonts_by_level = { 'mono12', 'mono9' } },
-  [RENDERER_ENUM.FIGLET] = { fonts_by_level = { 'big', 'standard' } },
-}
 
-spec.describe('heading_style_resolver', function()
+---@return HeadProps
+local function build_head()
+  return {
+    [RENDERER_ENUM.GRAPHICS] = { font = 'Sans:bold', line_height = 3 },
+    [RENDERER_ENUM.TYPEFACE] = {
+      font = 'Sans:bold',
+      symbols = 'block',
+      rows = 7,
+    },
+    [RENDERER_ENUM.TOILET] = { font = 'mono12' },
+    [RENDERER_ENUM.FIGLET] = { font = 'big' },
+  }
+end
+
+spec.describe('style_resolver', function()
   spec.before_each(function() plugin_session.start() end)
 
-  spec.it('resolves a style per renderer for a configured level', function()
-    local styles = heading_style_resolver.resolve(STYLES, 1)
+  spec.it('resolves a style per renderer', function()
+    local styles = style_resolver.resolve(build_head())
     expect.deep_equal(
       styles[RENDERER_ENUM.TYPEFACE],
       { font = 'Sans:bold', symbols = 'block', rows = 7 },
@@ -51,67 +51,67 @@ spec.describe('heading_style_resolver', function()
 
   spec.it('picks font drawn symbols in macOS Terminal by default', function()
     local saved_term_program = vim.env.TERM_PROGRAM
-    ---@type table<RendererEnum, StyleProps>
-    local styles_without_symbols = vim.deepcopy(STYLES)
-    styles_without_symbols[RENDERER_ENUM.TYPEFACE].symbols = nil
+    local head = build_head()
+    head[RENDERER_ENUM.TYPEFACE].symbols = nil
     vim.env.TERM_PROGRAM = 'Apple_Terminal'
-    local apple_symbols = heading_style_resolver.resolve(
-      styles_without_symbols,
-      1
-    )[RENDERER_ENUM.TYPEFACE].symbols
+    local apple_symbols =
+      style_resolver.resolve(head)[RENDERER_ENUM.TYPEFACE].symbols
     vim.env.TERM_PROGRAM = 'foot'
-    local foot_symbols = heading_style_resolver.resolve(
-      styles_without_symbols,
-      1
-    )[RENDERER_ENUM.TYPEFACE].symbols
+    local foot_symbols =
+      style_resolver.resolve(head)[RENDERER_ENUM.TYPEFACE].symbols
     vim.env.TERM_PROGRAM = saved_term_program
     expect.equal(apple_symbols, 'solid+half+quad+eighth', 'apple terminal')
     expect.equal(foot_symbols, 'octant+solid+half+quad+eighth', 'foot')
   end)
 
-  spec.it('uses the per level values', function()
-    local styles = heading_style_resolver.resolve(STYLES, 2)
-    expect.equal(styles[RENDERER_ENUM.TYPEFACE].rows, 5, 'typeface rows')
-    expect.equal(styles[RENDERER_ENUM.TOILET].font, 'mono9', 'toilet font')
-    expect.equal(
-      styles[RENDERER_ENUM.GRAPHICS].line_height_cells,
-      2,
-      'graphics height'
+  spec.it('resolves no style for levels without a size', function()
+    local mod_config = plugin_session.mod_config 'heading' --[[@as HeadingConfigProps]]
+    expect.deep_equal(
+      style_resolver.resolve(level_config.resolve(mod_config, UNSCALED_LEVEL)),
+      {},
+      'no styles'
     )
   end)
 
-  spec.it(
-    'resolves no style for levels without configuration',
-    function()
-      expect.deep_equal(
-        heading_style_resolver.resolve(STYLES, UNCONFIGURED_LEVEL),
-        {},
-        'no styles'
-      )
-    end
-  )
-
-  spec.it('skips renderers missing from the config', function()
-    local styles = heading_style_resolver.resolve(
-      { [RENDERER_ENUM.TOILET] = STYLES[RENDERER_ENUM.TOILET] },
-      1
-    )
+  spec.it('skips renderers missing from the props', function()
+    local styles = style_resolver.resolve {
+      [RENDERER_ENUM.TOILET] = build_head()[RENDERER_ENUM.TOILET],
+    }
     expect.deep_equal(vim.tbl_keys(styles), { RENDERER_ENUM.TOILET }, 'toilet')
+  end)
+
+  spec.it('skips disabled renderers', function()
+    local head = build_head()
+    head[RENDERER_ENUM.TOILET].enabled = false
+    expect.is_nil(
+      style_resolver.resolve(head)[RENDERER_ENUM.TOILET],
+      'toilet disabled'
+    )
   end)
 
   spec.it('passes every gradient stop to the graphics style', function()
     plugin_session.start { gradient = { colors = METALLIC_COLORS } }
     expect.deep_equal(
-      heading_style_resolver.resolve(STYLES, 1)[RENDERER_ENUM.GRAPHICS].gradient_colors,
+      style_resolver.resolve(build_head())[RENDERER_ENUM.GRAPHICS].gradient_colors,
       METALLIC_COLORS,
       'all stops'
+    )
+  end)
+
+  spec.it('passes the graphics colors to the graphics style', function()
+    local head = build_head()
+    head[RENDERER_ENUM.GRAPHICS].colors = '#ff0000'
+    expect.deep_equal(
+      style_resolver.resolve(head)[RENDERER_ENUM.GRAPHICS].gradient_colors,
+      { '#ff0000' },
+      'own colors'
     )
   end)
 
   spec.it(
     'produces scalars or scalar lists so cache keys stay stable',
     function()
-      for _, style in pairs(heading_style_resolver.resolve(STYLES, 1)) do
+      for _, style in pairs(style_resolver.resolve(build_head())) do
         for field_name, value in pairs(style) do
           if type(value) == 'table' then
             for _, item in ipairs(value) do

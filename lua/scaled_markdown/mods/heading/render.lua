@@ -1,15 +1,15 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local config_store = require 'scaled_markdown.core.config.config_store'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
-local heading_art_store =
-  require 'scaled_markdown.mods.heading.heading_art_store'
-local heading_dto_builder =
-  require 'scaled_markdown.mods.heading.heading_dto_builder'
-local heading_line_builder =
-  require 'scaled_markdown.mods.heading.heading_line_builder'
+local art_store = require 'scaled_markdown.mods.heading.art_store'
+local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
+local icon_column = require 'scaled_markdown.mods.heading.icon_column'
+local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
+local level_config = require 'scaled_markdown.mods.heading.level_config'
+local line_builder = require 'scaled_markdown.mods.heading.line_builder'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
-local heading_style_resolver =
-  require 'scaled_markdown.mods.heading.heading_style_resolver'
+local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -36,33 +36,27 @@ end
 ---@param art_line string
 ---@param art_width integer
 ---@param text_art_dto TextArtProps
+---@param art_props HeadProps
 ---@return [string, string][]
-local function color_art_line(art_line, art_width, text_art_dto)
+local function color_art_line(art_line, art_width, text_art_dto, art_props)
   if text_art_dto.highlight then
     return { { art_line, text_art_dto.highlight } }
   end
-  return gradient_chunks.from_text(art_line, art_width)
+  return gradient_chunks.from_text(art_line, art_width, art_props)
 end
 
----@param art_line string
----@param art_width integer
----@param text_art_dto TextArtProps
----@param heading_dto HeadingProps
+---@param icon_chunks [string, string][]
+---@param art_chunks [string, string][]
+---@param start_col integer
 ---@return [string, string][]
-local function build_art_line_chunks(
-  art_line,
-  art_width,
-  text_art_dto,
-  heading_dto
-)
-  local chunks = color_art_line(art_line, art_width, text_art_dto)
-  if heading_dto.start_col > 0 then
-    table.insert(chunks, 1, {
-      string.rep(' ', heading_dto.start_col),
-      CORE_CONSTANTS.PADDING_HIGHLIGHT,
-    })
+local function build_art_line_chunks(icon_chunks, art_chunks, start_col)
+  ---@type [string, string][]
+  local chunks = {}
+  if start_col > 0 then
+    chunks[1] = { string.rep(' ', start_col), CORE_CONSTANTS.PADDING_HIGHLIGHT }
   end
-  return chunks
+  vim.list_extend(chunks, icon_chunks)
+  return vim.list_extend(chunks, art_chunks)
 end
 
 ---@param heading_dto HeadingProps
@@ -89,23 +83,35 @@ end
 
 ---@param heading_dto HeadingProps
 ---@param text_art_dto TextArtProps
+---@param head_props HeadProps
 ---@param context_dto HeadingContextProps
-local function render_text_art(heading_dto, text_art_dto, context_dto)
+local function render_text_art(
+  heading_dto,
+  text_art_dto,
+  head_props,
+  context_dto
+)
   local art_lines = text_art_dto.lines
   local art_width = utf8_text.max_display_width(art_lines)
+  local art_props = renderer_style.of(head_props, text_art_dto.renderer)
+  local icon_row = icon_column.row(art_props, #art_lines)
+  local icon_column_width = icon_column.measure(art_props)
   local first_line_chunks = append_padding(
-    color_art_line(art_lines[1], art_width, text_art_dto),
-    utf8_text.display_width(art_lines[1]),
+    build_art_line_chunks(
+      icon_column.build(art_props, icon_row == 1),
+      color_art_line(art_lines[1], art_width, text_art_dto, art_props),
+      0
+    ),
+    icon_column_width + utf8_text.display_width(art_lines[1]),
     measure_source_width(heading_dto, context_dto)
   )
   ---@type [string, string][][]
   local extra_lines = {}
   for line_index = 2, #art_lines do
     extra_lines[#extra_lines + 1] = build_art_line_chunks(
-      art_lines[line_index],
-      art_width,
-      text_art_dto,
-      heading_dto
+      icon_column.build(art_props, icon_row == line_index),
+      color_art_line(art_lines[line_index], art_width, text_art_dto, art_props),
+      heading_dto.start_col
     )
   end
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
@@ -120,17 +126,19 @@ local function render_text_art(heading_dto, text_art_dto, context_dto)
   then
     image_placement_registry.add(context_dto.buf, {
       row = heading_dto.row,
-      col = heading_dto.start_col,
+      col = heading_dto.start_col + icon_column_width,
       image_id = text_art_dto.positioned_image_id,
     })
   end
 end
 
 ---@param heading_dto HeadingProps
+---@param head_props HeadProps
 ---@param context_dto HeadingContextProps
-local function render_single_line_text(heading_dto, context_dto)
-  local line_chunks =
-    heading_line_builder.build(heading_dto, context_dto.mod_config)
+local function render_single_line_text(heading_dto, head_props, context_dto)
+  local plain_props = renderer_style.plain(head_props)
+  if not renderer_style.is_enabled(plain_props) then return end
+  local line_chunks = line_builder.build(heading_dto, plain_props)
   local text_chunks = append_padding(
     line_chunks,
     virtual_text_chunks.measure_width(line_chunks),
@@ -149,20 +157,17 @@ end
 local function recall_revealed_art(heading_dto, context_dto)
   if not context_dto.writer.is_revealed(heading_dto.row) then return nil end
   if not text_art_service.is_active() then return nil end
-  return heading_art_store.recall(context_dto.buf, heading_dto.row)
+  return art_store.recall(context_dto.buf, heading_dto.row)
 end
 
 ---@param heading_dto HeadingProps
----@param context_dto HeadingContextProps
+---@param head_props HeadProps
 ---@param available_width integer
 ---@return TextArtProps?
-local function request_art(heading_dto, context_dto, available_width)
+local function request_art(heading_dto, head_props, available_width)
   return text_art_service.request(
     heading_dto.text,
-    heading_style_resolver.resolve(
-      context_dto.mod_config.styles,
-      heading_dto.level
-    ),
+    style_resolver.resolve(head_props),
     available_width
   )
 end
@@ -172,18 +177,26 @@ end
 function heading_render.render(capture_dto, mod_context_dto)
   ---@type HeadingContextProps
   local context_dto = mod_context_dto
-  local heading_dto = heading_dto_builder.build(capture_dto, context_dto.buf)
+  local heading_dto = dto_builder.build(capture_dto, context_dto.buf)
   if not heading_dto or heading_dto.text == '' then return end
-  local available_width =
-    math.max(1, context_dto.text_area_width - heading_dto.start_col)
+  local head_props =
+    level_config.resolve(context_dto.mod_config, heading_dto.level)
+  local available_width = math.max(
+    1,
+    context_dto.text_area_width
+      - heading_dto.start_col
+      - icon_column.measure(
+        renderer_style.of(head_props, config_store.get().renderer)
+      )
+  )
   local text_art_dto = recall_revealed_art(heading_dto, context_dto)
-    or request_art(heading_dto, context_dto, available_width)
+    or request_art(heading_dto, head_props, available_width)
   if text_art_dto then
-    heading_art_store.remember(context_dto.buf, heading_dto.row, text_art_dto)
-    render_text_art(heading_dto, text_art_dto, context_dto)
+    art_store.remember(context_dto.buf, heading_dto.row, text_art_dto)
+    render_text_art(heading_dto, text_art_dto, head_props, context_dto)
   else
-    heading_art_store.forget(context_dto.buf, heading_dto.row)
-    render_single_line_text(heading_dto, context_dto)
+    art_store.forget(context_dto.buf, heading_dto.row)
+    render_single_line_text(heading_dto, head_props, context_dto)
   end
 end
 

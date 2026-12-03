@@ -87,6 +87,23 @@ spec.describe('heading render', function()
       expect.equal(#extmark_reader.list(buf), 0, 'no extmarks')
     end)
 
+    spec.it('starts at the heading column when there is no icon', function()
+      plugin_session.start_with_only(MOD_NAME, { icon = '' })
+      local buf = plugin_session.render_lines { '# Title' }
+      expect.matches(
+        extmark_reader.virt_text_string(overlay_on_row(buf, 0).details),
+        '^Title',
+        'flush text'
+      )
+    end)
+
+    spec.it('leaves disabled levels untouched', function()
+      plugin_session.start_with_only(MOD_NAME, { h2 = { enabled = false } })
+      local buf = plugin_session.render_lines { '# One', '', '## Two' }
+      expect.truthy(overlay_on_row(buf, 0), 'h1 rendered')
+      expect.equal(#extmark_reader.on_row(buf, 2), 0, 'h2 untouched')
+    end)
+
     spec.it('shows the source of a revealed single line heading', function()
       plugin_session.start_with_only(MOD_NAME, {}, { reveal = CURSOR_REVEAL })
       local buf = plugin_session.render_lines { '# Title' }
@@ -122,6 +139,37 @@ spec.describe('heading render', function()
         )
       end
     )
+
+    spec.it('draws no icon column for the default config', function()
+      local buf = buffer_factory.from_lines { '# Title' }
+      expect.truthy(plugin_session.render_until_settled(buf), 'settled')
+      expect.matches(
+        extmark_reader.virt_text_string(overlay_on_row(buf, 0).details),
+        ART_FIRST_LINE_PATTERN,
+        'art at the first column'
+      )
+    end)
+
+    spec.it('draws a user icon beside the art on its row', function()
+      plugin_session.start_with_only(MOD_NAME, {
+        [RENDERER_ENUM.TOILET] = { icon = 'X', icon_position = 'bottom' },
+      }, { renderer = RENDERER_ENUM.TOILET })
+      local buf = buffer_factory.from_lines { '# Title' }
+      expect.truthy(plugin_session.render_until_settled(buf), 'settled')
+      local overlay = overlay_on_row(buf, 0)
+      expect.matches(
+        extmark_reader.virt_text_string(overlay.details),
+        '^  #',
+        'blank column on the first row'
+      )
+      expect.matches(
+        extmark_reader.virt_line_string(
+          overlay.details.virt_lines[fake_renderer.ART_HEIGHT - 1]
+        ),
+        '^X #',
+        'icon on the last row'
+      )
+    end)
 
     spec.it(
       'keeps blank virtual lines when the art heading is revealed',

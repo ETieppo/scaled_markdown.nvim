@@ -1,12 +1,11 @@
-local HEADING_CAPTURE_ENUM =
-  require 'scaled_markdown.mods.heading.heading_capture_enum'
+local HEADING_CAPTURE_ENUM = require 'scaled_markdown.mods.heading.capture_enum'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 
 local ATX_MARKER_LEVEL_PATTERN = '^atx_h(%d)_marker$'
 local SETEXT_UNDERLINE_LEVEL_PATTERN = '^setext_h(%d)_underline$'
 
 ---@class heading_dto_builder
-local heading_dto_builder = {}
+local dto_builder = {}
 
 ---@param capture_dto CaptureProps
 ---@param buf integer
@@ -64,11 +63,11 @@ end
 ---@param capture_dto CaptureProps
 ---@param buf integer
 ---@return HeadingProps?
-function heading_dto_builder.build(capture_dto, buf)
+function dto_builder.build(capture_dto, buf)
   if capture_dto.name == HEADING_CAPTURE_ENUM.ATX_HEADING then
     return build_atx(capture_dto, buf)
   end
   return build_setext(capture_dto, buf)
 end
 
-return heading_dto_builder
+return dto_builder

@@ -1,8 +1,7 @@
 local HEADING_QUERY = require 'scaled_markdown.mods.heading.query'
 local capture_builder = require 'helpers.capture_builder'
 local expect = require 'harness.assertions'
-local heading_dto_builder =
-  require 'scaled_markdown.mods.heading.heading_dto_builder'
+local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
 local spec = require 'harness.spec'
 
 local MAX_ATX_LEVEL = 6
@@ -17,13 +16,12 @@ local function build_heading_dtos(lines)
   ---@type HeadingProps[]
   local heading_dtos = {}
   for _, capture_dto in ipairs(captures) do
-    heading_dtos[#heading_dtos + 1] =
-      heading_dto_builder.build(capture_dto, buf)
+    heading_dtos[#heading_dtos + 1] = dto_builder.build(capture_dto, buf)
   end
   return heading_dtos
 end
 
-spec.describe('heading_dto_builder', function()
+spec.describe('dto_builder', function()
   spec.it('reads level and trimmed text of every atx level', function()
     ---@type string[]
     local lines = {}

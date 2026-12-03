@@ -4,6 +4,7 @@ local environment = require 'helpers.environment'
 local expect = require 'harness.assertions'
 local extmark_reader = require 'helpers.extmark_reader'
 local heading_art = require 'helpers.heading_art'
+local level_config = require 'scaled_markdown.mods.heading.level_config'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
 
@@ -22,7 +23,7 @@ local HEADING_LINES = { '# Primary Heading', '', 'text' }
 ---@return integer
 local function primary_rows()
   local heading_config = plugin_session.mod_config 'heading' --[[@as HeadingConfigProps]]
-  return heading_config.styles[RENDERER_ENUM.TYPEFACE].rows_by_level[PRIMARY_LEVEL]
+  return level_config.resolve(heading_config, PRIMARY_LEVEL)[RENDERER_ENUM.TYPEFACE].rows
 end
 
 spec.describe('typeface renderer', function()

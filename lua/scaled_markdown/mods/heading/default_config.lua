@@ -1,34 +1,47 @@
 local HEADING_LINE_STYLE_ENUM =
-  require 'scaled_markdown.mods.heading.heading_line_style_enum'
+  require 'scaled_markdown.mods.heading.line_style_enum'
+local ICON_POSITION_ENUM =
+  require 'scaled_markdown.mods.heading.icon_position_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 
 ---@type HeadingConfigProps
 local DEFAULT_HEADING_CONFIG = {
-  icons_by_level = { ' ', ' ', ' ', ' ', ' ', ' ' },
+  style = HEADING_LINE_STYLE_ENUM.PILL,
   pill_caps = { left = '', right = '' },
-  line_styles_by_level = {
-    HEADING_LINE_STYLE_ENUM.PILL,
-    HEADING_LINE_STYLE_ENUM.PILL,
-    HEADING_LINE_STYLE_ENUM.PILL,
-    HEADING_LINE_STYLE_ENUM.PILL,
-    HEADING_LINE_STYLE_ENUM.ACCENT,
-    HEADING_LINE_STYLE_ENUM.MUTED,
+  pill_padding = ' ',
+  icon_gap = ' ',
+  icon_position = ICON_POSITION_ENUM.MIDDLE,
+  [RENDERER_ENUM.GRAPHICS] = { font = 'FreeSans:bold' },
+  [RENDERER_ENUM.TYPEFACE] = { font = 'FreeSans:bold' },
+  h1 = {
+    [RENDERER_ENUM.PLAIN] = { icon = '󰉫' },
+    [RENDERER_ENUM.GRAPHICS] = { line_height = 3 },
+    [RENDERER_ENUM.TYPEFACE] = { rows = 7 },
+    [RENDERER_ENUM.TOILET] = { font = 'mono12' },
+    [RENDERER_ENUM.FIGLET] = { font = 'big' },
   },
-  styles = {
-    [RENDERER_ENUM.GRAPHICS] = {
-      font = 'FreeSans:bold',
-      line_height_cells_by_level = { 3, 2, 1.5 },
-    },
-    [RENDERER_ENUM.TYPEFACE] = {
-      font = 'FreeSans:bold',
-      rows_by_level = { 7, 5, 4 },
-    },
-    [RENDERER_ENUM.TOILET] = {
-      fonts_by_level = { 'mono12', 'mono9', 'smblock' },
-    },
-    [RENDERER_ENUM.FIGLET] = {
-      fonts_by_level = { 'big', 'standard', 'small' },
-    },
+  h2 = {
+    [RENDERER_ENUM.PLAIN] = { icon = '󰉬' },
+    [RENDERER_ENUM.GRAPHICS] = { line_height = 2 },
+    [RENDERER_ENUM.TYPEFACE] = { rows = 5 },
+    [RENDERER_ENUM.TOILET] = { font = 'mono9' },
+    [RENDERER_ENUM.FIGLET] = { font = 'standard' },
+  },
+  h3 = {
+    [RENDERER_ENUM.PLAIN] = { icon = '󰉭' },
+    [RENDERER_ENUM.GRAPHICS] = { line_height = 1.5 },
+    [RENDERER_ENUM.TYPEFACE] = { rows = 4 },
+    [RENDERER_ENUM.TOILET] = { font = 'smblock' },
+    [RENDERER_ENUM.FIGLET] = { font = 'small' },
+  },
+  h4 = { [RENDERER_ENUM.PLAIN] = { icon = '󰉮' } },
+  h5 = {
+    [RENDERER_ENUM.PLAIN] = { icon = '󰉯' },
+    style = HEADING_LINE_STYLE_ENUM.ACCENT,
+  },
+  h6 = {
+    [RENDERER_ENUM.PLAIN] = { icon = '󰉰' },
+    style = HEADING_LINE_STYLE_ENUM.MUTED,
   },
 }
 

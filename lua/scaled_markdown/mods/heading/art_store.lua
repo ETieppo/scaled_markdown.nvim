@@ -1,5 +1,5 @@
 ---@class heading_art_store
-local heading_art_store = {}
+local art_store = {}
 
 ---@type table<integer, table<integer, TextArtProps>>
 local art_by_row_by_buffer = {}
@@ -7,7 +7,7 @@ local art_by_row_by_buffer = {}
 ---@param buf integer
 ---@param row integer
 ---@param text_art_dto TextArtProps
-function heading_art_store.remember(buf, row, text_art_dto)
+function art_store.remember(buf, row, text_art_dto)
   local art_by_row = art_by_row_by_buffer[buf] or {}
   art_by_row[row] = text_art_dto
   art_by_row_by_buffer[buf] = art_by_row
@@ -16,16 +16,16 @@ end
 ---@param buf integer
 ---@param row integer
 ---@return TextArtProps?
-function heading_art_store.recall(buf, row)
+function art_store.recall(buf, row)
   local art_by_row = art_by_row_by_buffer[buf]
   return art_by_row and art_by_row[row]
 end
 
 ---@param buf integer
 ---@param row integer
-function heading_art_store.forget(buf, row)
+function art_store.forget(buf, row)
   local art_by_row = art_by_row_by_buffer[buf]
   if art_by_row then art_by_row[row] = nil end
 end
 
-return heading_art_store
+return art_store

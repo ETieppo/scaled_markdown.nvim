@@ -1,5 +1,4 @@
-local HEADING_CAPTURE_ENUM =
-  require 'scaled_markdown.mods.heading.heading_capture_enum'
+local HEADING_CAPTURE_ENUM = require 'scaled_markdown.mods.heading.capture_enum'
 
 local HEADING_QUERY = ([[
 (atx_heading) @%s

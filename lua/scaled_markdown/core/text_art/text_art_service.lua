@@ -74,6 +74,7 @@ local function start_render(key, renderer, text, style_props, width)
     width,
     ---@param art_lines TextArtProps
     function(art_lines)
+      if art_lines then art_lines.renderer = renderer end
       vim.schedule(function()
         pending_keys[key] = nil
         graphics_image_registry.release(text_art_cache.store(key, art_lines))
@@ -157,7 +158,7 @@ local function request_wrapped(renderer, style_props, width, text)
     )
   end
   if is_pending then return PENDING_RESULT end
-  return { lines = stacked_lines }
+  return { lines = stacked_lines, renderer = renderer }
 end
 
 ---@param renderer RendererEnum
