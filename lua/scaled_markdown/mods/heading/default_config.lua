@@ -4,7 +4,7 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 
 ---@type HeadingConfigProps
 local DEFAULT_HEADING_CONFIG = {
-  icons_by_level = { '󰉫', '󰉬', '󰉭', '󰉮', '󰉯', '󰉰' },
+  icons_by_level = { ' ', ' ', ' ', ' ', ' ', ' ' },
   pill_caps = { left = '', right = '' },
   line_styles_by_level = {
     HEADING_LINE_STYLE_ENUM.PILL,
