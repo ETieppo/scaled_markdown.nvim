@@ -59,26 +59,23 @@ spec.describe('terminal_image_background', function()
     end
   )
 
-  spec.it(
-    'uses the terminal background where images clear their cells',
-    function()
-      terminal_query.handle_response(TERMINAL_BACKGROUND_RESPONSE)
-      terminal_query.handle_response(ITERM2_VERSION_RESPONSE)
-      expect.equal(
-        terminal_image_background.resolve(),
-        TERMINAL_BACKGROUND_HEX,
-        'by name'
-      )
-      terminal_query.reset()
-      vim.env.TERM_PROGRAM = ITERM2_TERM_PROGRAM
-      terminal_query.handle_response(TERMINAL_BACKGROUND_RESPONSE)
-      expect.equal(
-        terminal_image_background.resolve(),
-        TERMINAL_BACKGROUND_HEX,
-        'by TERM_PROGRAM'
-      )
-    end
-  )
+  spec.it('uses the theme background in iTerm2 too', function()
+    terminal_query.handle_response(TERMINAL_BACKGROUND_RESPONSE)
+    terminal_query.handle_response(ITERM2_VERSION_RESPONSE)
+    expect.equal(
+      terminal_image_background.resolve(),
+      THEME_BACKGROUND_HEX,
+      'by name'
+    )
+    terminal_query.reset()
+    vim.env.TERM_PROGRAM = ITERM2_TERM_PROGRAM
+    terminal_query.handle_response(TERMINAL_BACKGROUND_RESPONSE)
+    expect.equal(
+      terminal_image_background.resolve(),
+      THEME_BACKGROUND_HEX,
+      'by TERM_PROGRAM'
+    )
+  end)
 
   spec.it(
     'falls back to the theme in iTerm2 before the terminal answers',

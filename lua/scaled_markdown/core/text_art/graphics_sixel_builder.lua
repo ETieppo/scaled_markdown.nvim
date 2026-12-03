@@ -3,7 +3,7 @@ local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
 
 local GRADIENT_LEVELS = 31
 local COVERAGE_LEVELS = 8
-local TRANSPARENT_INDEX = 0
+local BACKGROUND_INDEX = 1
 
 ---@class graphics_sixel_builder
 local graphics_sixel_builder = {}
@@ -30,7 +30,7 @@ end
 ---@return integer[][]
 local function build_palette(gradient_colors, background_rgb)
   ---@type integer[][]
-  local palette = {}
+  local palette = { background_rgb }
   for gradient_level = 1, GRADIENT_LEVELS do
     local foreground_rgb = color_math.hex_to_rgb(
       color_math.interpolate_hex(
@@ -48,14 +48,16 @@ end
 
 ---@param ink_width integer
 ---@return integer[]
-local function build_column_levels(ink_width)
+local function build_column_palette_bases(ink_width)
   ---@type integer[]
-  local column_levels = {}
+  local column_palette_bases = {}
   for column = 1, ink_width do
     local ratio = ink_width > 1 and (column - 1) / (ink_width - 1) or 0
-    column_levels[column] = math.floor(ratio * (GRADIENT_LEVELS - 1) + 0.5)
+    column_palette_bases[column] = math.floor(
+      ratio * (GRADIENT_LEVELS - 1) + 0.5
+    ) * COVERAGE_LEVELS + BACKGROUND_INDEX
   end
-  return column_levels
+  return column_palette_bases
 end
 
 ---@param bitmap CoverageBitmapProps
@@ -73,7 +75,7 @@ function graphics_sixel_builder.build(
   gradient_colors,
   background_color
 )
-  local column_levels = build_column_levels(ink_width)
+  local column_palette_bases = build_column_palette_bases(ink_width)
   local background_rgb = color_math.hex_to_rgb(background_color)
   ---@type integer[]
   local pixel_indices = {}
@@ -86,8 +88,8 @@ function graphics_sixel_builder.build(
         or 0
       local coverage_level = math.floor(coverage * COVERAGE_LEVELS + 0.5)
       pixel_indices[row_base + column] = coverage_level == 0
-          and TRANSPARENT_INDEX
-        or column_levels[column] * COVERAGE_LEVELS + coverage_level
+          and BACKGROUND_INDEX
+        or column_palette_bases[column] + coverage_level
     end
   end
   return sixel_encoder.encode(
