@@ -124,8 +124,8 @@ spec.describe('table row decoration', function()
 
   spec.it('uses the configured colors', function()
     plugin_session.start_with_only(MOD_NAME, {
-      row_underline = { enabled = true, color = CUSTOM_COLOR },
-      row_stripes = { enabled = true, color = CUSTOM_COLOR },
+      row_underline = { enabled = true, colors = CUSTOM_COLOR },
+      row_stripes = { enabled = true, colors = CUSTOM_COLOR },
     })
     local underline = highlight_of(UNDERLINE_GROUP)
     expect.truthy(underline.underline, 'underline attribute')
