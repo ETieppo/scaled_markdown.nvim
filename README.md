@@ -162,11 +162,13 @@ Each element is configured under `mods.<name>`, and any mod can be turned off wi
 
 Mods with variants (heading levels, list levels, checkbox states, link kinds, callouts, code languages and HTML elements) take the same keys at every level: a key at the top of the mod applies to every variant, and the same key inside a variant overrides it for that variant only. Each variant also takes `enabled = false` to leave it untouched. Your values always win over the built-in ones, so `list = { icon = '-' }` changes every level even though each level has its own default bullet. The flat keys of earlier versions (`bullets`, `checked_icon`, `autolink_icon`, `callouts`, `language_icons`, `link_icon`, `icons_by_level`, …) still work and are converted to this shape.
 
+Every mod, and every variant inside it, also takes `fg` (text color) and `bg` (background color). Each is one hex color, or a list of them for a gradient where the mod draws one (heading, quote bars, code block borders, thematic breaks and table borders); elsewhere the first color is used. They are applied on top of the mod's own highlight groups, so whatever they leave unset keeps following your colorscheme: `list = { fg = '#89b4fa', l2 = { fg = '#cba6f7' } }`, `inline_code = { fg = '#f38ba8', bg = '#313244' }`, `quote = { fg = { '#89b4fa', '#cba6f7' } }`. The `colors` key of earlier versions still works: it becomes `fg`, except in `table.row_stripes`, where it becomes `bg`.
+
 ```lua
 mods = {
   heading = {
     style = 'pill',
-    colors = { '#89b4fa', '#cba6f7' },
+    fg = { '#89b4fa', '#cba6f7' },
     icon_gap = ' ',
     icon_position = 'middle',
     graphics = { font = 'FreeSans:bold' },
@@ -176,7 +178,7 @@ mods = {
     h3 = { plain = { icon = '󰉭' }, graphics = { line_height = 1.5 }, typeface = { rows = 4 }, toilet = { font = 'smblock' }, figlet = { font = 'small' } },
     h4 = { plain = { icon = '󰉮' } },
     h5 = { plain = { icon = '󰉯' }, style = 'accent' },
-    h6 = { plain = { icon = '󰉰' }, style = 'muted', colors = '#a6adc8' },
+    h6 = { plain = { icon = '󰉰' }, style = 'muted', fg = '#a6adc8' },
   },
   list = { l1 = { icon = '●' }, l2 = { icon = '○' }, l3 = { icon = '◆' }, l4 = { icon = '◇' } },
   checkbox = { unchecked = { icon = '☐' }, checked = { icon = '■' } },
@@ -197,13 +199,13 @@ mods = {
   table = {
     cell_padding = 1,
     min_column_width = 3,
-    colors = { '#89b4fa', '#cba6f7' },
-    row_underline = { enabled = false, colors = { '#45475a', '#585b70' } },
-    row_stripes = { enabled = false, colors = '#1e1e2e' },
+    fg = { '#89b4fa', '#cba6f7' },
+    row_underline = { enabled = false, fg = { '#45475a', '#585b70' } },
+    row_stripes = { enabled = false, bg = '#1e1e2e', fg = '#cdd6f4' },
   },
   link = { icon = '🔗', autolink = { icon = '⌁ ' } },
   link_reference = { icon = '¶ ' },
-  image = { icon = '▣ ' },
+  image = { icon = '󰋫 ' },
   inline_code = { delimiter_replacement = ' ' },
   latex = {
     center_display_math = false,
@@ -216,7 +218,7 @@ mods = {
     elements = {
       kbd = { highlight = 'ScaledMarkdownHtmlKeyboard', padding = ' ' },
       a = { icon = '🔗' },
-      img = { icon = '▣ ' },
+      img = { icon = '󰋫 ' },
     },
     conceal_comments = false,
   },
@@ -224,7 +226,7 @@ mods = {
 }
 ```
 
-`heading` takes the same keys at the top and inside `h1`…`h6`: `icon`, `colors` (one hex color, or a list of them for a gradient: `colors = { '#ffff00', '#ff0000' }`), `style` (`pill`, `accent` or `muted`), `pill_caps` (`{ left, right }`), `pill_padding` (text on each side of a pill label), `icon_gap` (text between the icon and the heading), `icon_position` (`top`, `middle` or `bottom`: the row of a scaled heading the icon sits on), `fill_foreground` (text color on a pill), `enabled` and one table per renderer, which takes all of these keys too: `graphics = { icon, colors, font, line_height }`, `typeface = { icon, colors, font, symbols, rows }`, `toilet = { icon, colors, font }`, `figlet = { icon, colors, font }` and `plain = { icon, colors }`. A key at the top applies to every level, and the same key inside `hN` overrides it for that level only, so `{ icon = '#', h6 = { typeface = { rows = 3 } } }` gives `h6` the shared icon and its own size. `icon` and `colors` outside a renderer table apply to every renderer of that level, while a renderer's own `icon` or `colors` only apply when that renderer draws the heading; `plain` is used whenever a heading is drawn at text size (with the `plain` renderer, or when the active renderer has no size for that level). By default only `plain` has icons (`󰉫`…`󰉰`), so scaled headings show none; `icon = ''` hides one. A level is scaled when the renderer has what it needs (a font, plus `rows` or `line_height`). Without `colors`, headings use `gradient.colors`.
+`heading` takes the same keys at the top and inside `h1`…`h6`: `icon`, `fg` (one hex color, or a list of them for a gradient: `fg = { '#ffff00', '#ff0000' }`), `bg` (background behind the heading: on a pill it replaces the gradient fill, and the pill text takes `fg`), `style` (`pill`, `accent` or `muted`), `pill_caps` (`{ left, right }`), `pill_padding` (text on each side of a pill label), `icon_gap` (text between the icon and the heading), `icon_position` (`top`, `middle` or `bottom`: the row of a scaled heading the icon sits on), `fill_foreground` (text color on a pill), `enabled` and one table per renderer, which takes all of these keys too: `graphics = { icon, fg, font, line_height }`, `typeface = { icon, fg, bg, font, symbols, rows }`, `toilet = { icon, fg, bg, font }`, `figlet = { icon, fg, bg, font }` and `plain = { icon, fg, bg }`. A key at the top applies to every level, and the same key inside `hN` overrides it for that level only, so `{ icon = '#', h6 = { typeface = { rows = 3 } } }` gives `h6` the shared icon and its own size. `icon`, `fg` and `bg` outside a renderer table apply to every renderer of that level, while a renderer's own `icon`, `fg` or `bg` only apply when that renderer draws the heading; `plain` is used whenever a heading is drawn at text size (with the `plain` renderer, or when the active renderer has no size for that level). By default only `plain` has icons (`󰉫`…`󰉰`), so scaled headings show none; `icon = ''` hides one. A level is scaled when the renderer has what it needs (a font, plus `rows` or `line_height`). Without `fg`, headings use `gradient.colors`.
 
 `quote` takes `bar`, `icon`, `title`, `color` and `enabled`, at the top for every quote and inside an upper-case key for one `[!TYPE]` callout (the marker is case-insensitive). `color` is the highlight group used for the title and the bar; plain quotes without it use the gradient. GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and Obsidian callouts (`ABSTRACT`, `SUMMARY`, `TLDR`, `INFO`, `TODO`, `HINT`, `SUCCESS`, `CHECK`, `DONE`, `QUESTION`, `HELP`, `FAQ`, `ATTENTION`, `FAILURE`, `FAIL`, `MISSING`, `DANGER`, `ERROR`, `BUG`, `EXAMPLE`, `QUOTE`, `CITE`) come built in. Override any field, or add new types with upper-case letter-only keys such as `STAR`.
 
@@ -244,7 +246,7 @@ When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, `se
 
 `list` takes `icon` and `enabled` at the top and inside `l1`…`l4`; deeper lists cycle through the levels, and adding `l5` and beyond extends the cycle. `checkbox` takes them at the top and inside `checked` and `unchecked`, and `link` at the top (labeled links) and inside `autolink`.
 
-`table` takes `colors` for its borders (one hex color or a list for a gradient; `gradient.colors` when not set) and can separate body rows without adding lines: `row_underline` draws a thin colored underline at the bottom of every body row but the last, and `row_stripes` gives every second body row a slightly lighter background. Both are off by default and take `colors`: one hex color, or a list of them for a gradient across the row. Without `colors`, they blend the `Normal` background toward its text color (an underline color needs a terminal that supports colored underlines, such as Kitty, iTerm2 or WezTerm), and `ScaledMarkdownTableRowUnderline` and `ScaledMarkdownTableRowStripe` can also be overridden with `vim.api.nvim_set_hl`.
+`table` takes `fg` for its borders and cell text (one hex color or a list for a gradient along the borders; `gradient.colors` when not set) and `bg` for its background, and can separate body rows without adding lines: `row_underline` draws a thin colored underline at the bottom of every body row but the last, and `row_stripes` gives every second body row a slightly lighter background. Both are off by default and take `fg` and `bg`, each one hex color or a list of them for a gradient across the row: in `row_underline`, `fg` is the color of the underline and `bg` the background of the underlined line; in `row_stripes`, `bg` is the stripe and `fg` the text on it. Without colors, they blend the `Normal` background toward its text color (an underline color needs a terminal that supports colored underlines, such as Kitty, iTerm2 or WezTerm), and `ScaledMarkdownTableRowUnderline` and `ScaledMarkdownTableRowStripe` can also be overridden with `vim.api.nvim_set_hl`.
 
 `html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with its icon. `img` becomes its icon followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding, icon, enabled }`, is merged with the built-in table, and lets you style any tag; the same keys at the top apply to every element. Tags inside code spans stay untouched, and no HTML parser is needed.
 

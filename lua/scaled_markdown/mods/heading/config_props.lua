@@ -4,7 +4,7 @@
 ---@field left string
 ---@field right string
 
----@class HeadProps: GradientPaletteProps
+---@class HeadProps: GradientPaletteProps, LegacyColorsProps
 ---@field enabled? boolean
 ---@field icon? string
 ---@field icon_gap? string

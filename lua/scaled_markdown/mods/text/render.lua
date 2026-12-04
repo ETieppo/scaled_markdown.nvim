@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
@@ -39,7 +41,10 @@ function text_render.render(capture_dto, mod_context_dto)
     capture_dto.start_col,
     capture_dto.end_row,
     capture_dto.end_col,
-    HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name]
+    highlight_override.group(
+      HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name],
+      context_dto.mod_config
+    )
   )
 end
 

@@ -1,6 +1,6 @@
 ---@meta
 
----@class CalloutProps
+---@class CalloutProps: GradientPaletteProps
 ---@field enabled? boolean
 ---@field bar? string
 ---@field icon? string

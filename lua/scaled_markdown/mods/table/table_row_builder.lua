@@ -7,6 +7,8 @@ local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local table_cell_wrapper =
   require 'scaled_markdown.mods.table.table_cell_wrapper'
 local table_highlight = require 'scaled_markdown.mods.table.highlight'
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 ---@alias LeadingWidthFunctionProps fun(free_width: integer): integer
@@ -29,36 +31,36 @@ local table_row_builder = {}
 ---@param cell_dto TableCellProps
 ---@param leading_width integer
 ---@param trailing_width integer
----@param cell_highlight string
+---@param cell_highlights TableCellHighlightsProps
 local function append_cell_segments(
   segments,
   cell_dto,
   leading_width,
   trailing_width,
-  cell_highlight
+  cell_highlights
 )
   segments[#segments + 1] =
-    { text = string.rep(' ', leading_width), highlight = cell_highlight }
+    { text = string.rep(' ', leading_width), highlight = cell_highlights.text }
   for _, cell_segment in ipairs(cell_dto.segments) do
     segments[#segments + 1] = {
       text = cell_segment.text,
-      highlight = cell_segment.is_code and table_highlight.GROUPS.INLINE_CODE
-        or cell_highlight,
+      highlight = cell_segment.is_code and cell_highlights.code
+        or cell_highlights.text,
     }
   end
   segments[#segments + 1] =
-    { text = string.rep(' ', trailing_width), highlight = cell_highlight }
+    { text = string.rep(' ', trailing_width), highlight = cell_highlights.text }
 end
 
 ---@param cell_dtos TableCellProps[]
----@param cell_highlight string
+---@param cell_highlights TableCellHighlightsProps
 ---@param table_dto TableProps
 ---@param column_widths integer[]
 ---@param cell_padding integer
 ---@return GradientSegmentProps[]
 local function build_cell_line_segments(
   cell_dtos,
-  cell_highlight,
+  cell_highlights,
   table_dto,
   column_widths,
   cell_padding
@@ -78,7 +80,7 @@ local function build_cell_line_segments(
       cell_dto,
       cell_padding + leading_width,
       cell_padding + free_width - leading_width,
-      cell_highlight
+      cell_highlights
     )
     segments[#segments + 1] = { text = vertical }
   end
@@ -128,16 +130,26 @@ function table_row_builder.build(
       ),
     }
   end
-  local cell_highlight = row_dto.kind == TABLE_ROW_KIND_ENUM.HEADER
-      and table_highlight.GROUPS.HEADER_CELL
-    or table_highlight.GROUPS.BODY_CELL
+  ---@type TableCellHighlightsProps
+  local cell_highlights = {
+    text = highlight_override.group(
+      row_dto.kind == TABLE_ROW_KIND_ENUM.HEADER
+          and table_highlight.GROUPS.HEADER_CELL
+        or table_highlight.GROUPS.BODY_CELL,
+      palette
+    ),
+    code = highlight_override.group(
+      table_highlight.GROUPS.INLINE_CODE,
+      palette
+    ),
+  }
   ---@type [string, string][][]
   local row_lines = {}
   for line_index, cell_dtos in ipairs(wrap_row_cells(row_dto, column_widths)) do
     row_lines[line_index] = gradient_chunks.from_segments(
       build_cell_line_segments(
         cell_dtos,
-        cell_highlight,
+        cell_highlights,
         table_dto,
         column_widths,
         cell_padding

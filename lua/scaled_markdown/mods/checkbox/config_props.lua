@@ -1,6 +1,6 @@
 ---@meta
 
----@class CheckboxStateProps
+---@class CheckboxStateProps: ColorProps
 ---@field enabled? boolean
 ---@field icon? string
 

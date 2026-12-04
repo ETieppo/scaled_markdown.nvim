@@ -1,6 +1,6 @@
 ---@meta
 
----@class ListLevelProps
+---@class ListLevelProps: ColorProps
 ---@field enabled? boolean
 ---@field icon? string
 

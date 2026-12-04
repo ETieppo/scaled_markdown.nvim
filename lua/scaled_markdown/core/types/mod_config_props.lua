@@ -1,4 +1,4 @@
 ---@meta
 
----@class ModConfigProps
+---@class ModConfigProps: ColorProps
 ---@field enabled? boolean

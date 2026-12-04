@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local CHECKBOX_CAPTURE_ENUM =
   require 'scaled_markdown.mods.checkbox.checkbox_capture_enum'
 local checkbox_highlight = require 'scaled_markdown.mods.checkbox.highlight'
@@ -22,8 +24,11 @@ function checkbox_render.render(capture_dto, mod_context_dto)
     end_row = capture_dto.end_row,
     end_col = capture_dto.end_col,
     conceal = state_props.icon,
-    hl_group = is_checked and checkbox_highlight.GROUPS.CHECKED
-      or checkbox_highlight.GROUPS.UNCHECKED,
+    hl_group = highlight_override.group(
+      is_checked and checkbox_highlight.GROUPS.CHECKED
+        or checkbox_highlight.GROUPS.UNCHECKED,
+      state_props
+    ),
   })
 end
 

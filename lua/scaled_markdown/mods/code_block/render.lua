@@ -74,7 +74,7 @@ local function overlay_border(row, border_text, code_block_dto, context_dto)
         text = string.rep(' ', math.max(0, source_width - border_width)),
         highlight = CORE_CONSTANTS.PADDING_HIGHLIGHT,
       },
-    }, border_width),
+    }, border_width, context_dto.mod_config),
     virt_text_pos = 'overlay',
   })
 end
@@ -138,7 +138,7 @@ local function attach_virtual_border(
 )
   local chunks = vim.list_extend(
     context_dto.decorate_line_prefix(prefix_row, code_block_dto.left_col),
-    gradient_chunks.from_text(border_text)
+    gradient_chunks.from_text(border_text, nil, context_dto.mod_config)
   )
 
   context_dto.writer.set_extmark(row, 0, {
@@ -240,7 +240,9 @@ function code_block_render.render(capture_dto, mod_context_dto)
   for row = code_block_dto.first_content_row, code_block_dto.last_content_row do
     local highlight_group = gradient_palette.group_for_position(
       row - first_row,
-      last_row - first_row + 1
+      last_row - first_row + 1,
+      nil,
+      context_dto.mod_config
     )
     render_side_borders(
       row,

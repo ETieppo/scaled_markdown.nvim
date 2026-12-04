@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local HTML_TAG_KIND_ENUM =
   require 'scaled_markdown.core.enums.html_tag_kind_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
@@ -16,6 +18,7 @@ local inline_virtual_text =
 ---@type string[]
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
+local NORMAL_HIGHLIGHT = 'Normal'
 
 ---@class html_element_renderer
 local html_element_renderer = {}
@@ -66,7 +69,7 @@ local function render_comment(state, tag)
     tag.start_col,
     tag.end_row,
     tag.end_col,
-    html_highlight.GROUPS.COMMENT
+    highlight_override.group(html_highlight.GROUPS.COMMENT, state.mod_config)
   )
 end
 
@@ -81,13 +84,13 @@ local function render_tag(state, tag)
     return
   end
   if tag.name == html_element_config.IMAGE_ELEMENT then
+    local image_style = html_element_config.resolve(state.mod_config, tag.name)
     add_anchored_text(
       state,
       tag.start_row,
       tag.start_col,
-      (html_element_config.resolve(state.mod_config, tag.name).icon or '')
-        .. resolve_image_label(tag),
-      html_highlight.GROUPS.ICON
+      (image_style.icon or '') .. resolve_image_label(tag),
+      highlight_override.group(html_highlight.GROUPS.ICON, image_style)
     )
   end
   hide_tag(state, tag)
@@ -102,24 +105,38 @@ local function has_content(element)
     or opening_tag.end_col < closing_tag.start_col
 end
 
+---@param style HtmlElementStyleProps
+---@return string?
+local function resolve_content_group(style)
+  if style.highlight then
+    return highlight_override.group(style.highlight, style)
+  end
+  if style.fg or style.bg then
+    return highlight_override.group(NORMAL_HIGHLIGHT, style)
+  end
+  return nil
+end
+
 ---@param state HtmlRenderStateProps
 ---@param element HtmlElementProps
 ---@param style HtmlElementStyleProps
 local function render_styled_content(state, element, style)
   local opening_tag = element.opening_tag
   local closing_tag = element.closing_tag --[[@as HtmlTagProps]]
-  if style.highlight then
+  local content_group = resolve_content_group(style)
+  if content_group then
     highlighted_range.apply(
       state.writer,
       opening_tag.end_row,
       opening_tag.end_col,
       closing_tag.start_row,
       closing_tag.start_col,
-      style.highlight
+      content_group
     )
   end
   if style.padding and style.padding ~= '' then
-    local padding_highlight = style.highlight or html_highlight.GROUPS.ICON
+    local padding_highlight = content_group
+      or highlight_override.group(html_highlight.GROUPS.ICON, style)
     add_anchored_text(
       state,
       opening_tag.end_row,
@@ -149,7 +166,7 @@ local function render_element(state, element)
       element.opening_tag.start_row,
       element.opening_tag.start_col,
       style.icon,
-      html_highlight.GROUPS.ICON
+      highlight_override.group(html_highlight.GROUPS.ICON, style)
     )
   end
   render_styled_content(state, element, style)

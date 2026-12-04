@@ -1,6 +1,6 @@
 ---@meta
 
----@class CodeBlockLanguageProps
+---@class CodeBlockLanguageProps: GradientPaletteProps
 ---@field enabled? boolean
 ---@field icon? string
 ---@field min_width? integer

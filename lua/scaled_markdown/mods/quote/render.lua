@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
@@ -80,6 +82,15 @@ local function render_bars(row, line, bar_text, highlight_group, writer)
   end
 end
 
+---@param props CalloutProps
+---@param position integer
+---@param total integer
+---@return string
+local function resolve_bar_group(props, position, total)
+  if props.color then return highlight_override.group(props.color, props) end
+  return gradient_palette.group_for_position(position, total, nil, props)
+end
+
 ---@param row integer
 ---@param callout CalloutMatchProps
 ---@param writer ExtmarkWriterProps
@@ -90,7 +101,7 @@ local function render_callout_title(row, callout, writer)
     row,
     callout.start_col,
     (callout.props.icon or '') .. (callout.props.title or ''),
-    callout.props.color
+    resolve_bar_group(callout.props, 0, 1)
   )
 end
 
@@ -134,11 +145,11 @@ function quote_render.decorate_line_prefix(row, prefix_col, mod_context_dto)
   local quote_props =
     resolve_quote_props(context_dto.line_at(first_row), context_dto.mod_config)
   if quote_props.props.enabled == false then return nil end
-  local highlight_group = quote_props.props.color
-    or gradient_palette.group_for_position(
-      row - first_row,
-      last_row - first_row + 1
-    )
+  local highlight_group = resolve_bar_group(
+    quote_props.props,
+    row - first_row,
+    last_row - first_row + 1
+  )
   ---@type [string, string][]
   local chunks = {}
   for byte_index = 1, #prefix do
@@ -162,8 +173,8 @@ function quote_render.render(capture_dto, mod_context_dto)
     resolve_quote_props(context_dto.line_at(first_row), context_dto.mod_config)
   if quote_props.props.enabled == false then return end
   for row = first_row, last_row do
-    local highlight_group = quote_props.props.color
-      or gradient_palette.group_for_position(row - first_row, row_count)
+    local highlight_group =
+      resolve_bar_group(quote_props.props, row - first_row, row_count)
     render_bars(
       row,
       context_dto.line_at(row),

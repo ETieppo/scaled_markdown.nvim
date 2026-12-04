@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
 local inline_virtual_text =
@@ -28,7 +30,10 @@ function link_reference_render.render(capture_dto, mod_context_dto)
     capture_dto.start_row,
     capture_dto.start_col,
     context_dto.mod_config.icon,
-    link_reference_highlight.GROUPS.ICON
+    highlight_override.group(
+      link_reference_highlight.GROUPS.ICON,
+      context_dto.mod_config
+    )
   )
   for child in capture_dto.node:iter_children() do
     local highlight_group = HIGHLIGHT_GROUP_BY_NODE_TYPE[child:type()]
@@ -40,7 +45,7 @@ function link_reference_render.render(capture_dto, mod_context_dto)
         start_col,
         end_row,
         end_col,
-        highlight_group
+        highlight_override.group(highlight_group, context_dto.mod_config)
       )
     end
   end

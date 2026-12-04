@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 local highlighted_range =
@@ -29,7 +31,10 @@ function image_render.render(capture_dto, mod_context_dto)
     capture_dto.start_row,
     capture_dto.start_col,
     context_dto.mod_config.icon,
-    image_highlight.GROUPS.ICON
+    highlight_override.group(
+      image_highlight.GROUPS.ICON,
+      context_dto.mod_config
+    )
   )
   concealed_range.hide(
     writer,
@@ -44,7 +49,10 @@ function image_render.render(capture_dto, mod_context_dto)
     description_start_col,
     description_end_row,
     description_end_col,
-    image_highlight.GROUPS.DESCRIPTION
+    highlight_override.group(
+      image_highlight.GROUPS.DESCRIPTION,
+      context_dto.mod_config
+    )
   )
   concealed_range.hide(
     writer,

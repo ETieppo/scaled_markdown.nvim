@@ -1,6 +1,6 @@
 ---@meta
 
----@class HtmlElementStyleProps
+---@class HtmlElementStyleProps: ColorProps
 ---@field enabled? boolean
 ---@field highlight? string
 ---@field padding? string

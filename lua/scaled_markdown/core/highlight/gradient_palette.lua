@@ -12,6 +12,7 @@ local MINIMUM_STEPS = 2
 local FILL_GROUP_SUFFIX = 'Fill'
 local CUSTOM_PALETTE_STEP_SEPARATOR = '_'
 local FILL_FOREGROUND_NAME_MARKER = 'on'
+local BACKGROUND_NAME_MARKER = 'bg'
 local FALLBACK_FILL_FOREGROUND = '#0b0b12'
 local NORMAL_HIGHLIGHT = 'Normal'
 ---@type string[]
@@ -113,14 +114,17 @@ function gradient_palette.color_at(ratio)
   return interpolate_palette(resolved_colors, ratio)
 end
 
----@param colors string[]
----@param fill_foreground string
+---@param color? string
+---@return integer?
+local function to_cterm_index(color)
+  return color and color_math.nearest_xterm_index(color_math.hex_to_rgb(color))
+end
+
+---@param palette_colors GradientPaletteColorsProps
 ---@param group_prefix string
 ---@return GradientGroupNamesProps
-local function define_palette_groups(colors, fill_foreground, group_prefix)
+local function define_palette_groups(palette_colors, group_prefix)
   local step_count = resolve_step_count()
-  local fill_color_index =
-    color_math.nearest_xterm_index(color_math.hex_to_rgb(fill_foreground))
   ---@type GradientGroupNamesProps
   local palette_group_names = {
     [GRADIENT_VARIANT_ENUM.FOREGROUND] = {},
@@ -128,23 +132,30 @@ local function define_palette_groups(colors, fill_foreground, group_prefix)
   }
 
   for step_index = 1, step_count do
-    local color =
-      interpolate_palette(colors, (step_index - 1) / (step_count - 1))
+    local ratio = (step_index - 1) / (step_count - 1)
+    local foreground = interpolate_palette(palette_colors.fg, ratio)
+    local background = palette_colors.bg
+      and interpolate_palette(palette_colors.bg, ratio)
+    local fill_text = background
+        and palette_colors.has_explicit_fg
+        and foreground
+      or palette_colors.fill_foreground
+    local fill_background = background or foreground
     local foreground_group = group_prefix .. step_index
     local fill_group = group_prefix .. FILL_GROUP_SUFFIX .. step_index
-    local color_index =
-      color_math.nearest_xterm_index(color_math.hex_to_rgb(color))
 
-    vim.api.nvim_set_hl(
-      0,
-      foreground_group,
-      { fg = color, ctermfg = color_index, bold = true }
-    )
+    vim.api.nvim_set_hl(0, foreground_group, {
+      fg = foreground,
+      bg = background,
+      ctermfg = to_cterm_index(foreground),
+      ctermbg = to_cterm_index(background),
+      bold = true,
+    })
     vim.api.nvim_set_hl(0, fill_group, {
-      fg = fill_foreground,
-      bg = color,
-      ctermfg = fill_color_index,
-      ctermbg = color_index,
+      fg = fill_text,
+      bg = fill_background,
+      ctermfg = to_cterm_index(fill_text),
+      ctermbg = to_cterm_index(fill_background),
       bold = true,
     })
     palette_group_names[GRADIENT_VARIANT_ENUM.FOREGROUND][step_index] =
@@ -154,16 +165,32 @@ local function define_palette_groups(colors, fill_foreground, group_prefix)
   return palette_group_names
 end
 
----@param colors string[]
----@param fill_foreground? string
+---@param palette GradientPaletteProps
+---@return GradientPaletteColorsProps
+local function resolve_palette_colors(palette)
+  local explicit_fg = normalize_colors(palette.fg)
+  return {
+    fg = explicit_fg or resolved_colors,
+    bg = normalize_colors(palette.bg),
+    has_explicit_fg = explicit_fg ~= nil,
+    fill_foreground = palette.fill_foreground or resolve_fill_foreground(),
+  }
+end
+
+---@param palette GradientPaletteProps
+---@param palette_colors GradientPaletteColorsProps
 ---@return string
-local function build_custom_group_prefix(colors, fill_foreground)
+local function build_custom_group_prefix(palette, palette_colors)
   ---@type string[]
-  local name_parts = vim.deepcopy(colors)
-  if fill_foreground then
+  local name_parts = vim.deepcopy(palette_colors.fg)
+  if palette_colors.bg then
+    name_parts[#name_parts + 1] = BACKGROUND_NAME_MARKER
+    vim.list_extend(name_parts, palette_colors.bg)
+  end
+  if palette.fill_foreground then
     vim.list_extend(
       name_parts,
-      { FILL_FOREGROUND_NAME_MARKER, fill_foreground }
+      { FILL_FOREGROUND_NAME_MARKER, palette.fill_foreground }
     )
   end
   return highlight_group_name.for_colors(
@@ -175,16 +202,11 @@ end
 ---@param palette GradientPaletteProps
 ---@return GradientGroupNamesProps
 local function resolve_custom_group_names(palette)
-  local colors = normalize_colors(palette.colors) or resolved_colors
-  local group_prefix =
-    build_custom_group_prefix(colors, palette.fill_foreground)
+  local palette_colors = resolve_palette_colors(palette)
+  local group_prefix = build_custom_group_prefix(palette, palette_colors)
   local palette_group_names = custom_group_names_by_palette[group_prefix]
   if palette_group_names then return palette_group_names end
-  palette_group_names = define_palette_groups(
-    colors,
-    palette.fill_foreground or resolve_fill_foreground(),
-    group_prefix
-  )
+  palette_group_names = define_palette_groups(palette_colors, group_prefix)
   custom_group_names_by_palette[group_prefix] = palette_group_names
   return palette_group_names
 end
@@ -194,7 +216,8 @@ end
 local function is_custom_palette(palette)
   return palette ~= nil
     and (
-      normalize_colors(palette.colors) ~= nil
+      normalize_colors(palette.fg) ~= nil
+      or normalize_colors(palette.bg) ~= nil
       or palette.fill_foreground ~= nil
     )
 end
@@ -215,11 +238,11 @@ end
 function gradient_palette.define_groups()
   resolved_colors = resolve_gradient_colors()
   custom_group_names_by_palette = {}
-  group_names_by_variant = define_palette_groups(
-    resolved_colors,
-    resolve_fill_foreground(),
-    CORE_CONSTANTS.GRADIENT_HIGHLIGHT_PREFIX
-  )
+  group_names_by_variant = define_palette_groups({
+    fg = resolved_colors,
+    has_explicit_fg = false,
+    fill_foreground = resolve_fill_foreground(),
+  }, CORE_CONSTANTS.GRADIENT_HIGHLIGHT_PREFIX)
 end
 
 ---@param ratio number

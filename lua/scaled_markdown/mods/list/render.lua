@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
 local LIST_CAPTURE_ENUM = require 'scaled_markdown.mods.list.list_capture_enum'
@@ -38,7 +40,12 @@ local function render_bullet(capture_dto, context_dto)
     capture_dto.start_row,
     capture_dto.start_col + bullet_offset - 1,
     {
-      virt_text = { { level_props.icon, list_highlight.GROUPS.BULLET } },
+      virt_text = {
+        {
+          level_props.icon,
+          highlight_override.group(list_highlight.GROUPS.BULLET, level_props),
+        },
+      },
       virt_text_pos = 'overlay',
     }
   )
@@ -59,7 +66,13 @@ function list_render.render(capture_dto, mod_context_dto)
     capture_dto.start_col,
     capture_dto.end_row,
     capture_dto.end_col,
-    list_highlight.GROUPS.ORDERED
+    highlight_override.group(
+      list_highlight.GROUPS.ORDERED,
+      level_config.resolve(
+        context_dto.mod_config,
+        count_list_depth(capture_dto.node)
+      )
+    )
   )
 end
 

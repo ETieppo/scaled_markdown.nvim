@@ -1,4 +1,4 @@
 ---@meta
 
----@class ThematicBreakConfigProps: ModConfigProps
+---@class ThematicBreakConfigProps: ModConfigProps, GradientPaletteProps
 ---@field character string

@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 local highlighted_range =
@@ -30,7 +32,7 @@ local function render_labeled_link(link_capture_dto, context_dto)
     link_capture_dto.start_row,
     link_capture_dto.start_col,
     context_dto.mod_config.icon,
-    link_highlight.GROUPS.ICON
+    highlight_override.group(link_highlight.GROUPS.ICON, context_dto.mod_config)
   )
   concealed_range.hide(
     writer,
@@ -45,7 +47,7 @@ local function render_labeled_link(link_capture_dto, context_dto)
     text_start_col,
     text_end_row,
     text_end_col,
-    link_highlight.GROUPS.TEXT
+    highlight_override.group(link_highlight.GROUPS.TEXT, context_dto.mod_config)
   )
   concealed_range.hide(
     writer,
@@ -70,7 +72,7 @@ local function render_autolink(capture_dto, context_dto)
     row,
     start_col,
     autolink_props.icon,
-    link_highlight.GROUPS.ICON
+    highlight_override.group(link_highlight.GROUPS.ICON, autolink_props)
   )
   concealed_range.hide(
     writer,
@@ -85,7 +87,7 @@ local function render_autolink(capture_dto, context_dto)
     start_col + AUTOLINK_DELIMITER_WIDTH,
     row,
     end_col - AUTOLINK_DELIMITER_WIDTH,
-    link_highlight.GROUPS.TEXT
+    highlight_override.group(link_highlight.GROUPS.TEXT, autolink_props)
   )
   concealed_range.hide(
     writer,

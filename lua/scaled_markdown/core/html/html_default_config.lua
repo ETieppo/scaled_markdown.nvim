@@ -34,7 +34,7 @@ local DEFAULT_HTML_CONFIG = {
     sup = { highlight = GROUPS.SCRIPT },
     small = { highlight = GROUPS.SMALL },
     a = { highlight = GROUPS.LINK, icon = '🔗' },
-    img = { icon = '▣ ' },
+    img = { icon = '󰋫 ' },
   },
   conceal_comments = false,
 }

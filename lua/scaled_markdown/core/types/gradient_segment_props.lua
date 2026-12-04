@@ -5,6 +5,11 @@
 ---@field highlight? string
 ---@field variant? GradientVariantEnum
 
----@class GradientPaletteProps
----@field colors? string|string[]
+---@class GradientPaletteProps: ColorProps
 ---@field fill_foreground? string
+
+---@class GradientPaletteColorsProps
+---@field fg string[]
+---@field bg? string[]
+---@field has_explicit_fg boolean
+---@field fill_foreground string

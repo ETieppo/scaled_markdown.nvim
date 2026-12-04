@@ -4,6 +4,8 @@ local HEADING_LINE_STYLE_ENUM =
   require 'scaled_markdown.mods.heading.line_style_enum'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 
 ---@type table<HeadingLineStyleEnum, string>
@@ -46,7 +48,12 @@ end
 ---@param plain_props HeadProps
 ---@return [string, string][]
 local function build_muted(label, plain_props)
-  return { { label, heading_highlight.muted_group(plain_props.colors) } }
+  return {
+    {
+      label,
+      highlight_override.group(heading_highlight.GROUPS.MUTED, plain_props),
+    },
+  }
 end
 
 ---@type table<string, LineStyleBuilderProps>

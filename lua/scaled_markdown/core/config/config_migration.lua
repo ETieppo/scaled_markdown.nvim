@@ -32,4 +32,19 @@ function config_migration.move(config, legacy_key, path, key)
   config[legacy_key] = nil
 end
 
+---@param config table<string, any>
+---@param legacy_key string
+---@param key string
+function config_migration.rename_in_tree(config, legacy_key, key)
+  if config[legacy_key] ~= nil then
+    if config[key] == nil then config[key] = config[legacy_key] end
+    config[legacy_key] = nil
+  end
+  for _, value in pairs(config) do
+    if type(value) == 'table' and not vim.islist(value) then
+      config_migration.rename_in_tree(value, legacy_key, key)
+    end
+  end
+end
+
 return config_migration

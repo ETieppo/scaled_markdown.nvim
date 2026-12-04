@@ -2,6 +2,9 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_migration = require 'scaled_markdown.core.config.config_migration'
 local level_config = require 'scaled_markdown.mods.heading.level_config'
 
+local LEGACY_COLORS_KEY = 'colors'
+local FG_KEY = 'fg'
+
 ---@class heading_legacy_config
 local legacy_config = {}
 
@@ -51,6 +54,7 @@ function legacy_config.migrate(user_config)
   user_config.icons_by_level = nil
   user_config.line_styles_by_level = nil
   user_config.styles = nil
+  config_migration.rename_in_tree(user_config, LEGACY_COLORS_KEY, FG_KEY)
   return user_config
 end
 

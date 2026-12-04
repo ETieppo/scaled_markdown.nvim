@@ -1,6 +1,6 @@
 ---@meta
 
----@class LinkKindProps
+---@class LinkKindProps: ColorProps
 ---@field enabled? boolean
 ---@field icon? string
 

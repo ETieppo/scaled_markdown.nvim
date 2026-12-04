@@ -53,18 +53,20 @@ local function resolve_mod_config()
   return (config and config.mods[MOD_NAME] or {}) --[[@as TableConfigProps]]
 end
 
----@param decoration_props? TableRowDecorationProps
+---@param colors? string|string[]
 ---@return string[]?
-local function resolve_configured_colors(decoration_props)
-  local colors = (decoration_props or {}).colors
+local function normalize_colors(colors)
   return colors and gradient_palette.colors(colors) or nil
 end
 
 ---@param decoration_props? TableRowDecorationProps
 ---@return boolean
 local function is_gradient(decoration_props)
-  local colors = resolve_configured_colors(decoration_props)
-  return colors ~= nil and #colors > 1
+  local props = decoration_props or {}
+  local fg_colors = normalize_colors(props.fg)
+  local bg_colors = normalize_colors(props.bg)
+  return (fg_colors ~= nil and #fg_colors > 1)
+    or (bg_colors ~= nil and #bg_colors > 1)
 end
 
 ---@param base_group string
@@ -78,60 +80,69 @@ local function group_at(base_group, decoration_props, column, width)
   return base_group .. (math.floor(ratio * (GRADIENT_STEPS - 1) + 0.5) + 1)
 end
 
+---@param colors? string[]
+---@param ratio number
+---@return string?
+local function color_at(colors, ratio)
+  return colors and color_math.interpolate_hex(colors, ratio) or nil
+end
+
+---@alias TableDecorationBuilderProps fun(fg?: string, bg?: string): vim.api.keyset.highlight
+
 ---@param definitions HighlightDefinitionsProps
 ---@param base_group string
 ---@param decoration_props? TableRowDecorationProps
----@param theme_definition vim.api.keyset.highlight
----@param build_definition fun(color: string): vim.api.keyset.highlight
+---@param build_definition TableDecorationBuilderProps
 local function add_decoration_definitions(
   definitions,
   base_group,
   decoration_props,
-  theme_definition,
   build_definition
 )
-  local colors = resolve_configured_colors(decoration_props)
-  if not colors then
-    definitions[base_group] = theme_definition
+  local props = decoration_props or {}
+  local fg_colors = normalize_colors(props.fg)
+  local bg_colors = normalize_colors(props.bg)
+  if not fg_colors and not bg_colors then
+    definitions[base_group] = build_definition()
     return
   end
-  ---@param color string
+  ---@param ratio number
   ---@return vim.api.keyset.highlight
-  local function build_explicit_definition(color)
-    return vim.tbl_extend('force', build_definition(color), { default = false })
-  end
-  definitions[base_group] = build_explicit_definition(colors[1])
-  if #colors == 1 then return end
-  for step = 1, GRADIENT_STEPS do
-    definitions[base_group .. step] = build_explicit_definition(
-      color_math.interpolate_hex(colors, (step - 1) / (GRADIENT_STEPS - 1))
+  local function build_step_definition(ratio)
+    return vim.tbl_extend(
+      'force',
+      build_definition(color_at(fg_colors, ratio), color_at(bg_colors, ratio)),
+      { default = false }
     )
   end
+  definitions[base_group] = build_step_definition(0)
+  if not is_gradient(decoration_props) then return end
+  for step = 1, GRADIENT_STEPS do
+    definitions[base_group .. step] =
+      build_step_definition((step - 1) / (GRADIENT_STEPS - 1))
+  end
 end
 
----@param color? string
+---@param fg? string
+---@param bg? string
 ---@return vim.api.keyset.highlight
-local function build_underline_definition(color)
-  return { underline = true, sp = color }
+local function build_underline_definition(fg, bg)
+  return {
+    underline = true,
+    sp = fg
+      or blend_theme_colors(UNDERLINE_BLEND_RATIO)
+      or theme_color_resolver.resolve_foreground(UNDERLINE_FALLBACK_SOURCES),
+    bg = bg,
+  }
 end
 
----@param color string
+---@param fg? string
+---@param bg? string
 ---@return vim.api.keyset.highlight
-local function build_stripe_definition(color) return { bg = color } end
-
----@return vim.api.keyset.highlight
-local function build_theme_underline_definition()
-  return build_underline_definition(
-    blend_theme_colors(UNDERLINE_BLEND_RATIO)
-      or theme_color_resolver.resolve_foreground(UNDERLINE_FALLBACK_SOURCES)
-  )
-end
-
----@return vim.api.keyset.highlight
-local function build_theme_stripe_definition()
-  local theme_color = blend_theme_colors(STRIPE_BLEND_RATIO)
-  if not theme_color then return { link = STRIPE_FALLBACK_GROUP } end
-  return build_stripe_definition(theme_color)
+local function build_stripe_definition(fg, bg)
+  local background = bg or blend_theme_colors(STRIPE_BLEND_RATIO)
+  if not background and not fg then return { link = STRIPE_FALLBACK_GROUP } end
+  return { fg = fg, bg = background }
 end
 
 ---@return HighlightDefinitionsProps
@@ -149,14 +160,12 @@ local function build_definitions()
     definitions,
     TABLE_HIGHLIGHT_GROUPS.ROW_UNDERLINE,
     mod_config.row_underline,
-    build_theme_underline_definition(),
     build_underline_definition
   )
   add_decoration_definitions(
     definitions,
     TABLE_HIGHLIGHT_GROUPS.ROW_STRIPE,
     mod_config.row_stripes,
-    build_theme_stripe_definition(),
     build_stripe_definition
   )
   return definitions

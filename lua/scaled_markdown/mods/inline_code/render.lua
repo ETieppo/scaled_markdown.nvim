@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local INLINE_CODE_CAPTURE_ENUM =
   require 'scaled_markdown.mods.inline_code.inline_code_capture_enum'
 local inline_code_highlight =
@@ -21,7 +23,10 @@ function inline_code_render.render(capture_dto, mod_context_dto)
   if capture_dto.name == INLINE_CODE_CAPTURE_ENUM.DELIMITER then
     extmark_options.conceal = context_dto.mod_config.delimiter_replacement
   else
-    extmark_options.hl_group = inline_code_highlight.GROUPS.CODE_SPAN
+    extmark_options.hl_group = highlight_override.group(
+      inline_code_highlight.GROUPS.CODE_SPAN,
+      context_dto.mod_config
+    )
   end
   context_dto.writer.set_extmark(
     capture_dto.start_row,

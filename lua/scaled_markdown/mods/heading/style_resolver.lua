@@ -33,7 +33,7 @@ local function resolve_graphics_style(graphics_props)
   return {
     font = graphics_props.font,
     line_height_cells = graphics_props.line_height,
-    gradient_colors = gradient_palette.colors(graphics_props.colors),
+    gradient_colors = gradient_palette.colors(graphics_props.fg),
   }
 end
 

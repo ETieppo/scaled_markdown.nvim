@@ -1,3 +1,5 @@
+local highlight_override =
+  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local latex_block_dto_builder =
   require 'scaled_markdown.mods.latex.latex_block_dto_builder'
@@ -51,11 +53,15 @@ local function build_chunks(padding_width, text, mod_config)
   if padding_width > 0 then
     chunks[1] = { string.rep(' ', padding_width), latex_highlight.GROUPS.MATH }
   end
-  if not mod_config.highlight_symbols then
+  if mod_config.highlight_symbols then
+    vim.list_extend(chunks, latex_symbol_highlighter.to_chunks(text))
+  else
     chunks[#chunks + 1] = { text, latex_highlight.GROUPS.MATH }
-    return chunks
   end
-  return vim.list_extend(chunks, latex_symbol_highlighter.to_chunks(text))
+  for _, chunk in ipairs(chunks) do
+    chunk[2] = highlight_override.group(chunk[2], mod_config)
+  end
+  return chunks
 end
 
 ---@param row integer
