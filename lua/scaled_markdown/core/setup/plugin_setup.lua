@@ -3,6 +3,8 @@ local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local highlight_setup = require 'scaled_markdown.core.setup.highlight_setup'
+local image_redraw_watcher =
+  require 'scaled_markdown.core.render.image_redraw_watcher'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local positioned_image_painter =
@@ -63,6 +65,7 @@ function plugin_setup.run(user_config, mod_props_list)
   text_art_service.clear_cache()
   text_art_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   highlight_setup.apply()
+  image_redraw_watcher.start()
   user_command.register()
   autocmd_registry.register {
     on_colorscheme_changed = function()
