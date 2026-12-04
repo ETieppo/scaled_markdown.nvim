@@ -10,7 +10,7 @@ local TABLE_MOD = {
   language = LANGUAGE_ENUM.MARKDOWN,
   query = TABLE_QUERY,
   default_config = DEFAULT_TABLE_CONFIG,
-  highlights = table_highlight.DEFINITIONS,
+  highlights = table_highlight.build_definitions,
   render = table_render.render,
 }
 

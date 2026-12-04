@@ -4,10 +4,14 @@ local border_line_builder =
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local table_column_fitter =
   require 'scaled_markdown.mods.table.table_column_fitter'
+local TABLE_ROW_KIND_ENUM =
+  require 'scaled_markdown.mods.table.table_row_kind_enum'
 local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
 local table_line_planner =
   require 'scaled_markdown.mods.table.table_line_planner'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
+local table_row_decoration =
+  require 'scaled_markdown.mods.table.table_row_decoration'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
@@ -29,6 +33,42 @@ local function build_padded_widths(column_widths, cell_padding)
     padded_widths[column_index] = column_width + cell_padding * 2
   end
   return padded_widths
+end
+
+---@param table_dto TableProps
+---@return integer
+local function count_body_rows(table_dto)
+  local body_count = 0
+  for _, row_dto in ipairs(table_dto.rows) do
+    if row_dto.kind == TABLE_ROW_KIND_ENUM.BODY then
+      body_count = body_count + 1
+    end
+  end
+  return body_count
+end
+
+---@param row_dto TableRowProps
+---@param lines TableVirtualLineProps[]
+---@param body_index integer
+---@param body_count integer
+---@param mod_config TableConfigProps
+---@return TableVirtualLineProps[], integer
+local function decorate_body_row(
+  row_dto,
+  lines,
+  body_index,
+  body_count,
+  mod_config
+)
+  if row_dto.kind ~= TABLE_ROW_KIND_ENUM.BODY then return lines, body_index end
+  local next_body_index = body_index + 1
+  return table_row_decoration.decorate(
+    lines,
+    next_body_index,
+    next_body_index == body_count,
+    mod_config
+  ),
+    next_body_index
 end
 
 ---@param row integer
@@ -144,26 +184,43 @@ function table_render.render(capture_dto, mod_context_dto)
     build_padded_widths(column_widths, mod_config.cell_padding)
   ---@type TableRowEntryProps[]
   local entries = {}
+  local body_count = count_body_rows(table_dto)
+  local body_index = 0
   for _, row_dto in ipairs(table_dto.rows) do
-    entries[#entries + 1] = {
-      row = row_dto.row,
-      lines = table_row_builder.build(
+    local row_lines, decorated_body_index = decorate_body_row(
+      row_dto,
+      table_row_builder.build(
         row_dto,
         table_dto,
         column_widths,
         padded_widths,
-        mod_config.cell_padding
+        mod_config.cell_padding,
+        mod_config
       ),
+      body_index,
+      body_count,
+      mod_config
+    )
+    body_index = decorated_body_index
+    entries[#entries + 1] = {
+      row = row_dto.row,
+      lines = row_lines,
       is_wide = measure_source_width(row_dto.row, table_dto, context_dto)
         > available_width,
       is_revealed = context_dto.writer.is_revealed(row_dto.row),
     }
   end
   local plan_dto = table_line_planner.plan(
-    gradient_chunks.from_text(border_line_builder.build_grid_top(padded_widths)),
+    gradient_chunks.from_text(
+      border_line_builder.build_grid_top(padded_widths),
+      nil,
+      mod_config
+    ),
     entries,
     gradient_chunks.from_text(
-      border_line_builder.build_grid_bottom(padded_widths)
+      border_line_builder.build_grid_bottom(padded_widths),
+      nil,
+      mod_config
     ),
     find_preceding_row(table_dto, context_dto),
     find_following_row(table_dto, context_dto)

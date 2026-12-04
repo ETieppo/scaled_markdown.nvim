@@ -1,6 +1,8 @@
 ---@meta
 
----@alias TableVirtualLineProps [string, string][]
+---@alias TableVirtualChunkProps [string, string|string[]]
+
+---@alias TableVirtualLineProps TableVirtualChunkProps[]
 
 ---@class TableRowEntryProps
 ---@field row integer

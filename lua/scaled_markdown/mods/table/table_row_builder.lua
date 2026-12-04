@@ -109,18 +109,22 @@ end
 ---@param column_widths integer[]
 ---@param padded_widths integer[]
 ---@param cell_padding integer
+---@param palette GradientPaletteProps
 ---@return [string, string][][]
 function table_row_builder.build(
   row_dto,
   table_dto,
   column_widths,
   padded_widths,
-  cell_padding
+  cell_padding,
+  palette
 )
   if row_dto.kind == TABLE_ROW_KIND_ENUM.DELIMITER then
     return {
       gradient_chunks.from_text(
-        border_line_builder.build_grid_separator(padded_widths)
+        border_line_builder.build_grid_separator(padded_widths),
+        nil,
+        palette
       ),
     }
   end
@@ -137,7 +141,9 @@ function table_row_builder.build(
         table_dto,
         column_widths,
         cell_padding
-      )
+      ),
+      nil,
+      palette
     )
   end
   return row_lines

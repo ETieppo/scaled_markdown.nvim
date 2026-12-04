@@ -194,7 +194,13 @@ mods = {
       unknown = { icon = ' ' },
     },
   },
-  table = { cell_padding = 1, min_column_width = 3 },
+  table = {
+    cell_padding = 1,
+    min_column_width = 3,
+    colors = { '#89b4fa', '#cba6f7' },
+    row_underline = { enabled = false, colors = { '#45475a', '#585b70' } },
+    row_stripes = { enabled = false, colors = '#1e1e2e' },
+  },
   link = { icon = '🔗', autolink = { icon = '⌁ ' } },
   link_reference = { icon = '¶ ' },
   image = { icon = '▣ ' },
@@ -237,6 +243,8 @@ With `highlight_symbols`, each kind of symbol gets its own highlight group, link
 When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, `sextant+solid+half+quad+eighth` in iTerm2, which draws sextants but not octants on its own, or `solid+half+quad+eighth` in macOS Terminal, which draws these characters from the font. If headings show broken or missing pieces in another terminal, set `symbols = 'solid+half+quad+eighth'`. Gaps between rows usually mean the terminal's line spacing is above 1.0.
 
 `list` takes `icon` and `enabled` at the top and inside `l1`…`l4`; deeper lists cycle through the levels, and adding `l5` and beyond extends the cycle. `checkbox` takes them at the top and inside `checked` and `unchecked`, and `link` at the top (labeled links) and inside `autolink`.
+
+`table` takes `colors` for its borders (one hex color or a list for a gradient; `gradient.colors` when not set) and can separate body rows without adding lines: `row_underline` draws a thin colored underline at the bottom of every body row but the last, and `row_stripes` gives every second body row a slightly lighter background. Both are off by default and take `colors`: one hex color, or a list of them for a gradient across the row. Without `colors`, they blend the `Normal` background toward its text color (an underline color needs a terminal that supports colored underlines, such as Kitty, iTerm2 or WezTerm), and `ScaledMarkdownTableRowUnderline` and `ScaledMarkdownTableRowStripe` can also be overridden with `vim.api.nvim_set_hl`.
 
 `html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with its icon. `img` becomes its icon followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding, icon, enabled }`, is merged with the built-in table, and lets you style any tag; the same keys at the top apply to every element. Tags inside code spans stay untouched, and no HTML parser is needed.
 
