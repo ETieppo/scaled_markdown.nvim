@@ -7,6 +7,7 @@ local icon_column = require 'scaled_markdown.mods.heading.icon_column'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local level_config = require 'scaled_markdown.mods.heading.level_config'
 local line_builder = require 'scaled_markdown.mods.heading.line_builder'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
@@ -181,13 +182,12 @@ function heading_render.render(capture_dto, mod_context_dto)
   if not heading_dto or heading_dto.text == '' then return end
   local head_props =
     level_config.resolve(context_dto.mod_config, heading_dto.level)
+  local style_props = renderer_style.of(head_props, config_store.get().renderer)
   local available_width = math.max(
     1,
-    context_dto.text_area_width
+    node_width.resolve(context_dto.text_area_width, style_props)
       - heading_dto.start_col
-      - icon_column.measure(
-        renderer_style.of(head_props, config_store.get().renderer)
-      )
+      - icon_column.measure(style_props)
   )
   local text_art_dto = recall_revealed_art(heading_dto, context_dto)
     or request_art(heading_dto, head_props, available_width)

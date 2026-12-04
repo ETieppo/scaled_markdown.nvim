@@ -110,6 +110,24 @@ spec.describe('config_store', function()
       'file_types',
       'invalid file types'
     )
+    for _, max_width in ipairs { 0, -5, 1.5, '90' } do
+      expect.fails(
+        function()
+          config_store.setup(invalid_config { max_width = max_width }, {})
+        end,
+        'max_width',
+        'invalid max_width ' .. tostring(max_width)
+      )
+    end
+  end)
+
+  spec.it('accepts an unset or positive integer max_width', function()
+    expect.is_nil(config_store.setup(nil, {}).max_width, 'unset by default')
+    expect.equal(
+      config_store.setup({ max_width = 90 }, {}).max_width,
+      90,
+      'positive integer'
+    )
   end)
 
   spec.it('keeps the previous config when validation fails', function()

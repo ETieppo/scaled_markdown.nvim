@@ -8,6 +8,7 @@ local language_config =
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local BORDER_COLUMN_COUNT = 2
@@ -50,7 +51,10 @@ local function resolve_box_width(code_block_dto, context_dto)
   local title_width = utf8_text.display_width(
     build_title(code_block_dto.language, mod_config) or ''
   ) + TITLE_DECORATION_WIDTH
-  local available_width = context_dto.text_area_width - code_block_dto.left_col
+  local available_width = node_width.resolve(
+    context_dto.text_area_width,
+    mod_config
+  ) - code_block_dto.left_col
 
   return math.min(
     math.max(padded_width, mod_config.min_width or 0, title_width),

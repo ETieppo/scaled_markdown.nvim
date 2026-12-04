@@ -22,6 +22,17 @@ local function is_valid_graphics_protocol(protocol)
   return vim.tbl_contains(vim.tbl_values(GRAPHICS_PROTOCOL_ENUM), protocol)
 end
 
+---@param max_width any
+---@return boolean
+local function is_valid_max_width(max_width)
+  return max_width == nil
+    or (
+      type(max_width) == 'number'
+      and max_width >= 1
+      and math.floor(max_width) == max_width
+    )
+end
+
 ---@param config ConfigProps
 local function validate_config(config)
   vim.validate('enabled', config.enabled, 'boolean')
@@ -31,6 +42,12 @@ local function validate_config(config)
     config.renderer,
     is_valid_renderer,
     'a RendererEnum value'
+  )
+  vim.validate(
+    'max_width',
+    config.max_width,
+    is_valid_max_width,
+    'a positive integer'
   )
   vim.validate('reveal', config.reveal, 'table')
   vim.validate('window_options', config.window_options, 'table')

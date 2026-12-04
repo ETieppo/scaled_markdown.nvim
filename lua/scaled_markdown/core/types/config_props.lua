@@ -21,6 +21,7 @@
 ---@field enabled? boolean
 ---@field file_types? string[]
 ---@field renderer? RendererEnum
+---@field max_width? integer
 ---@field reveal? RevealProps
 ---@field window_options? WindowOptionsProps
 ---@field gradient? GradientProps

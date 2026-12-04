@@ -103,6 +103,7 @@ require('scaled_markdown').setup({
 
 Optional keys:
 
+- `max_width`: the widest the rendering gets, in columns. Everything sized to the window uses it instead when the window is wider: tables wrap their cells at it, and headings, code blocks, thematic breaks and centered math fit inside it. When it is not set, the window's full text width is used. It is a default: those mods and their variants can set their own (see [Mods](#mods)).
 - `gradient.colors`: one hex color or a list of them, such as `{ '#89b4fa', '#cba6f7' }`. When it is not set, the colors come from your colorscheme.
 - `gradient.fill_foreground`: text color for headings drawn on a gradient fill.
 - `terminal.cell_width_pixels` / `terminal.cell_height_pixels`: set the cell size by hand when it cannot be measured.
@@ -163,6 +164,8 @@ Each element is configured under `mods.<name>`, and any mod can be turned off wi
 Mods with variants (heading levels, list levels, checkbox states, link kinds, callouts, code languages and HTML elements) take the same keys at every level: a key at the top of the mod applies to every variant, and the same key inside a variant overrides it for that variant only. Each variant also takes `enabled = false` to leave it untouched. Your values always win over the built-in ones, so `list = { icon = '-' }` changes every level even though each level has its own default bullet. The flat keys of earlier versions (`bullets`, `checked_icon`, `autolink_icon`, `callouts`, `language_icons`, `link_icon`, `icons_by_level`, …) still work and are converted to this shape.
 
 Every mod, and every variant inside it, also takes `fg` (text color) and `bg` (background color). Each is one hex color, or a list of them for a gradient where the mod draws one (heading, quote bars, code block borders, thematic breaks and table borders); elsewhere the first color is used. They are applied on top of the mod's own highlight groups, so whatever they leave unset keeps following your colorscheme: `list = { fg = '#89b4fa', l2 = { fg = '#cba6f7' } }`, `inline_code = { fg = '#f38ba8', bg = '#313244' }`, `quote = { fg = { '#89b4fa', '#cba6f7' } }`. The `colors` key of earlier versions still works: it becomes `fg`, except in `table.row_stripes`, where it becomes `bg`.
+
+`heading`, `code_block`, `table`, `thematic_break` and `latex`, and every variant inside them, also take `max_width`. It replaces the top-level `max_width` for that mod or variant, so it can be narrower or wider; a variant without one uses its mod's, and a mod without one uses the top level. The window still wins when it is narrower. In a 160-column window, `max_width = 80, mods = { table = { max_width = 120 }, heading = { h1 = { max_width = 60 } } }` renders `h1` at 60 columns, tables at 120 and everything else at 80.
 
 ```lua
 mods = {
