@@ -24,7 +24,6 @@ local GRADIENT_STEPS = 16
 ---@class TableHighlightProps
 ---@field GROUPS TableHighlightGroupsProps
 ---@field build_definitions fun(): HighlightDefinitionsProps
----@field is_gradient fun(decoration_props?: TableRowDecorationProps): boolean
 ---@field group_at fun(base_group: string, decoration_props?: TableRowDecorationProps, column: integer, width: integer): string
 
 ---@type TableHighlightGroupsProps
@@ -167,7 +166,6 @@ end
 local TABLE_HIGHLIGHT = {
   GROUPS = TABLE_HIGHLIGHT_GROUPS,
   build_definitions = build_definitions,
-  is_gradient = is_gradient,
   group_at = group_at,
 }
 

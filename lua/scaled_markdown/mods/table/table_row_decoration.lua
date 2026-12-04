@@ -3,6 +3,8 @@ local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
+local OUTER_BORDER_WIDTH = 1
+
 ---@class table_row_decoration
 local table_row_decoration = {}
 
@@ -20,34 +22,45 @@ local function stack_highlight(chunk, highlight_group)
 end
 
 ---@param line TableVirtualLineProps
+---@param chunk TableVirtualChunkProps
+local function append_merged(line, chunk)
+  local last_chunk = line[#line]
+  if last_chunk and vim.deep_equal(last_chunk[2], chunk[2]) then
+    last_chunk[1] = last_chunk[1] .. chunk[1]
+    return
+  end
+  line[#line + 1] = chunk
+end
+
+---@param line TableVirtualLineProps
 ---@param base_group string
 ---@param decoration_props TableRowDecorationProps
 ---@return TableVirtualLineProps
 local function stack_line_highlight(line, base_group, decoration_props)
-  if not table_highlight.is_gradient(decoration_props) then
-    return vim.tbl_map(
-      ---@param chunk TableVirtualChunkProps
-      ---@return TableVirtualChunkProps
-      function(chunk) return stack_highlight(chunk, base_group) end,
-      line
-    )
-  end
   local line_width = virtual_text_chunks.measure_width(line)
+  local last_column = line_width - 1
   ---@type TableVirtualLineProps
   local stacked_line = {}
   local column = 0
   for _, chunk in ipairs(line) do
     for _, character in ipairs(utf8_text.split_characters(chunk[1])) do
-      stacked_line[#stacked_line + 1] = stack_highlight(
-        { character, chunk[2] },
-        table_highlight.group_at(
-          base_group,
-          decoration_props,
-          column,
-          line_width
-        )
+      local character_width = utf8_text.display_width(character)
+      local is_outer_border = column < OUTER_BORDER_WIDTH
+        or column + character_width - 1 > last_column - OUTER_BORDER_WIDTH
+      append_merged(
+        stacked_line,
+        is_outer_border and { character, chunk[2] }
+          or stack_highlight(
+            { character, chunk[2] },
+            table_highlight.group_at(
+              base_group,
+              decoration_props,
+              column - OUTER_BORDER_WIDTH,
+              line_width - OUTER_BORDER_WIDTH * 2
+            )
+          )
       )
-      column = column + utf8_text.display_width(character)
+      column = column + character_width
     end
   end
   return stacked_line
