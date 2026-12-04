@@ -1,6 +1,7 @@
 ---@class CoreConstantsProps
 ---@field PLUGIN_NAME string
 ---@field NAMESPACE_NAME string
+---@field IMAGE_REDRAW_NAMESPACE_NAME string
 ---@field AUGROUP_NAME string
 ---@field BUFFER_AUGROUP_PREFIX string
 ---@field COMMAND_NAME string
@@ -15,6 +16,7 @@
 local CORE_CONSTANTS = {
   PLUGIN_NAME = 'scaled_markdown',
   NAMESPACE_NAME = 'scaled_markdown',
+  IMAGE_REDRAW_NAMESPACE_NAME = 'scaled_markdown_image_redraw',
   AUGROUP_NAME = 'ScaledMarkdown',
   BUFFER_AUGROUP_PREFIX = 'ScaledMarkdownBuffer',
   COMMAND_NAME = 'ScaledMarkdown',
