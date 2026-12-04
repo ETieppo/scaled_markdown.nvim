@@ -121,7 +121,7 @@ spec.describe('line_builder', function()
 
   spec.it('colors the line with the level colors', function()
     local props = plain_props(ACCENT_LEVEL)
-    props.colors = { '#ff0000', '#0000ff' }
+    props.fg = { '#ff0000', '#0000ff' }
     for _, chunk in
       ipairs(line_builder.build(build_heading(ACCENT_LEVEL), props))
     do
@@ -143,7 +143,7 @@ spec.describe('line_builder', function()
 
   spec.it('colors muted levels with the first level color', function()
     local props = plain_props(MUTED_LEVEL)
-    props.colors = { '#00ff00', '#0000ff' }
+    props.fg = { '#00ff00', '#0000ff' }
     local group = line_builder.build(build_heading(MUTED_LEVEL), props)[1][2]
     expect.equal(
       vim.api.nvim_get_hl(0, { name = group }).fg,

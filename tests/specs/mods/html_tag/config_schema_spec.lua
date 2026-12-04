@@ -26,7 +26,7 @@ spec.describe('html_tag config', function()
     function()
       expect.deep_equal(
         inline_texts {},
-        { '🔗', ' ', ' ', '▣ A' },
+        { '🔗', ' ', ' ', '󰋫 A' },
         'link icon, kbd padding and image icon'
       )
     end

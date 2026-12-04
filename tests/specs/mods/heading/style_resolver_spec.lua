@@ -100,7 +100,7 @@ spec.describe('style_resolver', function()
 
   spec.it('passes the graphics colors to the graphics style', function()
     local head = build_head()
-    head[RENDERER_ENUM.GRAPHICS].colors = '#ff0000'
+    head[RENDERER_ENUM.GRAPHICS].fg = '#ff0000'
     expect.deep_equal(
       style_resolver.resolve(head)[RENDERER_ENUM.GRAPHICS].gradient_colors,
       { '#ff0000' },

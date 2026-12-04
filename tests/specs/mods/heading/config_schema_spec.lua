@@ -41,14 +41,14 @@ spec.describe('heading config', function()
 
   spec.it('lets a level beat a global renderer table', function()
     local config = start {
-      [PLAIN] = { colors = { '#ffffff', '#ff0000' } },
-      h1 = { colors = '#ffff00' },
+      [PLAIN] = { fg = { '#ffffff', '#ff0000' } },
+      h1 = { fg = '#ffff00' },
     }
-    expect.equal(config.h1[PLAIN].colors, '#ffff00', 'level colors')
+    expect.equal(config.h1[PLAIN].fg, '#ffff00', 'level fg')
     expect.deep_equal(
-      config.h4[PLAIN].colors,
+      config.h4[PLAIN].fg,
       { '#ffffff', '#ff0000' },
-      'global plain colors'
+      'global plain fg'
     )
   end)
 
