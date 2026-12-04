@@ -104,6 +104,7 @@ require('scaled_markdown').setup({
 Optional keys:
 
 - `gradient.colors`: one hex color or a list of them, such as `{ '#89b4fa', '#cba6f7' }`. When it is not set, the colors come from your colorscheme.
+- `max_width`: the widest the rendering gets, in columns. Everything sized to the window uses it instead when the window is wider: tables wrap their cells at it, and headings, code blocks, thematic breaks and centered math fit inside it. When it is not set, the window's full text width is used.
 - `gradient.fill_foreground`: text color for headings drawn on a gradient fill.
 - `terminal.cell_width_pixels` / `terminal.cell_height_pixels`: set the cell size by hand when it cannot be measured.
 - `terminal.graphics_protocol`: `auto`, `kitty_placeholder`, `sixel` or `none`.
