@@ -7,6 +7,7 @@ local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
 local latex_highlight = require 'scaled_markdown.mods.latex.highlight'
 local latex_symbol_highlighter =
   require 'scaled_markdown.mods.latex.latex_symbol_highlighter'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local INLINE_POSITION = 'inline'
@@ -121,7 +122,12 @@ local function resolve_left_width(latex_block_dto, box_width, context_dto)
   end
   return math.max(
     left_width,
-    math.floor((context_dto.text_area_width - box_width) / 2)
+    math.floor(
+      (
+        node_width.resolve(context_dto.text_area_width, context_dto.mod_config)
+        - box_width
+      ) / 2
+    )
   )
 end
 

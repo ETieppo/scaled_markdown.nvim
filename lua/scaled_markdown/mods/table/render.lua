@@ -2,6 +2,7 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local table_column_fitter =
   require 'scaled_markdown.mods.table.table_column_fitter'
 local TABLE_ROW_KIND_ENUM =
@@ -172,7 +173,10 @@ function table_render.render(capture_dto, mod_context_dto)
     mod_config.min_column_width
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
-  local available_width = context_dto.text_area_width - table_dto.left_col
+  local available_width = node_width.resolve(
+    context_dto.text_area_width,
+    mod_config
+  ) - table_dto.left_col
   local column_widths = table_column_fitter.fit(
     table_dto.column_widths,
     mod_config.cell_padding,

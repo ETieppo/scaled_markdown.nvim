@@ -1,17 +1,7 @@
-local config_store = require 'scaled_markdown.core.config.config_store'
 local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 
 ---@class render_context_builder
 local render_context_builder = {}
-
----@param win integer
----@return integer
-local function resolve_text_area_width(win)
-  local window_width = window_geometry.text_area_width(win)
-  local max_width = config_store.get().max_width
-  if not max_width then return window_width end
-  return math.min(window_width, max_width)
-end
 
 ---@param buf integer
 ---@param win integer
@@ -22,7 +12,7 @@ function render_context_builder.build(buf, win, writer)
     buf = buf,
     win = win,
     writer = writer,
-    text_area_width = resolve_text_area_width(win),
+    text_area_width = window_geometry.text_area_width(win),
     line_at = function(row)
       return vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''
     end,
