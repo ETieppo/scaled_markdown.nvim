@@ -12,12 +12,14 @@ local html_empty_row_concealer =
 local html_highlight = require 'scaled_markdown.core.html.html_highlight'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
+local image_block = require 'scaled_markdown.core.image.image_block'
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
 
 ---@type string[]
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
+local IMAGE_WIDTH_ATTRIBUTE = 'width'
 local NORMAL_HIGHLIGHT = 'Normal'
 
 ---@class html_element_renderer
@@ -58,6 +60,22 @@ end
 
 ---@param state HtmlRenderStateProps
 ---@param tag HtmlTagProps
+---@return boolean
+local function draw_picture(state, tag)
+  if tag.start_row ~= tag.end_row then return false end
+  local is_drawn = image_block.render(state.context, {
+    row = tag.start_row,
+    start_col = tag.start_col,
+    end_col = tag.end_col,
+    src = tag.attributes[IMAGE_SOURCE_ATTRIBUTE],
+    width = tag.attributes[IMAGE_WIDTH_ATTRIBUTE],
+  })
+  if is_drawn then state.anchored_rows[tag.start_row] = true end
+  return is_drawn
+end
+
+---@param state HtmlRenderStateProps
+---@param tag HtmlTagProps
 local function render_comment(state, tag)
   if state.mod_config.conceal_comments then
     hide_tag(state, tag)
@@ -84,6 +102,7 @@ local function render_tag(state, tag)
     return
   end
   if tag.name == html_element_config.IMAGE_ELEMENT then
+    if draw_picture(state, tag) then return end
     local image_style = html_element_config.resolve(state.mod_config, tag.name)
     add_anchored_text(
       state,
@@ -179,13 +198,15 @@ function html_element_renderer.render(tags, context_dto)
   local state = {
     writer = context_dto.writer,
     mod_config = context_dto.mod_config,
+    context = context_dto,
+    elements = html_element_pairer.pair(tags),
     hidden_tags = {},
     anchored_rows = {},
   }
   for _, tag in ipairs(tags) do
     render_tag(state, tag)
   end
-  for _, element in ipairs(html_element_pairer.pair(tags)) do
+  for _, element in ipairs(state.elements) do
     render_element(state, element)
   end
   html_empty_row_concealer.conceal(state, context_dto.line_at)

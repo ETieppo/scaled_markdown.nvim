@@ -108,6 +108,60 @@ local function is_drawable(image_rect, window_rect, covering_rects)
 end
 
 ---@param win integer
+---@param placement ImagePlacementProps
+---@param window_rect ScreenRectProps
+---@return integer
+local function offset_col(win, placement, window_rect)
+  local left = window_rect.left - vim.fn.getwininfo(win)[1].leftcol
+  if placement.col_offset then return left + placement.col_offset end
+  local buf = vim.api.nvim_win_get_buf(win)
+  local line = vim.api.nvim_buf_get_lines(
+    buf,
+    placement.row,
+    placement.row + 1,
+    false
+  )[1] or ''
+  return left + vim.fn.strdisplaywidth(line:sub(1, placement.col))
+end
+
+---@param win integer
+---@param placement ImagePlacementProps
+---@param window_rect ScreenRectProps
+---@return integer?
+local function filler_top_row(win, placement, window_rect)
+  local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  if view.topfill == 0 or view.topline ~= placement.row + 2 then return nil end
+  local filler_rows = vim.api.nvim_win_text_height(win, {
+    start_row = view.topline - 1,
+    end_row = view.topline - 1,
+  }).fill
+  return window_rect.top + view.topfill - filler_rows - 1
+end
+
+---@param win integer
+---@param placement ImagePlacementProps
+---@param window_rect ScreenRectProps
+---@return integer? top
+---@return integer? left
+local function locate(win, placement, window_rect)
+  local fold_start = vim.api.nvim_win_call(
+    win,
+    function() return vim.fn.foldclosed(placement.row + 1) end
+  )
+  if fold_start ~= -1 then return nil end
+  local position = vim.fn.screenpos(win, placement.row + 1, placement.col + 1)
+  if position.row > 0 then
+    local left = placement.col_offset
+        and offset_col(win, placement, window_rect)
+      or position.col
+    return position.row, left
+  end
+  local top = filler_top_row(win, placement, window_rect)
+  if not top then return nil end
+  return top, offset_col(win, placement, window_rect)
+end
+
+---@param win integer
 ---@param placements ImagePlacementProps[]
 ---@param covering_rects ScreenRectProps[]
 ---@param screen_placements ScreenImagePlacementProps[]
@@ -121,22 +175,36 @@ local function collect_window(
   if not window_rect then return end
   for _, placement in ipairs(placements) do
     local image = graphics_image_registry.positioned(placement.image_id)
-    local position = image
-      and vim.fn.screenpos(win, placement.row + 1, placement.col + 1)
-    if image and position and position.row > 0 then
+    local top, left
+    if image then
+      top, left = locate(win, placement, window_rect)
+    end
+    if image and top and left then
+      local right = left + image.columns - 1
       ---@type ScreenRectProps
-      local image_rect = {
-        top = position.row,
-        left = position.col,
-        bottom = position.row + image.rows - 1,
-        right = position.col + image.columns - 1,
-      }
+      local image_rect =
+        { top = top, left = left, bottom = top + image.rows - 1, right = right }
       if is_drawable(image_rect, window_rect, covering_rects) then
         screen_placements[#screen_placements + 1] = {
-          screen_row = position.row,
-          screen_col = position.col,
+          screen_row = top,
+          screen_col = left,
           image_id = placement.image_id,
         }
+      else
+        for strip_index = 1, #(image.strips or {}) do
+          local row = top + strip_index - 1
+          ---@type ScreenRectProps
+          local strip_rect =
+            { top = row, left = left, bottom = row, right = right }
+          if is_drawable(strip_rect, window_rect, covering_rects) then
+            screen_placements[#screen_placements + 1] = {
+              screen_row = row,
+              screen_col = left,
+              image_id = placement.image_id,
+              strip = strip_index,
+            }
+          end
+        end
       end
     end
   end

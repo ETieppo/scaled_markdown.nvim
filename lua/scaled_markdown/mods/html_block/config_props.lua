@@ -1,3 +1,3 @@
 ---@meta
 
----@class HtmlBlockConfigProps: ModConfigProps, HtmlRenderConfigProps
+---@class HtmlBlockConfigProps: ModConfigProps, HtmlRenderConfigProps, MaxWidthProps

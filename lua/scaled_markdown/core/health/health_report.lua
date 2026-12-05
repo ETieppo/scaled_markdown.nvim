@@ -14,6 +14,14 @@ local figlet_renderer = require 'scaled_markdown.core.text_art.figlet_renderer'
 local typeface_renderer =
   require 'scaled_markdown.core.text_art.typeface_renderer'
 
+local PICTURES_OFF_MESSAGE = 'pictures turned off (images.enabled = false)'
+local PICTURES_NEED_SIXEL_FORMAT =
+  'pictures need sixel, the graphics protocol here is %s: they show their label'
+local CONVERTER_FOUND_FORMAT = "picture converter '%s' found"
+local CONVERTER_MISSING_FORMAT =
+  "picture converter '%s' not found: pictures show their label"
+local CONVERTER_ADVICE = 'Install ImageMagick, or set images.command'
+
 ---@type string[]
 local REQUIRED_PARSERS = { 'markdown', 'markdown_inline' }
 ---@type table<RendererEnum, fun(): boolean>
@@ -97,12 +105,33 @@ local function report_terminal()
   end
 end
 
+local function report_pictures()
+  local images = config_store.get().images --[[@as ImagesProps]]
+  if not images.enabled then
+    vim.health.info(PICTURES_OFF_MESSAGE)
+    return
+  end
+  local protocol = terminal_capability.protocol()
+  if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
+    vim.health.info(PICTURES_NEED_SIXEL_FORMAT:format(protocol))
+  end
+  if vim.fn.executable(images.command) == 1 then
+    vim.health.ok(CONVERTER_FOUND_FORMAT:format(images.command))
+  else
+    vim.health.warn(
+      CONVERTER_MISSING_FORMAT:format(images.command),
+      CONVERTER_ADVICE
+    )
+  end
+end
+
 function health_report.run()
   vim.health.start 'scaled_markdown'
   report_neovim_version()
   report_parsers()
   report_renderers()
   report_terminal()
+  report_pictures()
 end
 
 return health_report

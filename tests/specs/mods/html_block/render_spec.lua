@@ -3,7 +3,10 @@ local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
+local image_service = require 'scaled_markdown.core.image.image_service'
+local image_source = require 'scaled_markdown.core.image.image_source'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 local MOD_NAME = 'html_block'
 local BOLD_GROUP = 'ScaledMarkdownHtmlBold'
@@ -97,5 +100,31 @@ spec.describe('html_block render', function()
       '<!-- hidden note -->',
       'dimmed'
     )
+  end)
+
+  spec.it('sizes a picture inside its block to its own max_width', function()
+    ---@type ImageRequestProps?
+    local requested = nil
+    stub.replace(image_service, 'is_available', function() return true end)
+    stub.replace(
+      image_source,
+      'resolve',
+      function() return { path = '/logo.png', reader = 'png', version = '0' } end
+    )
+    stub.replace(
+      image_service,
+      'request',
+      ---@param request ImageRequestProps
+      function(request)
+        requested = request
+        return nil
+      end
+    )
+    plugin_session.render_only(
+      MOD_NAME,
+      { '<div>', '<img src="logo.png">', '</div>' },
+      { max_width = 30 }
+    )
+    expect.equal(requested and requested.max_columns, 30, 'max columns')
   end)
 end)

@@ -1,4 +1,4 @@
 ---@meta
 
----@class ImageConfigProps: ModConfigProps
+---@class ImageConfigProps: ModConfigProps, MaxWidthProps
 ---@field icon string

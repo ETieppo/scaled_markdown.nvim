@@ -1,10 +1,14 @@
 local expect = require 'harness.assertions'
 local spec = require 'harness.spec'
 local plugin_session = require 'helpers.plugin_session'
+local stub = require 'harness.stub'
+local terminal_capability =
+  require 'scaled_markdown.core.terminal.terminal_capability'
 
 local HEALTH_COMMAND = 'checkhealth scaled_markdown'
 local HEALTH_WAIT_MS = 5000
 local REPORT_END_MARKER = 'cell size'
+local MISSING_COMMAND = 'scaled-markdown-missing-converter'
 local LINE_SEPARATOR = '\n'
 ---@type string[]
 local REPORTED_RENDERERS = {
@@ -48,5 +52,42 @@ spec.describe('health_report', function()
       expect.matches(report, ("renderer '%s'"):format(renderer), renderer)
     end
     expect.matches(report, REPORT_END_MARKER, 'cell size line')
+  end)
+
+  spec.it('says whether pictures can be converted', function()
+    plugin_session.start {
+      renderer = 'plain',
+      images = { command = vim.v.progpath },
+    }
+    expect.matches(
+      run_health(),
+      ("picture converter '%s' found"):format(vim.pesc(vim.v.progpath)),
+      'converter found'
+    )
+    vim.cmd 'tabclose'
+    plugin_session.start {
+      renderer = 'plain',
+      images = { command = MISSING_COMMAND },
+    }
+    expect.matches(
+      run_health(),
+      ("picture converter '%s' not found"):format(vim.pesc(MISSING_COMMAND)),
+      'converter missing'
+    )
+  end)
+
+  spec.it('notes pictures off sixel without warning', function()
+    plugin_session.start { renderer = 'plain' }
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    local report = run_health()
+    expect.matches(report, 'pictures need sixel', 'noted')
+    expect.falsy(
+      report:find('WARNING pictures need sixel', 1, true),
+      'not a warning'
+    )
   end)
 end)

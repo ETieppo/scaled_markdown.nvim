@@ -4,13 +4,16 @@
 ---@field payload string
 ---@field columns integer
 ---@field rows integer
+---@field strips? string[] one payload per cell row, drawn when only part of the image is on screen
 
 ---@class ImagePlacementProps
 ---@field row integer
 ---@field col integer
+---@field col_offset? integer display columns from the window's text start, in place of col
 ---@field image_id integer
 
 ---@class ScreenImagePlacementProps
 ---@field screen_row integer
 ---@field screen_col integer
 ---@field image_id integer
+---@field strip? integer the cell row of the image drawn alone, when it is clipped

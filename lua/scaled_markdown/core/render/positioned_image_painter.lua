@@ -12,7 +12,8 @@ local SYNCHRONIZED_OUTPUT_END = '\27[?2026l'
 local SAVE_CURSOR = '\0277'
 local RESTORE_CURSOR = '\0278'
 local MOVE_CURSOR_FORMAT = '\27[%d;%dH'
-local PLACEMENT_SIGNATURE_FORMAT = '%d@%d,%d'
+local PLACEMENT_SIGNATURE_FORMAT = '%d/%s@%d,%d'
+local WHOLE_IMAGE = '*'
 local SIGNATURE_SEPARATOR = ';'
 local EMPTY_SIGNATURE = ''
 local CLEAR_AND_REDRAW_COMMAND = 'mode'
@@ -34,6 +35,7 @@ local function build_entries(screen_placements)
   for index, screen_placement in ipairs(screen_placements) do
     entries[index] = PLACEMENT_SIGNATURE_FORMAT:format(
       screen_placement.image_id,
+      screen_placement.strip or WHOLE_IMAGE,
       screen_placement.screen_row,
       screen_placement.screen_col
     )
@@ -70,12 +72,19 @@ function positioned_image_painter.build_output(screen_placements)
   local parts = { SYNCHRONIZED_OUTPUT_START, SAVE_CURSOR }
   for _, screen_placement in ipairs(screen_placements) do
     local image = graphics_image_registry.positioned(screen_placement.image_id)
-    if image then
+    ---@type string?
+    local payload = nil
+    if image and screen_placement.strip then
+      payload = (image.strips or {})[screen_placement.strip]
+    elseif image then
+      payload = image.payload
+    end
+    if payload then
       parts[#parts + 1] = MOVE_CURSOR_FORMAT:format(
         screen_placement.screen_row,
         screen_placement.screen_col
       )
-      parts[#parts + 1] = image.payload
+      parts[#parts + 1] = payload
     end
   end
   parts[#parts + 1] = RESTORE_CURSOR

@@ -13,7 +13,7 @@ Most markdown plugins can only change colors and add icons, because a terminal c
 - **Reveal on cursor**: the raw markdown comes back on the cursor line and in visual selections
 - **Viewport rendering** with debounced updates, so large files stay fast
 - **Modular design**: each markdown element is its own mod and can be configured or turned off on its own
-- **`:checkhealth` support** for parsers, renderers and terminal capabilities
+- **`:checkhealth` support** for parsers, renderers, terminal capabilities and pictures
 
 #### Headings
 
@@ -46,6 +46,7 @@ No worries! you can customize so many items
 - Neovim **0.12+**
 - Tree-sitter parsers `markdown` and `markdown_inline`
 - A Nerd Font for the default heading icons (optional)
+- ImageMagick, to draw pictures on sixel terminals (optional)
 
 ## Installation
 
@@ -97,18 +98,23 @@ require('scaled_markdown').setup({
     allow_tmux_passthrough = true,
     graphics_protocol = 'auto',
   },
+  images = {
+    enabled = true,
+    command = 'magick',
+  },
   mods = {},
 })
 ```
 
 Optional keys:
 
-- `max_width`: the widest the rendering gets, in columns. Everything sized to the window uses it instead when the window is wider: tables wrap their cells at it, and headings, code blocks, thematic breaks and centered math fit inside it. When it is not set, the window's full text width is used. It is a default: those mods and their variants can set their own (see [Mods](#mods)).
+- `max_width`: the widest the rendering gets, in columns. Everything sized to the window uses it instead when the window is wider: tables wrap their cells at it, and headings, code blocks, thematic breaks, centered math and pictures fit inside it. When it is not set, the window's full text width is used. It is a default: those mods and their variants can set their own (see [Mods](#mods)).
 - `gradient.colors`: one hex color or a list of them, such as `{ '#89b4fa', '#cba6f7' }`. When it is not set, the colors come from your colorscheme.
 - `gradient.fill_foreground`: text color for headings drawn on a gradient fill.
 - `terminal.cell_width_pixels` / `terminal.cell_height_pixels`: set the cell size by hand when it cannot be measured.
 - `terminal.graphics_protocol`: `auto`, `kitty_placeholder`, `sixel` or `none`.
 - `terminal.allow_tmux_passthrough`: lets the plugin turn on `allow-passthrough` for its own tmux pane. With `false`, graphics inside tmux need you to set it yourself.
+- `images.enabled` / `images.command`: draw pictures; see [Pictures](#pictures).
 
 ## Renderers
 
@@ -142,6 +148,19 @@ With sixel, keep these limits in mind:
 
 If detection gets it wrong, set `terminal.graphics_protocol` to `kitty_placeholder`, `sixel` or `none`. Sixel cannot scale images, so headings only line up with the text when the cell size is right. `:checkhealth scaled_markdown` shows the protocol in use and whether the cell size was measured.
 
+### Pictures
+
+On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `<img src="path">`, is drawn as a picture. Everything else keeps showing its icon and label: images that share a line with text, remote and `data:` URLs (fetching them would reach the network each time a document opens), and any image while it is being converted.
+
+- Pictures are converted by ImageMagick (`images.command`, `magick` by default). PNG, JPEG, GIF (its first frame), WebP, BMP and SVG are drawn, each read only as the format its extension names; other files keep their label. ImageMagick runs with size, disk and time limits, so a file that declares a picture over 128 megapixels fails instead of filling memory. Without ImageMagick, images show their label as before.
+- An image for GitHub's other theme (a path ending in `#gh-dark-mode-only` or `#gh-light-mode-only`, compared with `'background'`) hides its line, whether or not pictures are drawn, so a logo shipped in two versions shows once.
+- A line longer than the window has its text concealed so the picture takes its place; with `conceallevel=0` such a line keeps its label.
+- A path is relative to the document; a leading `/` means the repository root, as on GitHub.
+- A picture keeps its own size and only shrinks to fit the window, or `max_width` when that is narrower. When several windows show the document, it fits the narrowest and shortest of them, since its size is shared. An `<img width="...">` sets its width at ten CSS pixels per column (GitHub's text column is about 890 pixels, close to 90 columns), or a percentage of the text width.
+- Inside `<p align="center">` or `<div align="center">`, a picture is centered in the text width (or `max_width`), as on GitHub.
+- A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
+- Like headings, a picture is sent again whenever its rows are redrawn, so large pictures cost more while scrolling.
+
 ### Inside tmux
 
 The `graphics` renderer also works inside tmux. With sixel terminals, the plugin hands the image to tmux, which keeps it in the pane and redraws it on its own; no tmux option is changed. With Kitty and Ghostty (tmux 3.3 or newer), images are sent straight through the terminal connection, with no temporary files, so they work over SSH too. In that case the plugin:
@@ -165,7 +184,7 @@ Mods with variants (heading levels, list levels, checkbox states, link kinds, ca
 
 Every mod, and every variant inside it, also takes `fg` (text color) and `bg` (background color). Each is one hex color, or a list of them for a gradient where the mod draws one (heading, quote bars, code block borders, thematic breaks and table borders); elsewhere the first color is used. They are applied on top of the mod's own highlight groups, so whatever they leave unset keeps following your colorscheme: `list = { fg = '#89b4fa', l2 = { fg = '#cba6f7' } }`, `inline_code = { fg = '#f38ba8', bg = '#313244' }`, `quote = { fg = { '#89b4fa', '#cba6f7' } }`. The `colors` key of earlier versions still works: it becomes `fg`, except in `table.row_stripes`, where it becomes `bg`.
 
-`heading`, `code_block`, `table`, `thematic_break` and `latex`, and every variant inside them, also take `max_width`. It replaces the top-level `max_width` for that mod or variant, so it can be narrower or wider; a variant without one uses its mod's, and a mod without one uses the top level. The window still wins when it is narrower. In a 160-column window, `max_width = 80, mods = { table = { max_width = 120 }, heading = { h1 = { max_width = 60 } } }` renders `h1` at 60 columns, tables at 120 and everything else at 80.
+`heading`, `code_block`, `table`, `thematic_break`, `latex`, `image`, `html_tag` and `html_block`, and every variant inside them, also take `max_width`. It replaces the top-level `max_width` for that mod or variant, so it can be narrower or wider; a variant without one uses its mod's, and a mod without one uses the top level. The window still wins when it is narrower. In a 160-column window, `max_width = 80, mods = { table = { max_width = 120 }, heading = { h1 = { max_width = 60 } } }` renders `h1` at 60 columns, tables at 120 and everything else at 80. An `<img>` takes the `max_width` of the mod that renders it: `html_tag` inside a paragraph, `html_block` inside an HTML block.
 
 ```lua
 mods = {
@@ -276,7 +295,7 @@ scaled_markdown.toggle()
 scaled_markdown.set_renderer('typeface')
 ```
 
-Run `:checkhealth scaled_markdown` to see which renderers your setup supports and whether the terminal cell size could be measured.
+Run `:checkhealth scaled_markdown` to see which renderers your setup supports, whether the terminal cell size could be measured, and whether pictures can be drawn.
 
 ## Architecture
 

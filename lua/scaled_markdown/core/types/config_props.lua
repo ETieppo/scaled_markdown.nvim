@@ -17,6 +17,10 @@
 ---@field allow_tmux_passthrough? boolean
 ---@field graphics_protocol? GraphicsProtocolEnum
 
+---@class ImagesProps
+---@field enabled? boolean
+---@field command? string
+
 ---@class ConfigProps
 ---@field enabled? boolean
 ---@field file_types? string[]
@@ -26,4 +30,5 @@
 ---@field window_options? WindowOptionsProps
 ---@field gradient? GradientProps
 ---@field terminal? TerminalProps
+---@field images? ImagesProps
 ---@field mods? table<string, ModConfigProps>

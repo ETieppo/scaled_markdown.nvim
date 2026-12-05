@@ -24,6 +24,10 @@ local DEFAULT_CONFIG = {
     allow_tmux_passthrough = true,
     graphics_protocol = GRAPHICS_PROTOCOL_ENUM.AUTO,
   },
+  images = {
+    enabled = true,
+    command = 'magick',
+  },
   mods = {},
 }
 

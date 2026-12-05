@@ -54,11 +54,17 @@ end
 ---@param payload string
 ---@param columns integer
 ---@param rows integer
+---@param strips? string[]
 ---@return integer
-function graphics_image_registry.register_positioned(payload, columns, rows)
+function graphics_image_registry.register_positioned(
+  payload,
+  columns,
+  rows,
+  strips
+)
   local image_id = next_id()
   positioned_images_by_id[image_id] =
-    { payload = payload, columns = columns, rows = rows }
+    { payload = payload, columns = columns, rows = rows, strips = strips }
   return image_id
 end
 
@@ -68,7 +74,7 @@ function graphics_image_registry.positioned(image_id)
   return positioned_images_by_id[image_id]
 end
 
----@param art (TextArtProps|boolean)?
+---@param art (TextArtProps|ImageArtProps|boolean)?
 function graphics_image_registry.release(art)
   if type(art) ~= 'table' then return end
   if art.transmitted_image_id then

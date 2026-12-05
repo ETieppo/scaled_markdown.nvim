@@ -81,6 +81,23 @@ spec.describe('image redraw watcher', function()
     expect.at_least(#calls, 1, 'repaint requested')
   end)
 
+  spec.it('repaints when the row after an image redraws', function()
+    show_buffer_with_image(true)
+    local calls = spy_on_repaint_requests()
+    move_cursor_and_redraw(IMAGE_ROW + 2)
+    expect.at_least(#calls, 1, 'repaint requested')
+  end)
+
+  spec.it(
+    'leaves the painter alone when the second row after redraws',
+    function()
+      show_buffer_with_image(true)
+      local calls = spy_on_repaint_requests()
+      move_cursor_and_redraw(IMAGE_ROW + 3)
+      expect.equal(#calls, 0, 'no repaint')
+    end
+  )
+
   spec.it('leaves the painter alone when only other rows redraw', function()
     show_buffer_with_image(true)
     local calls = spy_on_repaint_requests()

@@ -3,6 +3,7 @@ local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local highlight_setup = require 'scaled_markdown.core.setup.highlight_setup'
+local image_service = require 'scaled_markdown.core.image.image_service'
 local image_redraw_watcher =
   require 'scaled_markdown.core.render.image_redraw_watcher'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
@@ -26,6 +27,7 @@ local plugin_setup = {}
 local function rerender_all_art()
   positioned_image_painter.reset()
   text_art_service.clear_cache()
+  image_service.clear_cache()
   buffer_attachment.schedule_refresh_all()
 end
 
@@ -41,6 +43,7 @@ end
 
 local function release_terminal_resources()
   text_art_service.clear_cache()
+  image_service.clear_cache()
   tmux_client.restore_passthrough()
 end
 
@@ -64,12 +67,15 @@ function plugin_setup.run(user_config, mod_props_list)
   )
   text_art_service.clear_cache()
   text_art_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
+  image_service.clear_cache()
+  image_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   highlight_setup.apply()
   image_redraw_watcher.start()
   user_command.register()
   autocmd_registry.register {
     on_colorscheme_changed = function()
       text_art_service.clear_cache()
+      image_service.clear_cache()
       highlight_setup.apply()
     end,
     on_exit = release_terminal_resources,

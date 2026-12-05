@@ -1,3 +1,3 @@
 ---@meta
 
----@class HtmlTagConfigProps: ModConfigProps, HtmlRenderConfigProps
+---@class HtmlTagConfigProps: ModConfigProps, HtmlRenderConfigProps, MaxWidthProps

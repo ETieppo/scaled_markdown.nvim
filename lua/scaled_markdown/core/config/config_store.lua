@@ -53,6 +53,9 @@ local function validate_config(config)
   vim.validate('window_options', config.window_options, 'table')
   vim.validate('gradient', config.gradient, 'table')
   vim.validate('terminal', config.terminal, 'table')
+  vim.validate('images', config.images, 'table')
+  vim.validate('images.enabled', config.images.enabled, 'boolean')
+  vim.validate('images.command', config.images.command, 'string')
   vim.validate('mods', config.mods, 'table')
   vim.validate(
     'terminal.graphics_protocol',
