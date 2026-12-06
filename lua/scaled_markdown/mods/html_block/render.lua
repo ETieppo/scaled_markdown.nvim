@@ -1,7 +1,6 @@
 local html_element_renderer =
   require 'scaled_markdown.core.html.html_element_renderer'
-local html_tag_scanner =
-  require 'scaled_markdown.mods.html_block.html_tag_scanner'
+local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
 
 ---@alias HtmlBlockContextProps RenderContextProps<HtmlBlockConfigProps>
 
