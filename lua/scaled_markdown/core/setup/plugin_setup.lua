@@ -1,3 +1,4 @@
+local art_cache = require 'scaled_markdown.core.render.art_cache'
 local autocmd_registry = require 'scaled_markdown.core.autocmd.autocmd_registry'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
@@ -30,8 +31,7 @@ local plugin_setup = {}
 
 local function rerender_all_art()
   positioned_image_painter.reset()
-  text_art_service.clear_cache()
-  image_service.clear_cache()
+  art_cache.clear()
   buffer_attachment.schedule_refresh_all()
 end
 
@@ -47,8 +47,7 @@ end
 
 local function release_terminal_resources()
   synchronized_frame.wait_until_shown()
-  text_art_service.clear_cache()
-  image_service.clear_cache()
+  art_cache.clear()
   image_file_watcher.reset()
   tmux_client.restore_passthrough()
 end
@@ -71,9 +70,8 @@ function plugin_setup.run(user_config, mod_props_list)
     mod_registry.collect_default_configs(),
     mod_registry.collect_config_schemas()
   )
-  text_art_service.clear_cache()
+  art_cache.clear()
   text_art_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
-  image_service.clear_cache()
   image_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   image_file_watcher.reset()
   image_file_watcher.set_listener(buffer_attachment.schedule_refresh_all)
@@ -82,8 +80,7 @@ function plugin_setup.run(user_config, mod_props_list)
   user_command.register()
   autocmd_registry.register {
     on_colorscheme_changed = function()
-      text_art_service.clear_cache()
-      image_service.clear_cache()
+      art_cache.clear()
       highlight_setup.apply()
     end,
     on_exit = release_terminal_resources,

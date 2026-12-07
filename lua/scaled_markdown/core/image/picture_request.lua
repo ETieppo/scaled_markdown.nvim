@@ -1,6 +1,7 @@
 local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
 local image_service = require 'scaled_markdown.core.image.image_service'
+local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
 
 ---@class PictureRequestProps
@@ -23,16 +24,15 @@ function picture_request.load(buf, props, max_columns, max_rows)
   if not source then return nil end
   ---@type PlacedPictureProps
   local picture = { source = source }
-  local width_columns = image_service.parse_width(props.width, max_columns)
+  local width_columns = image_size.parse_width(props.width, max_columns)
   local art = image_service.request {
     buf = buf,
     source = source,
     max_columns = max_columns,
     max_rows = max_rows,
     width_columns = width_columns,
-    height_pixels = not width_columns and image_service.parse_height(
-      props.height
-    ) or nil,
+    height_pixels = not width_columns and image_size.parse_height(props.height)
+      or nil,
   }
   if art == nil then return image_service.last_drawn(source.path), picture end
   return art or nil, picture

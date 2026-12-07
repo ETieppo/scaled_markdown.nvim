@@ -1,10 +1,8 @@
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
-local text_art_service =
-  require 'scaled_markdown.core.text_art.text_art_service'
+local art_cache = require 'scaled_markdown.core.render.art_cache'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
-local image_service = require 'scaled_markdown.core.image.image_service'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
 ---@type table<string, SubcommandHandlerProps>
@@ -25,8 +23,7 @@ subcommand_handlers.toggle = {
 subcommand_handlers.refresh = {
   run = function()
     tmux_client.reset()
-    text_art_service.clear_cache()
-    image_service.clear_cache()
+    art_cache.clear()
     buffer_attachment.refresh_all()
   end,
 }
@@ -39,8 +36,7 @@ subcommand_handlers.renderer = {
     end
 
     config_store.set_renderer(renderer)
-    text_art_service.clear_cache()
-    image_service.clear_cache()
+    art_cache.clear()
     buffer_attachment.refresh_all()
   end,
 
