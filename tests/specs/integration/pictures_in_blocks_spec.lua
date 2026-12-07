@@ -90,6 +90,16 @@ spec.describe('pictures in blocks', function()
     )
   end)
 
+  spec.it('keeps the link icon of a video without ffmpeg', function()
+    stub.replace(image_service, 'can_draw', function() return false end)
+    local buf = render { '[![a](a.mp4)](https://x.y)', '' }
+    expect.equal(
+      #extmark_reader.find_all(buf, extmark_predicates.is_inline),
+      2,
+      'link and image icons'
+    )
+  end)
+
   spec.it('keeps the link icon of an image beside text', function()
     local buf = render { 'see [![a](a.png)](https://x.y)', '' }
     expect.equal(#image_placement_registry.list(buf), 0, 'placements')
