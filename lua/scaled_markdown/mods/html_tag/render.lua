@@ -125,22 +125,12 @@ end
 local function recover_openings(node, buf, tags)
   ---@type HtmlTagProps[]
   local recovered_tags = {}
-  for closing_index, closing_tag in ipairs(tags) do
-    if
-      closing_tag.kind == HTML_TAG_KIND_ENUM.CLOSING
-      and not find_unclosed(
-        vim.list_slice(tags, 1, closing_index - 1),
-        closing_tag.name
-      )
-    then
+  for _, closing_tag in ipairs(tags) do
+    if closing_tag.kind == HTML_TAG_KIND_ENUM.CLOSING then
       local row = closing_tag.start_row
       local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''
       local opening_tag = find_paired_opening(node, line, closing_tag)
-      if
-        opening_tag
-        and not has_tag_at(tags, opening_tag)
-        and not has_tag_at(recovered_tags, opening_tag)
-      then
+      if opening_tag and not has_tag_at(tags, opening_tag) then
         recovered_tags[#recovered_tags + 1] = opening_tag
       end
     end

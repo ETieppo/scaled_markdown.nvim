@@ -61,6 +61,14 @@ spec.describe('html_tag render', function()
     expect.equal(conceal_reader.visible_text(buf, 0), 'a z c', 'tags hidden')
   end)
 
+  spec.it('recovers the missed tag inside one of its name', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a <b title="y"><b hidden title="x">z</b></b> c' }
+    )
+    expect.equal(conceal_reader.visible_text(buf, 0), 'a z c', 'tags hidden')
+  end)
+
   spec.it('recovers nested missed tags of one name', function()
     local buf = plugin_session.render_only(
       MOD_NAME,
