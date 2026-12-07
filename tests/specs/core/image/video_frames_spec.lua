@@ -1,11 +1,12 @@
 local environment = require 'helpers.environment'
 local expect = require 'harness.assertions'
 local motion_encoding = require 'helpers.motion_encoding'
+local raw_frames = require 'scaled_markdown.core.image.raw_frames'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 
 ---@type string[]
-local TOOLS = { 'magick', 'ffmpeg' }
+local TOOLS = { 'ffmpeg' }
 local FRAME_RATE = 12
 local CHUNK_FRAMES = 24
 local CHUNK_SECONDS = CHUNK_FRAMES / FRAME_RATE
@@ -135,6 +136,19 @@ spec.describe('video_frames', function()
     expect.truthy(outcome.is_done, 'answered')
     expect.equal(vim.fn.isdirectory(directory), 0, 'no longer wanted')
     vim.fn.delete(path)
+  end)
+
+  spec.it('names the reason when a frame cannot be converted', function()
+    skip_without_tools()
+    local path = make_video(1, STEADY_FILTER)
+    stub.replace(raw_frames, 'count', function() return FRAME_RATE + 1 end)
+    local outcome = motion_encoding.convert_video(
+      path,
+      { start_seconds = 0, frame_rate = FRAME_RATE, frame_count = FRAME_RATE }
+    )
+    vim.fn.delete(path)
+    expect.is_nil(outcome.frames, 'no frames')
+    expect.equal(outcome.failure, 'a video frame is incomplete', 'reason')
   end)
 
   spec.it('names the reason when a video cannot be read', function()

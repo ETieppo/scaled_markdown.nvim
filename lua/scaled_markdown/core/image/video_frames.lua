@@ -5,19 +5,11 @@ local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
-local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
-local magick_limits = require 'scaled_markdown.core.image.magick_limits'
+local raw_frames = require 'scaled_markdown.core.image.raw_frames'
 
-local SOURCE_FILES = 'src-%04d.png'
-local SOURCE_FILE_PATTERN = '^src%-%d+%.png$'
 local MAX_ENCODERS = 8
-local BATCH_FRAMES = 3
+local BATCH_FRAMES = 2
 local MISSING_FRAMES_FAILURE = 'converted frames are missing'
-local FRAME_FORMAT = 'six'
-local FRAME_EXTENSION = '.six'
-local SOURCE_EXTENSION_PATTERN = '%.png$'
-local EXTRACTED_FRAME_READER = 'png'
-local FASTEST_COMPRESSION = '1'
 
 ---@class VideoSpanProps
 ---@field start_seconds number
@@ -57,57 +49,42 @@ local function build_extract_command(props, span, directory)
   vim.list_extend(command, ffmpeg_input.arguments(props.reader, props.path))
   vim.list_extend(command, {
     '-vf',
-    ('fps=%.6f:start_time=0,scale=%d:%d'):format(
+    ('fps=%.6f:start_time=0,scale=%d:%d,format=rgb24'):format(
       span.frame_rate,
       props.width,
       props.height
     ),
     '-frames:v',
     tostring(span.frame_count),
-    '-compression_level',
-    FASTEST_COMPRESSION,
-    vim.fs.joinpath(directory, SOURCE_FILES),
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    raw_frames.PIXEL_FORMAT,
+    raw_frames.source_path(directory),
   })
   return command
 end
 
----@param props MotionEncodeProps
 ---@param directory string
----@param sources string[]
----@return string[]
-local function build_encode_command(props, directory, sources)
-  ---@type string[]
-  local command = { props.magick, 'mogrify' }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
-  vim.list_extend(command, { '-background', props.background })
-  vim.list_extend(command, frame_encoding.frame_options(props))
-  vim.list_extend(command, { '-path', directory, '-format', FRAME_FORMAT })
-  for _, source in ipairs(sources) do
-    command[#command + 1] = EXTRACTED_FRAME_READER .. ':' .. source
-  end
-  return command
-end
-
----@param sources string[]
+---@param frame_count integer
 ---@return string[]?
-local function read_frames(sources)
+local function read_frames(directory, frame_count)
   ---@type string[]
   local frames = {}
-  for _, source in ipairs(sources) do
-    local encoded = source:gsub(SOURCE_EXTENSION_PATTERN, FRAME_EXTENSION)
-    local frame = file_reader.read(encoded)
+  for index = 1, frame_count do
+    local frame = file_reader.read(raw_frames.encoded_path(directory, index))
     if not frame then return nil end
-    frames[#frames + 1] = frame
+    frames[index] = frame
   end
   return frames
 end
 
 ---@param props VideoFramesProps
 ---@param directory string
----@param sources string[]
+---@param frame_count integer
 ---@param finish fun(frames: string[]?, failure: string?)
-local function encode(props, directory, sources, finish)
-  local remaining_count = math.ceil(#sources / BATCH_FRAMES)
+local function encode(props, directory, frame_count, finish)
+  local remaining_count = math.ceil(frame_count / BATCH_FRAMES)
   local is_finished = false
 
   ---@param frames string[]?
@@ -128,15 +105,17 @@ local function encode(props, directory, sources, finish)
     end
     remaining_count = remaining_count - 1
     if remaining_count > 0 then return end
-    local frames = read_frames(sources)
+    local frames = read_frames(directory, frame_count)
     finish_once(frames, not frames and MISSING_FRAMES_FAILURE or nil)
   end
 
-  for first = 1, #sources, BATCH_FRAMES do
-    local command = build_encode_command(
-      props.encode,
+  for first = 1, frame_count, BATCH_FRAMES do
+    local command = raw_frames.build_encode_command(
       directory,
-      vim.list_slice(sources, first, first + BATCH_FRAMES - 1)
+      props.encode.width,
+      props.encode.height,
+      first,
+      math.min(frame_count, first + BATCH_FRAMES - 1)
     )
     encoder_queue.add {
       is_wanted = function() return not is_finished and props.is_wanted() end,
@@ -169,12 +148,13 @@ function video_frames.convert(props)
       finish(nil, conversion_warning.describe(command, result))
       return
     end
-    local sources = file_reader.list_sorted(directory, SOURCE_FILE_PATTERN)
-    if #sources == 0 then
+    local frame_count =
+      raw_frames.count(directory, props.encode.width, props.encode.height)
+    if frame_count == 0 then
       finish({}, nil)
       return
     end
-    encode(props, directory, sources, finish)
+    encode(props, directory, frame_count, finish)
   end)
 end
 

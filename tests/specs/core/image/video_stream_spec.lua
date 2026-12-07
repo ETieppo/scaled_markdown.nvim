@@ -13,7 +13,7 @@ local video_stream = require 'scaled_markdown.core.image.video_stream'
 
 local KEY = '/clip.mp4'
 local POSTER = 'poster'
-local CHUNK_FRAMES = 24
+local CHUNK_FRAMES = 12
 local MEGABYTE = 1024 * 1024
 local MAX_TOTAL_BYTES = 64 * MEGABYTE
 
@@ -118,16 +118,16 @@ spec.describe('video_stream', function()
 
   spec.it('reads a little ahead and then waits for the player', function()
     local stream = start(true)
-    expect.deep_equal(list_starts(), { 0, 2 }, 'two at once')
+    expect.deep_equal(list_starts(), { 0, 1 }, 'two at once')
     answer(1)
-    expect.deep_equal(list_starts(), { 0, 2, 4 }, 'third')
+    expect.deep_equal(list_starts(), { 0, 1, 2 }, 'third')
     answer(2)
     answer(3)
     stream.pull()
     expect.equal(#requests, 3, 'far enough ahead')
     playing_chunk = 2
     stream.pull()
-    expect.deep_equal(list_starts(), { 0, 2, 4, 6 }, 'one more')
+    expect.deep_equal(list_starts(), { 0, 1, 2, 3 }, 'one more')
   end)
 
   spec.it('starts once its first chunk is there', function()
@@ -159,7 +159,7 @@ spec.describe('video_stream', function()
       stream.pull()
       while answered < #requests do
         answered = answered + 1
-        answer(answered, CHUNK_FRAMES, MEGABYTE / 2)
+        answer(answered, CHUNK_FRAMES, MEGABYTE)
       end
       expect.truthy(
         stream.window.byte_count() <= MAX_TOTAL_BYTES,
@@ -178,21 +178,21 @@ spec.describe('video_stream', function()
 
   spec.it('reads less far ahead when its frames are large', function()
     start(true)
-    answer(1, CHUNK_FRAMES, 3 * MEGABYTE)
-    expect.deep_equal(list_starts(), { 0, 2 }, 'only the next chunk')
+    answer(1, CHUNK_FRAMES, 6 * MEGABYTE)
+    expect.deep_equal(list_starts(), { 0, 1 }, 'only the next chunk')
   end)
 
   spec.it('plays fewer frames a second when it cannot keep up', function()
     local stream = start(true)
     answer(1)
-    late_ms = 2000
+    late_ms = 1000
     answer(2)
     late_ms = 0
     answer(3)
     playing_chunk = 2
     stream.pull()
     local span = requests[4].span
-    expect.equal(span.start_seconds, 6, 'goes on where it was')
+    expect.equal(span.start_seconds, 3, 'goes on where it was')
     expect.truthy(math.abs(span.frame_rate - 5.4) < 0.01, 'half, with margin')
     expect.equal(span.frame_count, CHUNK_FRAMES, 'frames')
   end)

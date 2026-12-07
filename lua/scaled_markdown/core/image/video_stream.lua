@@ -4,7 +4,7 @@ local frame_window = require 'scaled_markdown.core.image.frame_window'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
 local video_frames = require 'scaled_markdown.core.image.video_frames'
 
-local CHUNK_FRAMES = 24
+local CHUNK_FRAMES = 12
 local MAX_CONVERTING = 2
 local REQUIRED_CHUNKS = 2
 local MIN_FRAME_RATE = 1
