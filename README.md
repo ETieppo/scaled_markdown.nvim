@@ -101,6 +101,9 @@ require('scaled_markdown').setup({
   images = {
     enabled = true,
     command = 'magick',
+    keys = {
+      fullscreen = 'f',
+    },
   },
   mods = {},
 })
@@ -114,7 +117,7 @@ Optional keys:
 - `terminal.cell_width_pixels` / `terminal.cell_height_pixels`: set the cell size by hand when it cannot be measured.
 - `terminal.graphics_protocol`: `auto`, `kitty_placeholder`, `sixel` or `none`.
 - `terminal.allow_tmux_passthrough`: lets the plugin turn on `allow-passthrough` for its own tmux pane. With `false`, graphics inside tmux need you to set it yourself.
-- `images.enabled` / `images.command`: draw pictures; see [Pictures](#pictures).
+- `images.enabled` / `images.command` / `images.keys`: draw pictures; see [Pictures](#pictures).
 
 ## Renderers
 
@@ -164,6 +167,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
 - Like headings, a picture is sent again whenever its rows are redrawn, so large pictures cost more while scrolling.
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
+- On the line of a picture, `f` shows it full screen, where `f`, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.
 - When ImageMagick fails on a file, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
 

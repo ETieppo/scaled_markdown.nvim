@@ -94,11 +94,16 @@ spec.describe('image_block', function()
       'covered width'
     )
     expect.equal(#extmark.details.virt_lines, ART.rows - 1, 'extra rows')
-    expect.deep_equal(
-      image_placement_registry.list(context_dto.buf),
-      { { row = 0, col = START_COL, image_id = ART.positioned_image_id } },
-      'placement'
-    )
+    expect.deep_equal(image_placement_registry.list(context_dto.buf), {
+      {
+        row = 0,
+        col = START_COL,
+        image_id = ART.positioned_image_id,
+        picture = {
+          source = { path = '/cat.png', reader = 'png', version = '0' },
+        },
+      },
+    }, 'placement')
   end)
 
   spec.it('leaves an image that shares its line with text', function()

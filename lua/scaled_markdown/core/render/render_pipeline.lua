@@ -1,4 +1,6 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local buffer_renderer_registry =
+  require 'scaled_markdown.core.render.buffer_renderer_registry'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
@@ -14,6 +16,7 @@ local line_prefix_decorator =
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
+local picture_keys = require 'scaled_markdown.core.image.picture_keys'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 local render_context_builder =
@@ -97,6 +100,11 @@ end
 ---@param buf integer
 function render_pipeline.render(buf)
   if not vim.api.nvim_buf_is_valid(buf) then return end
+  local own_renderer = buffer_renderer_registry.get(buf)
+  if own_renderer then
+    own_renderer()
+    return
+  end
   local current_win = vim.api.nvim_get_current_win()
   local win = vim.api.nvim_win_get_buf(current_win) == buf and current_win
     or vim.fn.bufwinid(buf)
@@ -150,6 +158,7 @@ function render_pipeline.render(buf)
   batch.commit()
   image_file_watcher.sync()
   picture_line_conceal.update(buf)
+  picture_keys.update(buf)
   positioned_image_painter.schedule()
 end
 

@@ -66,7 +66,7 @@ function image_block.render(context_dto, block)
   if not can_unwrap then return false end
   local indent = indent_width(line, wrapper)
   local picture_width = node_width.resolve(area.width, context_dto.mod_config)
-  local art = picture_request.load(
+  local art, picture = picture_request.load(
     context_dto.buf,
     block,
     math.max(1, picture_width - indent),
@@ -119,6 +119,7 @@ function image_block.render(context_dto, block)
       col_offset = col_offset,
       image_id = art.positioned_image_id,
       hides_source = wraps or nil,
+      picture = picture,
     })
   end
   return true

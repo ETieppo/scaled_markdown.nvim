@@ -15,11 +15,14 @@ local picture_request = {}
 ---@param props PictureRequestProps
 ---@param max_columns integer
 ---@param max_rows integer
----@return ImageArtProps?
+---@return ImageArtProps? art
+---@return PlacedPictureProps? picture
 function picture_request.load(buf, props, max_columns, max_rows)
   image_file_watcher.add(buf, image_source.locate(buf, props.src))
   local source = image_source.resolve(buf, props.src)
   if not source then return nil end
+  ---@type PlacedPictureProps
+  local picture = { source = source }
   local width_columns = image_service.parse_width(props.width, max_columns)
   local art = image_service.request {
     buf = buf,
@@ -31,8 +34,8 @@ function picture_request.load(buf, props, max_columns, max_rows)
       props.height
     ) or nil,
   }
-  if art == nil then return image_service.last_drawn(source.path) end
-  return art or nil
+  if art == nil then return image_service.last_drawn(source.path), picture end
+  return art or nil, picture
 end
 
 return picture_request

@@ -2,6 +2,7 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local picture_keys = require 'scaled_markdown.core.image.picture_keys'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
@@ -63,7 +64,10 @@ local function register_buffer_autocmds(buf)
     buffer = buf,
     callback = function(event)
       if event.event == 'BufWinEnter' then apply_window_options(buf) end
-      if event.event == 'CursorMoved' then picture_line_conceal.update(buf) end
+      if event.event == 'CursorMoved' then
+        picture_line_conceal.update(buf)
+        picture_keys.update(buf)
+      end
       render_scheduler.schedule(buf)
     end,
   })
@@ -93,6 +97,7 @@ function buffer_attachment.detach(buf)
 
   pcall(vim.api.nvim_del_augroup_by_name, build_augroup_name(buf))
   restore_window_options(buf)
+  picture_keys.release(buf)
   render_pipeline.clear(buf)
 end
 

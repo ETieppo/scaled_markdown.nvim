@@ -33,6 +33,12 @@ local function is_valid_max_width(max_width)
     )
 end
 
+---@param value any
+---@return boolean
+local function is_key(value)
+  return value == false or (type(value) == 'string' and value ~= '')
+end
+
 ---@param config ConfigProps
 local function validate_config(config)
   vim.validate('enabled', config.enabled, 'boolean')
@@ -56,6 +62,15 @@ local function validate_config(config)
   vim.validate('images', config.images, 'table')
   vim.validate('images.enabled', config.images.enabled, 'boolean')
   vim.validate('images.command', config.images.command, 'string')
+  vim.validate('images.keys', config.images.keys, 'table')
+  for _, name in ipairs { 'fullscreen' } do
+    vim.validate(
+      'images.keys.' .. name,
+      config.images.keys[name],
+      is_key,
+      'a key or false'
+    )
+  end
   vim.validate('mods', config.mods, 'table')
   vim.validate(
     'terminal.graphics_protocol',

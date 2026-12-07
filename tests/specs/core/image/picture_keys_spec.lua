@@ -1,0 +1,144 @@
+local buffer_factory = require 'helpers.buffer_factory'
+local expect = require 'harness.assertions'
+local image_placement_registry =
+  require 'scaled_markdown.core.render.image_placement_registry'
+local picture_fullscreen =
+  require 'scaled_markdown.core.image.picture_fullscreen'
+local picture_keys = require 'scaled_markdown.core.image.picture_keys'
+local plugin_session = require 'helpers.plugin_session'
+local spec = require 'harness.spec'
+local stub = require 'harness.stub'
+
+local PICTURE_ROW = 1
+local IMAGE_ID = 7
+---@type PlacedPictureProps
+local PICTURE =
+  { source = { path = '/cat.png', reader = 'png', version = '1' } }
+---@type PlacedPictureProps
+local OTHER_PICTURE =
+  { source = { path = '/dog.png', reader = 'png', version = '1' } }
+
+---@param picture? PlacedPictureProps
+---@return integer
+local function open_picture(picture)
+  local buf = buffer_factory.from_lines { 'a', '![cat](cat.png)', 'b' }
+  image_placement_registry.add(
+    buf,
+    { row = PICTURE_ROW, col = 0, image_id = IMAGE_ID, picture = picture }
+  )
+  return buf
+end
+
+---@return PlacedPictureProps[]
+local function record_opened()
+  ---@type PlacedPictureProps[]
+  local opened = {}
+  stub.replace(
+    picture_fullscreen,
+    'open',
+    function(picture) opened[#opened + 1] = picture end
+  )
+  return opened
+end
+
+---@param buf integer
+---@param row integer
+---@param col? integer
+local function move_to(buf, row, col)
+  vim.api.nvim_win_set_cursor(0, { row + 1, col or 0 })
+  picture_keys.update(buf)
+end
+
+---@param key string
+local function press(key) vim.api.nvim_feedkeys(vim.keycode(key), 'xt', false) end
+
+---@param key string
+---@return boolean
+local function is_mapped(key)
+  return vim.fn.maparg(key, 'n', false, true).buffer == 1
+end
+
+spec.describe('picture_keys', function()
+  spec.before_each(function() plugin_session.start { renderer = 'plain' } end)
+
+  spec.it('opens full screen on the line of a picture', function()
+    local opened = record_opened()
+    local buf = open_picture(PICTURE)
+    move_to(buf, PICTURE_ROW)
+    press 'f'
+    expect.deep_equal(opened, { PICTURE }, 'opened')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('opens the picture under the cursor in a table row', function()
+    local opened = record_opened()
+    local buf =
+      buffer_factory.from_lines { 'a', '| ![a](a.png) | ![b](b.png) |', 'b' }
+    for start_col, picture in pairs { [2] = PICTURE, [16] = OTHER_PICTURE } do
+      image_placement_registry.add(buf, {
+        row = 0,
+        col = 0,
+        image_id = start_col,
+        picture = picture,
+        source = {
+          row = PICTURE_ROW,
+          start_col = start_col,
+          end_col = start_col + 12,
+        },
+      })
+    end
+    for _, col in ipairs { 4, 18 } do
+      move_to(buf, PICTURE_ROW, col)
+      press 'f'
+    end
+    expect.deep_equal(opened, { PICTURE, OTHER_PICTURE }, 'opened')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('leaves the key alone on every other line', function()
+    local buf = open_picture(PICTURE)
+    move_to(buf, PICTURE_ROW)
+    expect.truthy(is_mapped 'f', 'mapped on the picture')
+    move_to(buf, 0)
+    expect.falsy(is_mapped 'f', 'not mapped elsewhere')
+  end)
+
+  spec.it('leaves the key alone on a drawn heading', function()
+    local buf = open_picture(nil)
+    move_to(buf, PICTURE_ROW)
+    expect.falsy(is_mapped 'f', 'not mapped')
+  end)
+
+  spec.it('gives back a mapping it replaced', function()
+    local buf = open_picture(PICTURE)
+    local called = false
+    vim.keymap.set('n', 'f', function() called = true end, { buffer = buf })
+    move_to(buf, PICTURE_ROW)
+    move_to(buf, 0)
+    press 'f'
+    expect.truthy(called, 'own mapping works again')
+  end)
+
+  spec.it('maps the key that is set', function()
+    plugin_session.start {
+      renderer = 'plain',
+      images = { keys = { fullscreen = 'gf' } },
+    }
+    local buf = open_picture(PICTURE)
+    move_to(buf, PICTURE_ROW)
+    expect.truthy(is_mapped 'gf', 'own key')
+    expect.falsy(is_mapped 'f', 'default key')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('maps nothing when the key is off', function()
+    plugin_session.start {
+      renderer = 'plain',
+      images = { keys = { fullscreen = false } },
+    }
+    local buf = open_picture(PICTURE)
+    move_to(buf, PICTURE_ROW)
+    expect.falsy(is_mapped 'f', 'turned off')
+    picture_keys.release(buf)
+  end)
+end)

@@ -40,13 +40,14 @@ function table_pictures.loader(context_dto, available_width, column_count)
     if not request then return nil end
     if image_source.is_for_other_theme(request.src) then return nil, true end
     if not image_service.is_available() then return nil end
-    local art =
+    local art, picture =
       picture_request.load(context_dto.buf, request, max_columns, max_rows)
     if not art or art.columns > max_columns then return nil end
     return {
       image_id = art.positioned_image_id,
       columns = art.columns,
       rows = art.rows,
+      picture = picture,
     }
   end
 end
@@ -107,15 +108,16 @@ function table_pictures.place(buf, plan_dto, pictures_by_line)
   ---@param line TableVirtualLineProps?
   ---@param row_offset integer
   local function add(anchor_row, line, row_offset)
-    for _, picture in ipairs(line and pictures_by_line[line] or {}) do
+    for _, line_picture in ipairs(line and pictures_by_line[line] or {}) do
       image_placement_registry.add(buf, {
         row = anchor_row,
         col = 0,
-        col_offset = picture.col_offset,
+        col_offset = line_picture.col_offset,
         row_offset = row_offset,
-        image_id = picture.picture.image_id,
-        hides_source = picture.hides_source or nil,
-        source = picture.source,
+        image_id = line_picture.picture.image_id,
+        hides_source = line_picture.hides_source or nil,
+        source = line_picture.source,
+        picture = line_picture.picture.picture,
       })
     end
   end

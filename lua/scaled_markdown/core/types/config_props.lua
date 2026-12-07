@@ -17,9 +17,13 @@
 ---@field allow_tmux_passthrough? boolean
 ---@field graphics_protocol? GraphicsProtocolEnum
 
+---@class ImageKeysProps
+---@field fullscreen? string|false
+
 ---@class ImagesProps
 ---@field enabled? boolean
 ---@field command? string
+---@field keys? ImageKeysProps
 
 ---@class ConfigProps
 ---@field enabled? boolean

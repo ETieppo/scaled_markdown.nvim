@@ -27,6 +27,9 @@ local DEFAULT_CONFIG = {
   images = {
     enabled = true,
     command = 'magick',
+    keys = {
+      fullscreen = 'f',
+    },
   },
   mods = {},
 }

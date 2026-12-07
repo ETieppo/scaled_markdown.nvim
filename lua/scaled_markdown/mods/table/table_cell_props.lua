@@ -8,6 +8,7 @@
 ---@field image_id integer
 ---@field columns integer
 ---@field rows integer
+---@field picture? PlacedPictureProps
 
 ---@alias TablePictureLoaderProps fun(cell_text: string): picture: TableCellPictureProps?, is_hidden: boolean?
 
