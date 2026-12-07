@@ -1,6 +1,8 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
+local image_file_watcher =
+  require 'scaled_markdown.core.image.image_file_watcher'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
@@ -85,6 +87,10 @@ end
 ---@param indent integer
 ---@return ImageArtProps?
 local function request_art(context_dto, area, picture_width, block, indent)
+  image_file_watcher.add(
+    context_dto.buf,
+    image_source.locate(context_dto.buf, block.src)
+  )
   local source = image_source.resolve(context_dto.buf, block.src)
   if not source then return nil end
   local max_columns = math.max(1, picture_width - indent)

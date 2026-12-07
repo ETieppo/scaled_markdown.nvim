@@ -2,6 +2,8 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
+local image_file_watcher =
+  require 'scaled_markdown.core.image.image_file_watcher'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
@@ -79,6 +81,8 @@ function render_pipeline.namespace_id() return namespace_id end
 function render_pipeline.clear(buf)
   image_placement_registry.clear(buf)
   image_demand.clear(buf)
+  image_file_watcher.clear(buf)
+  image_file_watcher.sync()
   extmark_batch.forget(buf)
   if vim.api.nvim_buf_is_valid(buf) then
     vim.api.nvim_buf_clear_namespace(buf, namespace_id, 0, -1)
@@ -106,6 +110,7 @@ function render_pipeline.render(buf)
   end
   image_placement_registry.clear(buf)
   image_demand.clear(buf)
+  image_file_watcher.clear(buf)
   local revealed_rows =
     reveal_range.collect_revealed_rows(win, config_store.get().reveal)
   local batch = extmark_batch.new(buf, namespace_id)
@@ -137,6 +142,7 @@ function render_pipeline.render(buf)
     )
   end
   batch.commit()
+  image_file_watcher.sync()
   positioned_image_painter.schedule()
 end
 

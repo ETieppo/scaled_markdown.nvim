@@ -7,6 +7,7 @@ local conversion_warning =
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
+local image_source = require 'scaled_markdown.core.image.image_source'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -349,6 +350,13 @@ local function resolve_key(box)
   return exact_key
 end
 
+---@param source ImageSourceProps
+---@return boolean
+local function changed_meanwhile(source)
+  local version = image_source.version(source.path)
+  return version ~= nil and version ~= source.version
+end
+
 ---@param key string
 ---@param request ImageRequestProps
 ---@param box ImageBoxProps
@@ -369,7 +377,7 @@ local function convert(key, request, box, cell_size, on_done)
         if art then
           art.box = box
           store(key, art)
-        else
+        elseif not changed_meanwhile(request.source) then
           store(box.source_key, FAILED_RESULT)
           conversion_warning.report(
             request.source.path,

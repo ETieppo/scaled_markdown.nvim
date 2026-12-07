@@ -74,21 +74,35 @@ end
 
 ---@param buf integer
 ---@param src string?
----@return ImageSourceProps?
-function image_source.resolve(buf, src)
+---@return string? path
+---@return string? reader
+function image_source.locate(buf, src)
   if not src then return nil end
   local cleaned = clean(src)
   if cleaned == '' or cleaned:match(URL_SCHEME_PATTERN) then return nil end
   local path = to_absolute(buf, cleaned)
   local reader = path
     and READER_BY_EXTENSION[vim.fn.fnamemodify(path, ':e'):lower()]
-  local stat = reader and vim.uv.fs_stat(path --[[@as string]])
+  if not reader then return nil end
+  return path, reader
+end
+
+---@param path string
+---@return string?
+function image_source.version(path)
+  local stat = vim.uv.fs_stat(path)
   if not stat or stat.type ~= FILE_TYPE then return nil end
-  return {
-    path = path --[[@as string]],
-    reader = reader --[[@as string]],
-    version = VERSION_FORMAT:format(stat.mtime.sec, stat.mtime.nsec, stat.size),
-  }
+  return VERSION_FORMAT:format(stat.mtime.sec, stat.mtime.nsec, stat.size)
+end
+
+---@param buf integer
+---@param src string?
+---@return ImageSourceProps?
+function image_source.resolve(buf, src)
+  local path, reader = image_source.locate(buf, src)
+  local version = path and image_source.version(path)
+  if not path or not reader or not version then return nil end
+  return { path = path, reader = reader, version = version }
 end
 
 return image_source
