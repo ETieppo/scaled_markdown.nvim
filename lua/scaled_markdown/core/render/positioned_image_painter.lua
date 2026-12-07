@@ -130,6 +130,10 @@ local function clear_and_redraw() vim.cmd(CLEAR_AND_REDRAW_COMMAND) end
 ---@param signature string
 ---@param screen_placements ScreenImagePlacementProps[]
 local function repaint_all(entries, signature, screen_placements)
+  if #entries == 0 and next(painted_cells_by_entry) == nil then
+    positioned_image_painter.reset()
+    return
+  end
   local has_dropped = drops_painted_entry(entries)
   painted_signature = signature
   synchronized_frame.draw(

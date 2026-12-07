@@ -5,6 +5,9 @@ local image_source = require 'scaled_markdown.core.image.image_source'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 local table_cell_picture =
   require 'scaled_markdown.mods.table.table_cell_picture'
+local table_column_fitter =
+  require 'scaled_markdown.mods.table.table_column_fitter'
+local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 
 local BORDER_WIDTH = 1
@@ -22,15 +25,26 @@ local WINDOW_ROW_MARGIN = 4
 local table_pictures = {}
 
 ---@param context_dto TableContextProps
+---@param table_node TSNode
 ---@param available_width integer
----@param column_count integer
+---@return integer
+local function measure_max_columns(context_dto, table_node, available_width)
+  local column_count = table_dto_builder.count_columns(table_node)
+  local content_width = table_column_fitter.content_budget(
+    column_count,
+    context_dto.mod_config.cell_padding,
+    available_width
+  )
+  return math.max(1, math.floor(content_width / math.max(1, column_count)))
+end
+
+---@param context_dto TableContextProps
+---@param table_node TSNode
+---@param available_width integer
 ---@return TablePictureLoaderProps
-function table_pictures.loader(context_dto, available_width, column_count)
-  local content_width = available_width
-    - (column_count + 1) * BORDER_WIDTH
-    - column_count * context_dto.mod_config.cell_padding * 2
-  local max_columns =
-    math.max(1, math.floor(content_width / math.max(1, column_count)))
+function table_pictures.loader(context_dto, table_node, available_width)
+  ---@type integer?
+  local max_columns = nil
   local max_rows = math.max(
     1,
     vim.api.nvim_win_get_height(context_dto.win) - WINDOW_ROW_MARGIN
@@ -40,6 +54,8 @@ function table_pictures.loader(context_dto, available_width, column_count)
     if not request then return nil end
     if image_source.is_for_other_theme(request.src) then return nil, true end
     if not image_service.is_available() then return nil end
+    max_columns = max_columns
+      or measure_max_columns(context_dto, table_node, available_width)
     local art, picture =
       picture_request.load(context_dto.buf, request, max_columns, max_rows)
     if not art or art.columns > max_columns then return nil end

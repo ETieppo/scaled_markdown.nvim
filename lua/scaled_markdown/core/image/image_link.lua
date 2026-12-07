@@ -44,10 +44,10 @@ end
 ---@param text_node TSNode
 ---@return boolean
 function image_link.holds_picture(context_dto, text_node)
-  if not image_service.is_available() then return false end
   local image_node = node_children.find_by_type(text_node, IMAGE_NODE_TYPE)
   local wrapper = image_node and image_link.find_wrapper(image_node)
   if not image_node or not wrapper then return false end
+  if not image_service.is_available() then return false end
   local line = context_dto.line_at((image_node:range()))
   if not image_prefix.stands_alone(line, wrapper) then return false end
   local destination_node =

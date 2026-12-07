@@ -75,6 +75,14 @@ local function collect_text_rows(node, text_rows)
 end
 
 ---@param buf integer
+---@return boolean
+local function mentions_alignment(buf)
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local text = table.concat(lines, '\n'):lower()
+  return text:find(ALIGN_ATTRIBUTE, 1, true) ~= nil
+end
+
+---@param buf integer
 ---@return HtmlCenteredRangeProps[] ranges
 ---@return table<integer, boolean> text_rows
 local function build_ranges(buf)
@@ -82,6 +90,7 @@ local function build_ranges(buf)
   local ranges = {}
   ---@type table<integer, boolean>
   local text_rows = {}
+  if not mentions_alignment(buf) then return ranges, text_rows end
   local ok, parser = pcall(
     vim.treesitter.get_parser,
     buf,

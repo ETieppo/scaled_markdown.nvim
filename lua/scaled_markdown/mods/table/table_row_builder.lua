@@ -69,12 +69,12 @@ local function build_cell_line_segments(
   ---@type GradientSegmentProps[]
   local segments = { { text = vertical } }
   for column_index, column_width in ipairs(column_widths) do
-    local alignment = table_dto.alignments[column_index] or ALIGNMENT_ENUM.LEFT
     local cell_dto = cell_dtos[column_index] or EMPTY_CELL
-    local free_width =
-      math.max(0, column_width - utf8_text.display_width(cell_dto.text))
-    local leading_width =
-      LEADING_WIDTH_FUNCTION_BY_ALIGNMENT[alignment](free_width)
+    local leading_width, free_width = table_row_builder.leading_width(
+      cell_dto,
+      table_dto.alignments[column_index],
+      column_width
+    )
     append_cell_segments(
       segments,
       cell_dto,
@@ -90,13 +90,14 @@ end
 ---@param cell_dto TableCellProps
 ---@param alignment AlignmentEnum?
 ---@param column_width integer
----@return integer
+---@return integer leading_width
+---@return integer free_width
 function table_row_builder.leading_width(cell_dto, alignment, column_width)
   local free_width =
     math.max(0, column_width - utf8_text.display_width(cell_dto.text))
-  return LEADING_WIDTH_FUNCTION_BY_ALIGNMENT[alignment or ALIGNMENT_ENUM.LEFT](
-    free_width
-  )
+  local resolve_leading_width =
+    LEADING_WIDTH_FUNCTION_BY_ALIGNMENT[alignment or ALIGNMENT_ENUM.LEFT]
+  return resolve_leading_width(free_width), free_width
 end
 
 ---@param row_dto TableRowProps

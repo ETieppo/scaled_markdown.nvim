@@ -5,6 +5,7 @@ local image_placement_registry =
 local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 local LINE_COUNT = 80
 local PICTURE_ROW = 11
@@ -96,6 +97,21 @@ spec.describe('picture_scroll', function()
       end
     )
   end
+
+  spec.it('tries few views with a scrolloff taller than the window', function()
+    vim.o.scrolloff = 999
+    show_picture()
+    local tried_views = stub.spy(vim.fn, 'winrestview')
+    local key_count = 40
+    for _ = 1, key_count do
+      press 'j'
+    end
+    expect.at_least(
+      key_count * vim.o.lines * MAX_ROWS_PER_KEY,
+      #tried_views,
+      'views tried'
+    )
+  end)
 
   spec.it('gives scrolloff back once another motion moves', function()
     vim.o.scrolloff = 5

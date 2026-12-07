@@ -1,11 +1,14 @@
 local KEY_SEPARATOR = '\31'
 local NO_END = ''
+local END_ROW_OPTION = 'end_row'
+local END_COL_OPTION = 'end_col'
 
 ---@class ExtmarkBatchEntryProps
 ---@field row integer
 ---@field col integer
 ---@field options vim.api.keyset.set_extmark
 ---@field key string
+---@field style string
 
 ---@class ExtmarkBatchProps
 ---@field add fun(row: integer, col: integer, options: vim.api.keyset.set_extmark)
@@ -27,9 +30,13 @@ local change_count = 0
 ---@param options vim.api.keyset.set_extmark
 ---@return string
 local function encode_style(options)
-  local style = vim.tbl_extend('force', {}, options)
-  style.end_row = nil
-  style.end_col = nil
+  ---@type table<string, any>
+  local style = {}
+  for name, value in pairs(options) do
+    if name ~= END_ROW_OPTION and name ~= END_COL_OPTION then
+      style[name] = value
+    end
+  end
   local ok, encoded = pcall(vim.json.encode, style)
   if ok then return encoded end
   unencodable_count = unencodable_count + 1
@@ -123,18 +130,14 @@ function extmark_batch.new(buf, namespace_id)
   ---@type ExtmarkBatchProps
   local batch = {
     add = function(row, col, options)
+      local style = encode_style(options)
       ---@type ExtmarkBatchEntryProps
       local entry = {
         row = row,
         col = col,
         options = options,
-        key = build_key(
-          row,
-          col,
-          options.end_row,
-          options.end_col,
-          encode_style(options)
-        ),
+        key = build_key(row, col, options.end_row, options.end_col, style),
+        style = style,
       }
       entries[#entries + 1] = entry
       entries_by_row[row] = entries_by_row[row] or {}
@@ -174,7 +177,7 @@ function extmark_batch.new(buf, namespace_id)
             entry.col,
             entry.options
           )
-          if ok then style_by_id[id] = encode_style(entry.options) end
+          if ok then style_by_id[id] = entry.style end
           has_changed = true
         end
       end

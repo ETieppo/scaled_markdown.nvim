@@ -118,6 +118,12 @@ local function try_tops(from, to, tops)
   return tops[2] ~= nil and try_view(from, tops[2])
 end
 
+---@param win integer
+---@return integer
+local function highest_distinct_scrolloff(win)
+  return math.ceil(vim.api.nvim_win_get_height(win) / 2) + 1
+end
+
 ---@param motion 'j'|'k'
 function picture_scroll.step(motion)
   local win = vim.api.nvim_get_current_win()
@@ -128,7 +134,9 @@ function picture_scroll.step(motion)
   vim.cmd.normal { motion, bang = true }
   local to = vim.fn.winsaveview()
   local wanted = vim.wo[win].scrolloff
-  for scrolloff = wanted, 0, -1 do
+  local highest = math.min(wanted, highest_distinct_scrolloff(win))
+  for lowered = highest, 0, -1 do
+    local scrolloff = lowered == highest and wanted or lowered
     if scrolloff < wanted then set_scrolloff(win, scrolloff) end
     if try_tops(from, to, tops) then
       if scrolloff < wanted then

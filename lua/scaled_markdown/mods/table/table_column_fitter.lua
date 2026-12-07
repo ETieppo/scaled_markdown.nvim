@@ -44,6 +44,20 @@ local function shrink_widest_columns(
   return fitted_widths
 end
 
+---@param column_count integer
+---@param cell_padding integer
+---@param available_width integer
+---@return integer
+function table_column_fitter.content_budget(
+  column_count,
+  cell_padding,
+  available_width
+)
+  return available_width
+    - (column_count + 1) * BORDER_WIDTH
+    - column_count * cell_padding * 2
+end
+
 ---@param column_widths integer[]
 ---@param cell_padding integer
 ---@param min_column_width integer
@@ -56,9 +70,11 @@ function table_column_fitter.fit(
   available_width
 )
   local column_count = #column_widths
-  local content_budget = available_width
-    - (column_count + 1) * BORDER_WIDTH
-    - column_count * cell_padding * 2
+  local content_budget = table_column_fitter.content_budget(
+    column_count,
+    cell_padding,
+    available_width
+  )
   if measure_capped_total(column_widths, math.huge) <= content_budget then
     return column_widths
   end

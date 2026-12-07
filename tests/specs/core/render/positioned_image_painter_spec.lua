@@ -85,6 +85,15 @@ spec.describe('positioned image painter', function()
     vim.wo.signcolumn = 'no'
   end)
 
+  spec.it('sends nothing when there is nothing to draw', function()
+    stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)
+    positioned_image_painter.reset()
+    local sent = stub.spy(vim.api, 'nvim_ui_send')
+    positioned_image_painter.request_repaint()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 0, 'writes to the terminal')
+  end)
+
   spec.it('finds the screen cell of a visible placement', function()
     local _, image_id = place_image(2)
     expect.deep_equal(

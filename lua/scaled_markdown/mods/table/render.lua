@@ -180,19 +180,17 @@ function table_render.render(capture_dto, mod_context_dto)
   ---@type TableContextProps
   local context_dto = mod_context_dto
   local mod_config = context_dto.mod_config
-  local full_width = node_width.resolve(context_dto.text_area_width, mod_config)
+  local available_width = node_width.resolve(
+    context_dto.text_area_width,
+    mod_config
+  ) - capture_dto.start_col
   local table_dto = table_dto_builder.build(
     capture_dto,
     context_dto.buf,
     mod_config.min_column_width,
-    table_pictures.loader(
-      context_dto,
-      full_width - capture_dto.start_col,
-      table_dto_builder.count_columns(capture_dto.node)
-    )
+    table_pictures.loader(context_dto, capture_dto.node, available_width)
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
-  local available_width = full_width - table_dto.left_col
   local column_widths = table_column_fitter.fit(
     table_dto.column_widths,
     mod_config.cell_padding,
