@@ -129,7 +129,7 @@ function animated_image_frames.encode(props, directory, on_update)
       return
     end
     local pixel_count, frame_count = measure(measured.stdout or '')
-    if frame_count == 0 or pixel_count > MAX_ANIMATION_PIXELS then
+    if frame_count < 2 or pixel_count > MAX_ANIMATION_PIXELS then
       on_update(nil, nil)
       return
     end

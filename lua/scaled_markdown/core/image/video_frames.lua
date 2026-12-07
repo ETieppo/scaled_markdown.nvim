@@ -19,6 +19,7 @@ local VIDEO_FRAME_FORMAT = 'six'
 local VIDEO_FRAME_EXTENSION = '.six'
 local SOURCE_EXTENSION_PATTERN = '%.png$'
 local EXTRACTED_FRAME_READER = 'png'
+local FASTEST_COMPRESSION = '1'
 
 ---@class video_frames
 local video_frames = {}
@@ -101,6 +102,8 @@ local function build_extract_command(props, directory, frame_rate)
     ('fps=%.3f,scale=%d:%d'):format(frame_rate, props.width, props.height),
     '-frames:v',
     tostring(frame_encoding.MAX_FRAMES),
+    '-compression_level',
+    FASTEST_COMPRESSION,
     vim.fs.joinpath(directory, SOURCE_FILES),
   })
   return command

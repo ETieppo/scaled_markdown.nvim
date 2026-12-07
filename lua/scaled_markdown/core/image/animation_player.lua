@@ -73,7 +73,8 @@ local function resolve_icon(animation, now)
     animation.flash_start_ms = nil
     return nil, 0
   end
-  animation.flash_due_ms = now + FLASH_STEP_MS
+  animation.flash_due_ms =
+    math.max(now + FLASH_STEP_MS, animation.flash_start_ms + FLASH_HOLD_MS)
   return playback_icon.PAUSE, opacity
 end
 

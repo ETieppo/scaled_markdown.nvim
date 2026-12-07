@@ -1,7 +1,9 @@
 local environment = require 'helpers.environment'
 local expect = require 'harness.assertions'
 local motion_encoding = require 'helpers.motion_encoding'
+local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 ---@type string[]
 local TOOLS = { 'magick' }
@@ -68,5 +70,22 @@ spec.describe('animated_image_frames', function()
     vim.fn.delete(path)
     expect.is_nil(motion, 'stays still')
     expect.truthy(outcome.is_done, 'answered')
+  end)
+
+  spec.it('converts nothing more for a picture of one frame', function()
+    skip_without_tools()
+    local path = vim.fn.tempname() .. '.gif'
+    vim.system({ 'magick', '-size', '10x10', 'xc:red', path }):wait()
+    local run_async = process_runner.run_async
+    local run_count = 0
+    stub.replace(process_runner, 'run_async', function(...)
+      run_count = run_count + 1
+      run_async(...)
+    end)
+    local motion =
+      motion_encoding.encode(motion_encoding.props(path, 'gif', false))
+    vim.fn.delete(path)
+    expect.is_nil(motion, 'stays still')
+    expect.equal(run_count, 1, 'only measured')
   end)
 end)

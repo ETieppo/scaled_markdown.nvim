@@ -11,6 +11,8 @@ local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 
 local FRAME_DELAY_MS = 40
+local SLOW_FRAME_DELAY_MS = 10000
+local ICON_HOLD_MS = 300
 local WAIT_MS = 1000
 
 ---@return integer
@@ -258,6 +260,19 @@ spec.describe('animation_player', function()
       'one',
       'first frame'
     )
+  end)
+
+  spec.it('sends the pause icon once while it does not fade', function()
+    local sent = capture_sent()
+    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
+    local delays = { SLOW_FRAME_DELAY_MS, SLOW_FRAME_DELAY_MS }
+    animation_player.register(image_id, { 'one', 'two' }, delays, true, true)
+    paint {
+      { screen_row = 3, screen_col = 5, image_id = image_id },
+    }
+    animation_player.flash(image_id)
+    vim.wait(ICON_HOLD_MS, function() return #sent > 1 end)
+    expect.equal(#sent, 1, 'sent')
   end)
 
   spec.it('loads the frames of a waiting video when first played', function()
