@@ -90,6 +90,7 @@ local function request_art(context_dto, area, picture_width, block, indent)
   local max_columns = math.max(1, picture_width - indent)
   local width_columns = image_service.parse_width(block.width, max_columns)
   local art = image_service.request {
+    buf = context_dto.buf,
     source = source,
     max_columns = max_columns,
     max_rows = math.max(1, area.height - WINDOW_ROW_MARGIN),

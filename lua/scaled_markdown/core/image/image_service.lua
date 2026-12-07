@@ -1,8 +1,12 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local conversion_queue = require 'scaled_markdown.core.image.conversion_queue'
+local conversion_warning =
+  require 'scaled_markdown.core.image.conversion_warning'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
+local image_demand = require 'scaled_markdown.core.image.image_demand'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -36,6 +40,8 @@ local RESOURCE_LIMITS = {
   '60',
 }
 local CONVERSION_TIMEOUT_MS = 60000
+local RESIZE_SETTLE_MS = 150
+local LABEL_OUTCOME = 'keeps its label'
 local CACHE_CAPACITY = 64
 local CACHE_BYTE_BUDGET = 128 * 1024 * 1024
 local WHOLE_IMAGE_FILE = 'whole.six'
@@ -46,14 +52,26 @@ local RASTER_ATTRIBUTES_PATTERN = '^\27P[%d;]*q"%d+;%d+;(%d+);(%d+)'
 local KEY_SEPARATOR = '\31'
 local PENDING_RESULT = nil
 local FAILED_RESULT = false
+local FILL_MODE = 'fill'
+local SHRINK_MODE = 'shrink'
 
 ---@class ImageArtProps
 ---@field positioned_image_id integer
 ---@field columns integer
 ---@field rows integer
 ---@field byte_count integer
+---@field width integer
+---@field height integer
+---@field box? ImageBoxProps
+
+---@class ImageBoxProps
+---@field source_key string
+---@field mode string
+---@field width integer
+---@field height integer
 
 ---@class ImageRequestProps
+---@field buf? integer
 ---@field source ImageSourceProps
 ---@field max_columns integer
 ---@field max_rows integer
@@ -134,17 +152,36 @@ end
 
 ---@param request ImageRequestProps
 ---@param cell_size CellSizeProps
----@param directory string
----@return string[]
-local function build_command(request, cell_size, directory)
-  local path = request.source.path
+---@return ImageBoxProps
+local function resolve_box(request, cell_size)
   local columns =
     math.min(request.width_columns or math.huge, request.max_columns)
-  local geometry = ('%dx%d'):format(
-    columns * cell_size.width,
-    resolve_height(request, cell_size)
-  )
   local is_sized = request.width_columns or request.height_pixels
+  local mode = is_sized and FILL_MODE or SHRINK_MODE
+  return {
+    source_key = table.concat({
+      request.source.path,
+      request.source.version,
+      mode,
+      cell_size.width,
+      cell_size.height,
+      terminal_image_background.resolve(),
+    }, KEY_SEPARATOR),
+    mode = mode,
+    width = columns * cell_size.width,
+    height = resolve_height(request, cell_size),
+  }
+end
+
+---@param request ImageRequestProps
+---@param box ImageBoxProps
+---@param cell_size CellSizeProps
+---@param directory string
+---@return string[]
+local function build_command(request, box, cell_size, directory)
+  local path = request.source.path
+  local is_sized = box.mode == FILL_MODE
+  local geometry = ('%dx%d'):format(box.width, box.height)
   if not is_sized then geometry = geometry .. '>' end
   ---@type string[]
   local command = { images_config().command }
@@ -165,7 +202,7 @@ local function build_command(request, cell_size, directory)
     '-write',
     'sixel:' .. vim.fs.joinpath(directory, WHOLE_IMAGE_FILE),
     '-crop',
-    ('%dx%d'):format(columns * cell_size.width, cell_size.height),
+    ('%dx%d'):format(box.width, cell_size.height),
     '+repage',
     '+adjoin',
     'sixel:' .. vim.fs.joinpath(directory, STRIP_FILES),
@@ -224,6 +261,8 @@ local function register(directory, cell_size)
     columns = columns,
     rows = rows,
     byte_count = byte_count,
+    width = tonumber(width) --[[@as integer]],
+    height = tonumber(height) --[[@as integer]],
   }
 end
 
@@ -253,7 +292,11 @@ local function evict_over_budget(kept_key)
     local oldest_key = nil
     local oldest_use = math.huge
     for key, last_use in pairs(last_use_by_key) do
-      if key ~= kept_key and last_use < oldest_use then
+      if
+        key ~= kept_key
+        and last_use < oldest_use
+        and not image_demand.includes(key)
+      then
         oldest_key, oldest_use = key, last_use
       end
     end
@@ -273,46 +316,102 @@ local function store(key, art)
   evict_over_budget(key)
 end
 
+---@param art ImageArtProps
+---@param box ImageBoxProps
+---@return boolean
+local function fits(art, box)
+  local drawn_box = art.box
+  if not drawn_box or drawn_box.source_key ~= box.source_key then
+    return false
+  end
+  if art.width > box.width or art.height > box.height then return false end
+  local fills_width = art.width == drawn_box.width
+  local fills_height = art.height == drawn_box.height
+  if not fills_width and not fills_height then
+    return box.mode == SHRINK_MODE
+  end
+  return (not fills_width or box.width == drawn_box.width)
+    and (not fills_height or box.height == drawn_box.height)
+end
+
+---@param box ImageBoxProps
+---@return string
+local function resolve_key(box)
+  local exact_key =
+    table.concat({ box.source_key, box.width, box.height }, KEY_SEPARATOR)
+  if cached_art_by_key[exact_key] ~= nil then return exact_key end
+  if cached_art_by_key[box.source_key] == FAILED_RESULT then
+    return box.source_key
+  end
+  for key, art in pairs(cached_art_by_key) do
+    if art and fits(art, box) then return key end
+  end
+  return exact_key
+end
+
 ---@param key string
 ---@param request ImageRequestProps
+---@param box ImageBoxProps
 ---@param cell_size CellSizeProps
-local function start(key, request, cell_size)
-  pending_keys[key] = true
+---@param on_done fun()
+local function convert(key, request, box, cell_size, on_done)
   local directory = vim.fn.tempname()
   vim.fn.mkdir(directory, 'p')
+  local command = build_command(request, box, cell_size, directory)
   process_runner.run_async(
-    build_command(request, cell_size, directory),
+    command,
     { text = false, timeout = CONVERSION_TIMEOUT_MS },
-    ---@param result vim.SystemCompleted
-    function(result)
-      vim.schedule(function()
+    vim.schedule_wrap(
+      ---@param result vim.SystemCompleted
+      function(result)
         pending_keys[key] = nil
-        store(
-          key,
-          result.code == 0 and register(directory, cell_size) or FAILED_RESULT
-        )
+        local art = result.code == 0 and register(directory, cell_size)
+        if art then
+          art.box = box
+          store(key, art)
+        else
+          store(box.source_key, FAILED_RESULT)
+          conversion_warning.report(
+            request.source.path,
+            LABEL_OUTCOME,
+            conversion_warning.describe(command, result)
+          )
+        end
         vim.fn.delete(directory, 'rf')
+        on_done()
         if ready_listener then ready_listener() end
-      end)
-    end
+      end
+    )
   )
+end
+
+---@param key string
+---@param request ImageRequestProps
+---@param box ImageBoxProps
+---@param cell_size CellSizeProps
+local function start(key, request, box, cell_size)
+  pending_keys[key] = true
+  ---@type ConversionJobProps
+  local job = {
+    is_wanted = function()
+      return request.buf == nil or image_demand.includes(key)
+    end,
+    run = function(on_done) convert(key, request, box, cell_size, on_done) end,
+    on_dropped = function() pending_keys[key] = nil end,
+  }
+  if image_service.last_drawn(request.source.path) then
+    vim.defer_fn(function() conversion_queue.add(job) end, RESIZE_SETTLE_MS)
+  else
+    conversion_queue.add(job)
+  end
 end
 
 ---@param request ImageRequestProps
 ---@return ImageArtProps|false|nil
 function image_service.request(request)
   local cell_size = terminal_cell_size.resolve()
-  local key = table.concat({
-    request.source.path,
-    request.source.version,
-    request.max_columns,
-    request.max_rows,
-    request.width_columns or '',
-    request.height_pixels or '',
-    cell_size.width,
-    cell_size.height,
-    terminal_image_background.resolve(),
-  }, KEY_SEPARATOR)
+  local box = resolve_box(request, cell_size)
+  local key = resolve_key(box)
   ---@type ImageArtProps|false|nil
   local cached_art = cached_art_by_key[key]
   if
@@ -320,14 +419,15 @@ function image_service.request(request)
     and not graphics_image_registry.positioned(cached_art.positioned_image_id)
   then
     forget(key)
-    cached_art = nil
+    return image_service.request(request)
   end
+  if request.buf then image_demand.add(request.buf, key) end
   if cached_art ~= nil then
     mark_used(key)
     if cached_art then drawn_key_by_path[request.source.path] = key end
     return cached_art
   end
-  if not pending_keys[key] then start(key, request, cell_size) end
+  if not pending_keys[key] then start(key, request, box, cell_size) end
   return PENDING_RESULT
 end
 
@@ -354,6 +454,7 @@ function image_service.clear_cache()
   end
   drawn_key_by_path = {}
   is_executable_by_command = {}
+  conversion_warning.reset()
 end
 
 ---@return integer count

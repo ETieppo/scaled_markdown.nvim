@@ -162,6 +162,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - Inside `<p align="center">` or `<div align="center">`, a picture is centered in the text width (or `max_width`), as on GitHub.
 - A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
 - Like headings, a picture is sent again whenever its rows are redrawn, so large pictures cost more while scrolling.
+- When ImageMagick fails on a file, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
 
 ### Inside tmux
 

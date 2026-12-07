@@ -1,6 +1,10 @@
 local expect = require 'harness.assertions'
+local buffer_factory = require 'helpers.buffer_factory'
+local conversion_warning =
+  require 'scaled_markdown.core.image.conversion_warning'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
+local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local plugin_session = require 'helpers.plugin_session'
@@ -17,6 +21,7 @@ local CELL_HEIGHT = 20
 local IMAGE_WIDTH = 40
 local IMAGE_HEIGHT = 30
 local CACHE_CAPACITY = 64
+local FAKE_PAYLOAD_WIDTH = 40
 local FAKE_PAYLOAD = '\27P0;1;0q"1;1;40;20'
 local SIDEWAYS_EXIF_SEGMENT = '\255\225\0\34Exif\0\0'
   .. 'II*\0\8\0\0\0\1\0'
@@ -51,6 +56,14 @@ local function fake_request(max_columns)
     max_columns = max_columns,
     max_rows = MAX_COLUMNS,
   }
+end
+
+---@param number integer
+---@return ImageRequestProps
+local function numbered_request(number)
+  local request = fake_request(MAX_COLUMNS)
+  request.source.path = ('/cat-%d.png'):format(number)
+  return request
 end
 
 ---@param request ImageRequestProps
@@ -234,7 +247,8 @@ spec.describe('image_service', function()
     function()
       with_fake_magick(function()
         local art = convert(fake_request(MAX_COLUMNS))
-        local resized = fake_request(MAX_COLUMNS - 10)
+        local resized = fake_request(MAX_COLUMNS)
+        resized.width_columns = 10
         expect.is_nil(image_service.request(resized), 'new size pending')
         expect.equal(image_service.last_drawn '/cat.png', art, 'old size kept')
         local resized_art = convert(resized)
@@ -274,16 +288,77 @@ spec.describe('image_service', function()
 
   spec.it('evicts the least recently used pictures', function()
     with_fake_magick(function()
-      local first = fake_request(1)
+      local first = numbered_request(1)
       convert(first)
-      for max_columns = 2, CACHE_CAPACITY + 5 do
-        convert(fake_request(max_columns))
+      for number = 2, CACHE_CAPACITY + 5 do
+        convert(numbered_request(number))
         image_service.request(first)
       end
       local count = image_service.cache_usage()
       expect.equal(count, CACHE_CAPACITY, 'cached pictures')
       expect.truthy(image_service.request(first), 'recently used kept')
-      expect.is_nil(image_service.request(fake_request(2)), 'oldest evicted')
+      expect.is_nil(
+        image_service.request(numbered_request(2)),
+        'oldest evicted'
+      )
+    end)
+  end)
+
+  spec.it('never evicts a picture a visible buffer still needs', function()
+    with_fake_magick(function()
+      local buf = buffer_factory.from_lines { 'text' }
+      local picture_count = CACHE_CAPACITY + 5
+      for number = 1, picture_count do
+        local request = numbered_request(number)
+        request.buf = buf
+        convert(request)
+      end
+      expect.equal(image_service.cache_usage(), picture_count, 'all kept')
+      expect.equal(#commands, picture_count, 'each converted once')
+      image_demand.clear(buf)
+      convert(numbered_request(picture_count + 1))
+      expect.equal(image_service.cache_usage(), CACHE_CAPACITY, 'trimmed')
+    end)
+  end)
+
+  spec.it('reuses a picture that a resized window still fits', function()
+    with_fake_magick(function()
+      local art = convert(fake_request(MAX_COLUMNS))
+      expect.equal(
+        image_service.request(fake_request(MAX_COLUMNS - 10)),
+        art,
+        'narrower window'
+      )
+      expect.equal(#commands, 1, 'conversions')
+      convert(fake_request(2))
+      expect.equal(#commands, 2, 'too narrow for it')
+    end)
+  end)
+
+  spec.it('converts a picture that filled its old window again', function()
+    with_fake_magick(function()
+      convert(fake_request(FAKE_PAYLOAD_WIDTH / CELL_WIDTH))
+      convert(fake_request(MAX_COLUMNS))
+      expect.equal(#commands, 2, 'conversions')
+    end)
+  end)
+
+  spec.it('warns about a file once and does not retry each size', function()
+    with_fake_magick(function()
+      local attempts = 0
+      process_runner.run_async = function(_, _, on_exit)
+        attempts = attempts + 1
+        on_exit { code = 1, signal = 0, stderr = 'improper image header' }
+      end
+      local warnings = stub.spy(conversion_warning, 'report')
+      expect.equal(convert(fake_request(MAX_COLUMNS)), false, 'failed')
+      expect.equal(convert(fake_request(MAX_COLUMNS - 1)), false, 'other size')
+      expect.equal(attempts, 1, 'attempts')
+      expect.deep_equal(
+        warnings,
+        { { '/cat.png', 'keeps its label', 'improper image header' } },
+        'warning'
+      )
     end)
   end)
 

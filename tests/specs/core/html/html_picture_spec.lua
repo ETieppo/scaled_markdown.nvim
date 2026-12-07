@@ -15,7 +15,14 @@ local DARK_SOURCE =
 local LIGHT_IMAGE = '<img src="light.png">'
 local TEXT_WIDTH = 40
 ---@type ImageArtProps
-local ART = { positioned_image_id = 7, columns = 10, rows = 4, byte_count = 0 }
+local ART = {
+  positioned_image_id = 7,
+  columns = 10,
+  rows = 4,
+  byte_count = 0,
+  width = 100,
+  height = 80,
+}
 
 ---@type ImageRequestProps[]
 local requests = {}

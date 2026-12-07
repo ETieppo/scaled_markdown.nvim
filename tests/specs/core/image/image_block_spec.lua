@@ -17,7 +17,14 @@ local LINE = '  ![A cat](cat.png)'
 local START_COL = 2
 local END_COL = #LINE
 ---@type ImageArtProps
-local ART = { positioned_image_id = 7, columns = 30, rows = 4, byte_count = 0 }
+local ART = {
+  positioned_image_id = 7,
+  columns = 30,
+  rows = 4,
+  byte_count = 0,
+  width = 100,
+  height = 80,
+}
 local TAB_WIDTH = 8
 
 local original = {
