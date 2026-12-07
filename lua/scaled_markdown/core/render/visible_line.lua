@@ -1,7 +1,7 @@
 local INLINE_POSITION = 'inline'
 
 ---@class VisibleLineProps
----@field text string what the line shows, icons included
+---@field text string
 ---@field start_col integer
 ---@field end_col integer
 

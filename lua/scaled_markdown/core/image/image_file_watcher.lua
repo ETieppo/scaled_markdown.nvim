@@ -11,27 +11,15 @@ local image_file_watcher = {}
 local paths_by_buffer = {}
 ---@type table<string, WatchedDirectoryProps>
 local watched_by_directory = {}
----@type uv.uv_timer_t?
-local settle_timer = nil
+local settle_timer = assert(vim.uv.new_timer())
 ---@type (fun())?
 local change_listener = nil
 
-local function stop_settle_timer()
-  if not settle_timer then return end
-  settle_timer:stop()
-  settle_timer:close()
-  settle_timer = nil
-end
-
 local function report_once_settled()
-  stop_settle_timer()
-  settle_timer = vim.uv.new_timer()
-  if not settle_timer then return end
   settle_timer:start(
     SETTLE_MS,
     0,
     vim.schedule_wrap(function()
-      stop_settle_timer()
       if change_listener then change_listener() end
     end)
   )
@@ -107,7 +95,7 @@ end
 function image_file_watcher.set_listener(listener) change_listener = listener end
 
 function image_file_watcher.reset()
-  stop_settle_timer()
+  settle_timer:stop()
   paths_by_buffer = {}
   image_file_watcher.sync()
 end

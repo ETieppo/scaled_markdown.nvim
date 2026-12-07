@@ -1,3 +1,5 @@
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+
 ---@type string[]
 local MARKER_PATTERNS = {
   '^%s+',
@@ -36,7 +38,7 @@ end
 function image_prefix.stands_alone(line, wrapper)
   local prefix = line:sub(1, wrapper.start_col)
   local suffix = line:sub(wrapper.end_col + 1)
-  return image_prefix.measure(prefix) == #prefix and vim.trim(suffix) == ''
+  return image_prefix.measure(prefix) == #prefix and utf8_text.is_blank(suffix)
 end
 
 return image_prefix

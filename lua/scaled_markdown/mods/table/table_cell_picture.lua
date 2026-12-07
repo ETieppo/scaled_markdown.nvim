@@ -2,9 +2,10 @@ local html_element_config =
   require 'scaled_markdown.core.html.html_element_config'
 local html_picture_source =
   require 'scaled_markdown.core.html.html_picture_source'
+local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
 local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
-local BLANK = ' '
 ---@type string[]
 local MARKDOWN_PATTERNS = {
   '^!%b[](%b())$',
@@ -37,17 +38,13 @@ local function parse_html(text)
       if picture_tag then return nil end
       picture_tag = tag
     end
-    visible_text = visible_text:sub(1, tag.start_col)
-      .. BLANK:rep(tag.end_col - tag.start_col)
-      .. visible_text:sub(tag.end_col + 1)
+    visible_text = html_picture_tag.blank_out(visible_text, tag)
   end
-  if not picture_tag or vim.trim(visible_text) ~= '' then return nil end
-  local attributes = picture_tag.attributes
-  return {
-    src = html_picture_source.collect(tags)[picture_tag] or attributes.src,
-    width = attributes.width,
-    height = attributes.height,
-  }
+  if not picture_tag or not utf8_text.is_blank(visible_text) then return nil end
+  return html_picture_tag.to_request(
+    picture_tag,
+    html_picture_source.collect(tags)
+  )
 end
 
 ---@param cell_text string

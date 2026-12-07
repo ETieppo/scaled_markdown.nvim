@@ -3,8 +3,8 @@ local HTML_TAG_KIND_ENUM =
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local html_element_config =
   require 'scaled_markdown.core.html.html_element_config'
-
-local BLANK = ' '
+local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 ---@class html_image_wrapper
 local html_image_wrapper = {}
@@ -33,13 +33,13 @@ function html_image_wrapper.find(image_tag, tags, line, mod_config)
   for _, tag in ipairs(tags) do
     if tag.start_row <= row and row <= tag.end_row then
       if not is_invisible(tag, image_tag, mod_config) then return nil end
-      visible_text = visible_text:sub(1, tag.start_col)
-        .. BLANK:rep(tag.end_col - tag.start_col)
-        .. visible_text:sub(tag.end_col + 1)
+      visible_text = html_picture_tag.blank_out(visible_text, tag)
     end
   end
   local prefix_length = image_prefix.measure(line)
-  if vim.trim(visible_text:sub(prefix_length + 1)) ~= '' then return nil end
+  if not utf8_text.is_blank(visible_text:sub(prefix_length + 1)) then
+    return nil
+  end
   return { start_col = prefix_length, end_col = #line:match '^.*%S' }
 end
 

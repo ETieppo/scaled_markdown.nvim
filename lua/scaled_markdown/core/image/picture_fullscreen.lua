@@ -6,6 +6,7 @@ local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 
@@ -74,9 +75,9 @@ local function render(fullscreen)
   } or image_service.last_drawn(source.path)
   if art then
     image_placement_registry.add(fullscreen.buf, {
-      row = math.max(0, math.floor((rows - art.rows) / 2)),
+      row = node_width.center(rows, art.rows),
       col = 0,
-      col_offset = math.max(0, math.floor((columns - art.columns) / 2)),
+      col_offset = node_width.center(columns, art.columns),
       image_id = art.positioned_image_id,
     })
   end

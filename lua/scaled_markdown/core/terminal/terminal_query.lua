@@ -18,7 +18,7 @@ local ATTRIBUTE_SEPARATOR = ';'
 local AUGROUP_NAME = CORE_CONSTANTS.AUGROUP_NAME .. 'TerminalQuery'
 
 ---@class terminal_query
-local terminal_query = {}
+local terminal_query = { PRIMARY_ATTRIBUTES_QUERY = PRIMARY_ATTRIBUTES_QUERY }
 
 ---@type TerminalIdentityProps
 local identity = {}
@@ -65,6 +65,13 @@ local function parse_background_color(sequence)
   local blue = parse_channel(blue_text)
   if not (red and green and blue) then return nil end
   return color_math.rgb_to_hex { red, green, blue }
+end
+
+---@param sequence any
+---@return boolean
+function terminal_query.is_attributes_response(sequence)
+  return type(sequence) == 'string'
+    and sequence:match(PRIMARY_ATTRIBUTES_PATTERN) ~= nil
 end
 
 ---@param sequence string

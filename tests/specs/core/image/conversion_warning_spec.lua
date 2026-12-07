@@ -25,10 +25,10 @@ spec.describe('conversion_warning', function()
   spec.it('names the program when it printed nothing', function()
     expect.equal(
       conversion_warning.describe(
-        { '/usr/bin/ffmpeg' },
+        { '/usr/bin/magick' },
         { code = 124, signal = 9 }
       ),
-      'ffmpeg timed out',
+      'magick timed out',
       'timeout'
     )
     expect.equal(
@@ -40,16 +40,16 @@ spec.describe('conversion_warning', function()
 
   spec.it('warns once per file until reset', function()
     local notifications = stub.spy(vim, 'notify')
-    conversion_warning.report('/a/clip.mp4', 'stays still', 'no space')
-    conversion_warning.report('/a/clip.mp4', 'stays still', 'no space')
+    conversion_warning.report('/a/cat.png', 'keeps its label', 'no space')
+    conversion_warning.report('/a/cat.png', 'keeps its label', 'no space')
     expect.equal(#notifications, 1, 'once')
     expect.equal(
       notifications[1][1],
-      '[scaled_markdown] clip.mp4 stays still: no space',
+      '[scaled_markdown] cat.png keeps its label: no space',
       'message'
     )
     conversion_warning.reset()
-    conversion_warning.report('/a/clip.mp4', 'stays still', 'no space')
+    conversion_warning.report('/a/cat.png', 'keeps its label', 'no space')
     expect.equal(#notifications, 2, 'again after reset')
   end)
 end)

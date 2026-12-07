@@ -6,7 +6,6 @@
 ---@field hidden_tags HtmlTagProps[]
 ---@field anchored_rows table<integer, boolean>
 ---@field context RenderContextProps<HtmlRenderConfigProps>
----@field elements HtmlElementProps[]
 ---@field tags HtmlTagProps[]
 ---@field source_by_image_tag table<HtmlTagProps, string>
 ---@field picture_rows table<integer, boolean>

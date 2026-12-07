@@ -12,14 +12,14 @@ local conversion_queue = {}
 local waiting_jobs = {}
 local running_count = 0
 
-function conversion_queue.drain()
+local function drain()
   while running_count < MAX_RUNNING and #waiting_jobs > 0 do
     local job = table.remove(waiting_jobs, 1) --[[@as ConversionJobProps]]
     if job.is_wanted() then
       running_count = running_count + 1
       job.run(function()
         running_count = running_count - 1
-        vim.schedule(conversion_queue.drain)
+        vim.schedule(drain)
       end)
     else
       job.on_dropped()
@@ -30,7 +30,7 @@ end
 ---@param job ConversionJobProps
 function conversion_queue.add(job)
   waiting_jobs[#waiting_jobs + 1] = job
-  vim.schedule(conversion_queue.drain)
+  vim.schedule(drain)
 end
 
 return conversion_queue

@@ -40,6 +40,16 @@ function image_link.find_wrapper(image_node)
   return { start_col = start_col, end_col = end_col }
 end
 
+---@param image_node TSNode
+---@param buf integer
+---@return string?
+function image_link.read_source(image_node, buf)
+  local destination_node =
+    node_children.find_by_type(image_node, LINK_DESTINATION_NODE_TYPE)
+  return destination_node
+    and vim.treesitter.get_node_text(destination_node, buf)
+end
+
 ---@param context_dto RenderContextProps<ModConfigProps>
 ---@param text_node TSNode
 ---@return boolean
@@ -50,11 +60,8 @@ function image_link.holds_picture(context_dto, text_node)
   if not image_service.is_available() then return false end
   local line = context_dto.line_at((image_node:range()))
   if not image_prefix.stands_alone(line, wrapper) then return false end
-  local destination_node =
-    node_children.find_by_type(image_node, LINK_DESTINATION_NODE_TYPE)
-  if not destination_node then return false end
-  local src = vim.treesitter.get_node_text(destination_node, context_dto.buf)
-  return image_source.resolve(context_dto.buf, src) ~= nil
+  local src = image_link.read_source(image_node, context_dto.buf)
+  return src ~= nil and image_source.resolve(context_dto.buf, src) ~= nil
 end
 
 return image_link

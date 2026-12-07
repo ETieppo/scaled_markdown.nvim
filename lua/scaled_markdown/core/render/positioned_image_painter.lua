@@ -122,8 +122,6 @@ function positioned_image_painter.build_output(screen_placements)
   return synchronized_frame.wrap(build_images(screen_placements))
 end
 
-local function flush_redraw() vim.api.nvim__redraw { flush = true } end
-
 local function clear_and_redraw() vim.cmd(CLEAR_AND_REDRAW_COMMAND) end
 
 ---@param entries string[]
@@ -137,7 +135,7 @@ local function repaint_all(entries, signature, screen_placements)
   local has_dropped = drops_painted_entry(entries)
   painted_signature = signature
   synchronized_frame.draw(
-    has_dropped and clear_and_redraw or flush_redraw,
+    has_dropped and clear_and_redraw or synchronized_frame.flush,
     function() return build_images(screen_placements) end
   )
   remember_painted(entries, screen_placements)
@@ -173,7 +171,7 @@ end
 function positioned_image_painter.redraw()
   local is_changed, entries, screen_placements = paint_changed()
   if is_changed or #screen_placements == 0 then return end
-  synchronized_frame.draw(flush_redraw, function()
+  synchronized_frame.draw(synchronized_frame.flush, function()
     needs_damage_check = false
     return build_images(collect_damaged(entries, screen_placements))
   end)

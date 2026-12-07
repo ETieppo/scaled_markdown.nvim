@@ -16,6 +16,7 @@ local html_image_wrapper =
   require 'scaled_markdown.core.html.html_image_wrapper'
 local html_picture_source =
   require 'scaled_markdown.core.html.html_picture_source'
+local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
 local image_block = require 'scaled_markdown.core.image.image_block'
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
@@ -23,8 +24,6 @@ local inline_virtual_text =
 ---@type string[]
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
-local IMAGE_WIDTH_ATTRIBUTE = 'width'
-local IMAGE_HEIGHT_ATTRIBUTE = 'height'
 local NORMAL_HIGHLIGHT = 'Normal'
 
 ---@class html_element_renderer
@@ -69,21 +68,23 @@ end
 ---@return boolean
 local function draw_picture(state, tag)
   if tag.start_row ~= tag.end_row then return false end
-  local is_drawn = image_block.render(state.context, {
-    row = tag.start_row,
-    start_col = tag.start_col,
-    end_col = tag.end_col,
-    wrapper = html_image_wrapper.find(
-      tag,
-      state.tags,
-      state.context.line_at(tag.start_row),
-      state.mod_config
-    ),
-    src = state.source_by_image_tag[tag]
-      or tag.attributes[IMAGE_SOURCE_ATTRIBUTE],
-    width = tag.attributes[IMAGE_WIDTH_ATTRIBUTE],
-    height = tag.attributes[IMAGE_HEIGHT_ATTRIBUTE],
-  })
+  ---@type ImageBlockProps
+  local block = vim.tbl_extend(
+    'error',
+    html_picture_tag.to_request(tag, state.source_by_image_tag),
+    {
+      row = tag.start_row,
+      start_col = tag.start_col,
+      end_col = tag.end_col,
+      wrapper = html_image_wrapper.find(
+        tag,
+        state.tags,
+        state.context.line_at(tag.start_row),
+        state.mod_config
+      ),
+    }
+  )
+  local is_drawn = image_block.render(state.context, block)
   if is_drawn then
     state.anchored_rows[tag.start_row] = true
     state.picture_rows[tag.start_row] = true
@@ -216,7 +217,6 @@ function html_element_renderer.render(tags, context_dto)
     writer = context_dto.writer,
     mod_config = context_dto.mod_config,
     context = context_dto,
-    elements = html_element_pairer.pair(tags),
     tags = tags,
     source_by_image_tag = html_picture_source.collect(tags),
     picture_rows = {},
@@ -226,7 +226,7 @@ function html_element_renderer.render(tags, context_dto)
   for _, tag in ipairs(tags) do
     render_tag(state, tag)
   end
-  for _, element in ipairs(state.elements) do
+  for _, element in ipairs(html_element_pairer.pair(tags)) do
     render_element(state, element)
   end
   html_empty_row_concealer.conceal(state, context_dto.line_at)
