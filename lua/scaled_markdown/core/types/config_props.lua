@@ -23,6 +23,7 @@
 ---@class ImagesProps
 ---@field enabled? boolean
 ---@field command? string
+---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
 
 ---@class ConfigProps

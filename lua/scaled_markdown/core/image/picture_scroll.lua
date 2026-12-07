@@ -1,0 +1,236 @@
+local config_store = require 'scaled_markdown.core.config.config_store'
+local image_placement_registry =
+  require 'scaled_markdown.core.render.image_placement_registry'
+local view_row_step = require 'scaled_markdown.core.window.view_row_step'
+
+local NORMAL_MODE = 'n'
+local DESCRIPTION = 'Scroll past a picture row by row'
+local SCROLLOFF_OPTION = 'scrolloff'
+local STEP_COMMAND_FORMAT =
+  "<Cmd>lua require('scaled_markdown.core.image.picture_scroll').step('%s')<CR>"
+local NEARBY_LINES = 10
+local MAX_ROWS_PER_MOVE = 3
+local MAX_ROWS_PER_RENDER = 8
+---@type table<string, 'j'|'k'>
+local MOTION_BY_KEY = { j = 'j', k = 'k', ['<Down>'] = 'j', ['<Up>'] = 'k' }
+---@type table<'j'|'k', fun(view: ViewTopProps): ViewTopProps?>
+local STEP_BY_MOTION = { j = view_row_step.down, k = view_row_step.up }
+
+---@class LoweredScrolloffProps
+---@field local_value integer
+---@field line integer
+
+---@class picture_scroll
+local picture_scroll = {}
+
+---@type table<integer, string[]>
+local keys_by_buffer = {}
+---@type table<integer, LoweredScrolloffProps>
+local lowered_by_window = {}
+
+---@param win integer
+---@param value integer
+local function set_scrolloff(win, value)
+  vim.api.nvim_set_option_value(
+    SCROLLOFF_OPTION,
+    value,
+    { scope = 'local', win = win }
+  )
+end
+
+---@param win integer
+---@return integer
+local function own_scrolloff(win)
+  return vim.api.nvim_get_option_value(
+    SCROLLOFF_OPTION,
+    { scope = 'local', win = win }
+  )
+end
+
+---@param win integer
+function picture_scroll.restore_scrolloff(win)
+  local lowered = lowered_by_window[win]
+  lowered_by_window[win] = nil
+  if lowered and vim.api.nvim_win_is_valid(win) then
+    set_scrolloff(win, lowered.local_value)
+  end
+end
+
+---@param buf integer
+function picture_scroll.on_cursor_moved(buf)
+  local win = vim.api.nvim_get_current_win()
+  local lowered = lowered_by_window[win]
+  if not lowered or vim.api.nvim_win_get_buf(win) ~= buf then return end
+  if vim.fn.line '.' ~= lowered.line then
+    picture_scroll.restore_scrolloff(win)
+  end
+end
+
+---@param buf integer
+---@return boolean
+local function has_picture_nearby(buf)
+  local first_line = vim.fn.line 'w0' - NEARBY_LINES
+  local last_line = vim.fn.line 'w$' + NEARBY_LINES
+  for _, placement in ipairs(image_placement_registry.list(buf)) do
+    local line = placement.row + 1
+    if placement.picture and line >= first_line and line <= last_line then
+      return true
+    end
+  end
+  return false
+end
+
+---@param view vim.fn.winsaveview.ret
+---@param top ViewTopProps
+---@return boolean
+local function try_view(view, top)
+  vim.fn.winrestview(vim.tbl_extend('force', view, top))
+  local applied_line = vim.fn.line 'w0'
+  local applied = vim.fn.winsaveview()
+  return applied_line == top.topline
+    and applied.topfill == top.topfill
+    and applied.lnum == view.lnum
+end
+
+---@param view vim.fn.winsaveview.ret
+---@param step fun(view: ViewTopProps): ViewTopProps?
+---@param max_rows integer
+---@return ViewTopProps[]
+local function collect_tops(view, step, max_rows)
+  ---@type ViewTopProps[]
+  local tops = { { topline = view.topline, topfill = view.topfill } }
+  for _ = 1, max_rows do
+    local next_top = step(tops[#tops])
+    if not next_top then break end
+    tops[#tops + 1] = next_top
+  end
+  return tops
+end
+
+---@param from vim.fn.winsaveview.ret
+---@param to vim.fn.winsaveview.ret
+---@param tops ViewTopProps[]
+---@return boolean
+local function try_tops(from, to, tops)
+  for _, top in ipairs(tops) do
+    if try_view(to, top) then return true end
+  end
+  return tops[2] ~= nil and try_view(from, tops[2])
+end
+
+---@param motion 'j'|'k'
+function picture_scroll.step(motion)
+  local win = vim.api.nvim_get_current_win()
+  picture_scroll.restore_scrolloff(win)
+  local local_value = own_scrolloff(win)
+  local from = vim.fn.winsaveview()
+  local tops = collect_tops(from, STEP_BY_MOTION[motion], MAX_ROWS_PER_MOVE)
+  vim.cmd.normal { motion, bang = true }
+  local to = vim.fn.winsaveview()
+  local wanted = vim.wo[win].scrolloff
+  for scrolloff = wanted, 0, -1 do
+    if scrolloff < wanted then set_scrolloff(win, scrolloff) end
+    if try_tops(from, to, tops) then
+      if scrolloff < wanted then
+        lowered_by_window[win] =
+          { local_value = local_value, line = vim.fn.line '.' }
+      end
+      return
+    end
+  end
+  set_scrolloff(win, local_value)
+  vim.fn.winrestview(to)
+end
+
+---@param buf integer
+---@return vim.fn.winsaveview.ret?
+function picture_scroll.save_view(buf)
+  if vim.api.nvim_get_current_buf() ~= buf then return nil end
+  if not keys_by_buffer[buf] then return nil end
+  return vim.fn.winsaveview()
+end
+
+---@param buf integer
+---@param view vim.fn.winsaveview.ret?
+function picture_scroll.keep_view(buf, view)
+  if not view or not has_picture_nearby(buf) then return end
+  local current = vim.fn.winsaveview()
+  if current.topline == view.topline and current.topfill == view.topfill then
+    return
+  end
+  for _, step in ipairs { view_row_step.down, view_row_step.up } do
+    for _, top in ipairs(collect_tops(view, step, MAX_ROWS_PER_RENDER)) do
+      if try_view(view, top) then return end
+    end
+  end
+  vim.fn.winrestview(current)
+end
+
+---@param buf integer
+---@param key string
+---@return string
+local function resolve_key(buf, key)
+  local is_plain = vim.v.count == 0
+    and vim.fn.reg_recording() == ''
+    and vim.fn.reg_executing() == ''
+  if not is_plain or not has_picture_nearby(buf) then return key end
+  return STEP_COMMAND_FORMAT:format(MOTION_BY_KEY[key])
+end
+
+---@param buf integer
+local function map(buf)
+  ---@type string[]
+  local keys = {}
+  vim.api.nvim_buf_call(buf, function()
+    for key in pairs(MOTION_BY_KEY) do
+      if vim.fn.maparg(key, NORMAL_MODE) == '' then
+        vim.keymap.set(
+          NORMAL_MODE,
+          key,
+          function() return resolve_key(buf, key) end,
+          { buffer = buf, expr = true, desc = DESCRIPTION }
+        )
+        keys[#keys + 1] = key
+      end
+    end
+  end)
+  keys_by_buffer[buf] = keys
+end
+
+---@param buf integer
+function picture_scroll.release(buf)
+  local keys = keys_by_buffer[buf]
+  keys_by_buffer[buf] = nil
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    picture_scroll.restore_scrolloff(win)
+  end
+  if not keys or not vim.api.nvim_buf_is_valid(buf) then return end
+  vim.api.nvim_buf_call(buf, function()
+    for _, key in ipairs(keys) do
+      if vim.fn.maparg(key, NORMAL_MODE, false, true).desc == DESCRIPTION then
+        vim.keymap.del(NORMAL_MODE, key, { buffer = buf })
+      end
+    end
+  end)
+end
+
+---@param buf integer
+---@return boolean
+local function has_pictures(buf)
+  for _, placement in ipairs(image_placement_registry.list(buf)) do
+    if placement.picture then return true end
+  end
+  return false
+end
+
+---@param buf integer
+function picture_scroll.update(buf)
+  local images = config_store.get().images --[[@as ImagesProps]]
+  if not images.smooth_scroll or not has_pictures(buf) then
+    if keys_by_buffer[buf] then picture_scroll.release(buf) end
+  elseif not keys_by_buffer[buf] then
+    map(buf)
+  end
+end
+
+return picture_scroll

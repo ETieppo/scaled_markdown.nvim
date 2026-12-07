@@ -3,6 +3,7 @@ local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local picture_keys = require 'scaled_markdown.core.image.picture_keys'
+local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
 local positioned_image_painter =
@@ -72,9 +73,17 @@ local function register_buffer_autocmds(buf)
       if event.event == 'CursorMoved' then
         picture_line_conceal.update(buf)
         picture_keys.update(buf)
+        picture_scroll.on_cursor_moved(buf)
       end
       if REPAINT_EVENTS[event.event] then positioned_image_painter.redraw() end
       render_scheduler.schedule(buf)
+    end,
+  })
+  vim.api.nvim_create_autocmd('BufLeave', {
+    group = augroup_id,
+    buffer = buf,
+    callback = function()
+      picture_scroll.restore_scrolloff(vim.api.nvim_get_current_win())
     end,
   })
   vim.api.nvim_create_autocmd({ 'BufWipeout', 'BufUnload' }, {
@@ -104,6 +113,7 @@ function buffer_attachment.detach(buf)
   pcall(vim.api.nvim_del_augroup_by_name, build_augroup_name(buf))
   restore_window_options(buf)
   picture_keys.release(buf)
+  picture_scroll.release(buf)
   render_pipeline.clear(buf)
 end
 

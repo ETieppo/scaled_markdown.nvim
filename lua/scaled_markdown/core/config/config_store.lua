@@ -62,6 +62,7 @@ local function validate_config(config)
   vim.validate('images', config.images, 'table')
   vim.validate('images.enabled', config.images.enabled, 'boolean')
   vim.validate('images.command', config.images.command, 'string')
+  vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
   vim.validate('images.keys', config.images.keys, 'table')
   for _, name in ipairs { 'fullscreen' } do
     vim.validate(

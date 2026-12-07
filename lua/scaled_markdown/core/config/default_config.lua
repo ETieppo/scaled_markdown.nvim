@@ -27,6 +27,7 @@ local DEFAULT_CONFIG = {
   images = {
     enabled = true,
     command = 'magick',
+    smooth_scroll = true,
     keys = {
       fullscreen = 'f',
     },

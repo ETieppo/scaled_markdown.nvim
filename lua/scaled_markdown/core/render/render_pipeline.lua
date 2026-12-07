@@ -17,6 +17,7 @@ local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
 local picture_keys = require 'scaled_markdown.core.image.picture_keys'
+local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 local render_context_builder =
@@ -155,10 +156,13 @@ function render_pipeline.render(buf)
     )
   end
   html_centered_text.render(base_context_dto, batch.list(), start_row, end_row)
+  local view = picture_scroll.save_view(buf)
   batch.commit()
+  picture_scroll.keep_view(buf, view)
   image_file_watcher.sync()
   picture_line_conceal.update(buf)
   picture_keys.update(buf)
+  picture_scroll.update(buf)
   positioned_image_painter.schedule()
 end
 

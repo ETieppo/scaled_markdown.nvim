@@ -101,6 +101,7 @@ require('scaled_markdown').setup({
   images = {
     enabled = true,
     command = 'magick',
+    smooth_scroll = true,
     keys = {
       fullscreen = 'f',
     },
@@ -118,6 +119,7 @@ Optional keys:
 - `terminal.graphics_protocol`: `auto`, `kitty_placeholder`, `sixel` or `none`.
 - `terminal.allow_tmux_passthrough`: lets the plugin turn on `allow-passthrough` for its own tmux pane. With `false`, graphics inside tmux need you to set it yourself.
 - `images.enabled` / `images.command` / `images.keys`: draw pictures; see [Pictures](#pictures).
+- `images.smooth_scroll`: scroll past pictures a row at a time; see [Pictures](#pictures).
 
 ## Renderers
 
@@ -166,6 +168,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - Inside an element with `align="center"`, such as `<p>`, `<div>` or `<h1>`, pictures, text and headings are centered in the text width (or `max_width`), as on GitHub. Each line of text is centered by itself; lists, quotes, tables and code blocks stay at the left.
 - A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
 - Like headings, a picture is sent again whenever it moves or Neovim writes over it, so large pictures cost more while scrolling.
+- Near a picture, `j`, `k`, `<Down>` and `<Up>` scroll it into and out of view a row at a time, where Neovim would jump by its whole height: the cursor waits on its line until the next one fits. `'scrolloff'` is lowered for the window while a picture leaves no room for it. A count, a macro and a key you have mapped yourself work as usual. `images.smooth_scroll = false` turns it off.
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - On the line of a picture, `f` shows it full screen, where `f`, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.
