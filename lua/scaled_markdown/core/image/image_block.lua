@@ -10,7 +10,6 @@ local picture_request = require 'scaled_markdown.core.image.picture_request'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
-local WHITESPACE_ONLY_PATTERN = '^%s*$'
 local HIDDEN_LINE = ''
 local HIDDEN_TEXT = ''
 local WINDOW_ROW_MARGIN = 2
@@ -25,23 +24,13 @@ local BLANK_VIRTUAL_LINE = {}
 ---@class image_block
 local image_block = {}
 
----@param line string
----@param wrapper ImageWrapperProps
----@return integer
-local function indent_width(line, wrapper)
-  return vim.fn.strdisplaywidth(line:sub(1, wrapper.start_col))
-end
-
 ---@param context_dto RenderContextProps<MaxWidthProps>
 ---@param area SharedTextAreaProps
 ---@param line string
----@return boolean? wraps
----@return boolean? can_unwrap
-local function check_wrap(context_dto, area, line)
-  local wo = vim.wo[context_dto.win]
-  if not wo.wrap then return false, true end
-  if utf8_text.display_width(line) <= area.width then return false, true end
-  return true, wo.conceallevel > 0
+---@return boolean
+local function does_wrap(context_dto, area, line)
+  return vim.wo[context_dto.win].wrap
+    and utf8_text.display_width(line) > area.width
 end
 
 ---@param context_dto RenderContextProps<MaxWidthProps>
@@ -62,9 +51,10 @@ function image_block.render(context_dto, block)
   end
   if not image_service.is_available() then return false end
   local area = shared_text_area.resolve(context_dto)
-  local wraps, can_unwrap = check_wrap(context_dto, area, line)
-  if not can_unwrap then return false end
-  local indent = indent_width(line, wrapper)
+  local wraps = does_wrap(context_dto, area, line)
+  if wraps and vim.wo[context_dto.win].conceallevel == 0 then return false end
+  local prefix = line:sub(1, wrapper.start_col)
+  local indent = utf8_text.display_width(prefix)
   local picture_width = node_width.resolve(area.width, context_dto.mod_config)
   local art, picture = picture_request.load(
     context_dto.buf,
@@ -73,8 +63,7 @@ function image_block.render(context_dto, block)
     math.max(1, area.height - WINDOW_ROW_MARGIN)
   )
   if not art then return false end
-  local has_marker =
-    not line:sub(1, wrapper.start_col):match(WHITESPACE_ONLY_PATTERN)
+  local has_marker = not utf8_text.is_blank(prefix)
   local cover_col = has_marker and wrapper.start_col or 0
   local extra_line = has_marker
       and context_dto.decorate_line_prefix(block.row, wrapper.start_col)
@@ -97,22 +86,22 @@ function image_block.render(context_dto, block)
     utf8_text.display_width(line:sub(cover_col + 1)),
     (has_marker and 0 or col_offset or indent) + art.columns
   )
-  local writer = context_dto.writer
+  local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   if wraps then
-    writer.set_picture_extmark(
+    writer.set_extmark(
       block.row,
       cover_col,
       { end_row = block.row, end_col = #line, conceal = HIDDEN_TEXT }
     )
   end
-  writer.set_picture_extmark(block.row, cover_col, {
+  writer.set_extmark(block.row, cover_col, {
     virt_text = {
       { string.rep(' ', cover_width), CORE_CONSTANTS.PADDING_HIGHLIGHT },
     },
     virt_text_pos = 'overlay',
     virt_lines = extra_lines,
   })
-  if not writer.is_edited(block.row) then
+  if not writer.is_revealed(block.row) then
     image_placement_registry.add(context_dto.buf, {
       row = block.row,
       col = wrapper.start_col,

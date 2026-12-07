@@ -57,9 +57,6 @@ function extmark_writer.new(
   batch,
   edited_rows
 )
-  ---@type ExtmarkWriterProps
-  local writer = {}
-
   ---@param row integer
   ---@param col integer
   ---@param extmark_options vim.api.keyset.set_extmark
@@ -79,43 +76,31 @@ function extmark_writer.new(
     return ok and extmark_id or nil
   end
 
-  ---@param row integer
-  ---@param col integer
-  ---@param extmark_options vim.api.keyset.set_extmark
   ---@param hidden_rows table<integer, boolean>
-  ---@return integer?
-  local function place_unless_hidden(row, col, extmark_options, hidden_rows)
-    if not hidden_rows[row] then return place(row, col, extmark_options) end
-    local placeholder_options = build_height_placeholder(extmark_options)
-    return placeholder_options and place(row, col, placeholder_options)
+  ---@return ExtmarkWriterProps
+  local function build_writer(hidden_rows)
+    ---@type ExtmarkWriterProps
+    local writer = {}
+
+    ---@param row integer
+    ---@param col integer
+    ---@param extmark_options vim.api.keyset.set_extmark
+    ---@return integer?
+    function writer.set_extmark(row, col, extmark_options)
+      if not hidden_rows[row] then return place(row, col, extmark_options) end
+      local placeholder_options = build_height_placeholder(extmark_options)
+      return placeholder_options and place(row, col, placeholder_options)
+    end
+
+    ---@param row integer
+    ---@return boolean
+    function writer.is_revealed(row) return hidden_rows[row] == true end
+
+    return writer
   end
 
-  ---@param row integer
-  ---@param col integer
-  ---@param extmark_options vim.api.keyset.set_extmark
-  ---@return integer?
-  function writer.set_extmark(row, col, extmark_options)
-    return place_unless_hidden(row, col, extmark_options, revealed_rows)
-  end
-
-  ---@param row integer
-  ---@param col integer
-  ---@param extmark_options vim.api.keyset.set_extmark
-  ---@return integer?
-  function writer.set_picture_extmark(row, col, extmark_options)
-    return place_unless_hidden(row, col, extmark_options, edited_rows or {})
-  end
-
-  ---@param row integer
-  ---@return boolean
-  function writer.is_revealed(row) return revealed_rows[row] == true end
-
-  ---@param row integer
-  ---@return boolean
-  function writer.is_edited(row)
-    return edited_rows ~= nil and edited_rows[row] == true
-  end
-
+  local writer = build_writer(revealed_rows)
+  writer.until_edited = build_writer(edited_rows or {})
   return writer
 end
 

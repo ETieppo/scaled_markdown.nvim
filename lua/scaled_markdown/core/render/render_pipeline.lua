@@ -6,18 +6,12 @@ local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
 local html_centered_text =
   require 'scaled_markdown.core.html.html_centered_text'
-local image_file_watcher =
-  require 'scaled_markdown.core.image.image_file_watcher'
-local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local line_prefix_decorator =
   require 'scaled_markdown.core.render.line_prefix_decorator'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
-local picture_line_conceal =
-  require 'scaled_markdown.core.window.picture_line_conceal'
-local picture_keys = require 'scaled_markdown.core.image.picture_keys'
-local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
+local picture_lifecycle = require 'scaled_markdown.core.image.picture_lifecycle'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 local render_context_builder =
@@ -88,9 +82,7 @@ function render_pipeline.namespace_id() return namespace_id end
 ---@param buf integer
 function render_pipeline.clear(buf)
   image_placement_registry.clear(buf)
-  image_demand.clear(buf)
-  image_file_watcher.clear(buf)
-  image_file_watcher.sync()
+  picture_lifecycle.clear(buf)
   extmark_batch.forget(buf)
   if vim.api.nvim_buf_is_valid(buf) then
     vim.api.nvim_buf_clear_namespace(buf, namespace_id, 0, -1)
@@ -122,8 +114,7 @@ function render_pipeline.render(buf)
     return
   end
   image_placement_registry.clear(buf)
-  image_demand.clear(buf)
-  image_file_watcher.clear(buf)
+  picture_lifecycle.begin_render(buf)
   local revealed_rows =
     reveal_range.collect_revealed_rows(win, config_store.get().reveal)
   local batch = extmark_batch.new(buf, namespace_id)
@@ -156,13 +147,7 @@ function render_pipeline.render(buf)
     )
   end
   html_centered_text.render(base_context_dto, batch.list(), start_row, end_row)
-  local view = picture_scroll.save_view(buf)
-  batch.commit()
-  picture_scroll.keep_view(buf, view)
-  image_file_watcher.sync()
-  picture_line_conceal.update(buf)
-  picture_keys.update(buf)
-  picture_scroll.update(buf)
+  picture_lifecycle.commit(buf, batch)
   positioned_image_painter.schedule()
 end
 

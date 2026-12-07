@@ -2,10 +2,7 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local config_store = require 'scaled_markdown.core.config.config_store'
-local picture_keys = require 'scaled_markdown.core.image.picture_keys'
-local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
-local picture_line_conceal =
-  require 'scaled_markdown.core.window.picture_line_conceal'
+local picture_lifecycle = require 'scaled_markdown.core.image.picture_lifecycle'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
@@ -56,7 +53,6 @@ end
 ---@param buf integer
 local function restore_window_options(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    picture_line_conceal.release(win)
     window_option_guard.restore(win)
   end
 end
@@ -71,9 +67,7 @@ local function register_buffer_autocmds(buf)
     callback = function(event)
       if event.event == 'BufWinEnter' then apply_window_options(buf) end
       if event.event == 'CursorMoved' then
-        picture_line_conceal.update(buf)
-        picture_keys.update(buf)
-        picture_scroll.on_cursor_moved(buf)
+        picture_lifecycle.on_cursor_moved(buf)
       end
       if REPAINT_EVENTS[event.event] then positioned_image_painter.redraw() end
       render_scheduler.schedule(buf)
@@ -83,7 +77,7 @@ local function register_buffer_autocmds(buf)
     group = augroup_id,
     buffer = buf,
     callback = function()
-      picture_scroll.restore_scrolloff(vim.api.nvim_get_current_win())
+      picture_lifecycle.on_buffer_left(vim.api.nvim_get_current_win())
     end,
   })
   vim.api.nvim_create_autocmd({ 'BufWipeout', 'BufUnload' }, {
@@ -111,9 +105,8 @@ function buffer_attachment.detach(buf)
   render_scheduler.cancel(buf)
 
   pcall(vim.api.nvim_del_augroup_by_name, build_augroup_name(buf))
+  picture_lifecycle.release(buf)
   restore_window_options(buf)
-  picture_keys.release(buf)
-  picture_scroll.release(buf)
   render_pipeline.clear(buf)
 end
 

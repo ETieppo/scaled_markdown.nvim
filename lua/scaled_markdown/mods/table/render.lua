@@ -21,7 +21,6 @@ local virtual_text_chunks =
 local HIDDEN_LINE = ''
 
 ---@alias TableContextProps RenderContextProps<TableConfigProps>
----@alias TableExtmarkSetterProps fun(row: integer, col: integer, extmark_options: vim.api.keyset.set_extmark): integer?
 
 ---@class table_render
 local table_render = {}
@@ -122,8 +121,8 @@ end
 ---@param anchor_dto TableAnchorProps
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
----@param set_extmark TableExtmarkSetterProps
-local function overlay_anchor(anchor_dto, table_dto, context_dto, set_extmark)
+---@param writer ExtmarkWriterProps
+local function overlay_anchor(anchor_dto, table_dto, context_dto, writer)
   local chunks = anchor_dto.overlay_line
   if not chunks then return end
   local uncovered_width = measure_source_width(
@@ -135,7 +134,7 @@ local function overlay_anchor(anchor_dto, table_dto, context_dto, set_extmark)
     chunks[#chunks + 1] =
       { string.rep(' ', uncovered_width), CORE_CONSTANTS.PADDING_HIGHLIGHT }
   end
-  set_extmark(anchor_dto.row, table_dto.left_col, {
+  writer.set_extmark(anchor_dto.row, table_dto.left_col, {
     virt_text = chunks,
     virt_text_pos = 'overlay',
   })
@@ -144,30 +143,23 @@ end
 ---@param plan_dto TableLinePlanProps
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
----@param picture_rows table<integer, boolean>
-local function write_plan(plan_dto, table_dto, context_dto, picture_rows)
-  local writer = context_dto.writer
-  ---@param row integer
-  ---@return TableExtmarkSetterProps
-  local function setter_of(row)
-    local set_extmark = picture_rows[row] and writer.set_picture_extmark
-      or writer.set_extmark
-    return set_extmark --[[@as TableExtmarkSetterProps]]
-  end
+---@param writer_by_row table<integer, ExtmarkWriterProps>
+local function write_plan(plan_dto, table_dto, context_dto, writer_by_row)
   for _, row in ipairs(plan_dto.concealed_rows) do
-    setter_of(row)(row, 0, { conceal_lines = HIDDEN_LINE })
+    local writer = writer_by_row[row] or context_dto.writer
+    writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
   end
   for _, anchor_dto in ipairs(plan_dto.anchors) do
-    local set_extmark = setter_of(anchor_dto.row)
-    overlay_anchor(anchor_dto, table_dto, context_dto, set_extmark)
+    local writer = writer_by_row[anchor_dto.row] or context_dto.writer
+    overlay_anchor(anchor_dto, table_dto, context_dto, writer)
     if #anchor_dto.lines_above > 0 then
-      set_extmark(anchor_dto.row, 0, {
+      writer.set_extmark(anchor_dto.row, 0, {
         virt_lines = indent_lines(anchor_dto.lines_above, table_dto),
         virt_lines_above = true,
       })
     end
     if #anchor_dto.lines_below > 0 then
-      set_extmark(anchor_dto.row, 0, {
+      writer.set_extmark(anchor_dto.row, 0, {
         virt_lines = indent_lines(anchor_dto.lines_below, table_dto),
       })
     end
@@ -202,8 +194,8 @@ function table_render.render(capture_dto, mod_context_dto)
     build_padded_widths(column_widths, mod_config.cell_padding)
   ---@type TablePicturesByLineProps
   local pictures_by_line = {}
-  ---@type table<integer, boolean>
-  local picture_rows = {}
+  ---@type table<integer, ExtmarkWriterProps>
+  local writer_by_row = {}
   ---@type TableRowEntryProps[]
   local entries = {}
   local body_count = count_body_rows(table_dto)
@@ -227,10 +219,9 @@ function table_render.render(capture_dto, mod_context_dto)
     local row = row_dto.row
     local is_wide = measure_source_width(row, table_dto, context_dto)
       > available_width
-    local is_revealed = context_dto.writer.is_revealed(row)
+    writer_by_row[row] = context_dto.writer
     if table_pictures.has_any(row_dto) then
-      picture_rows[row] = true
-      is_revealed = context_dto.writer.is_edited(row)
+      writer_by_row[row] = context_dto.writer.until_edited
       pictures_by_line[row_lines[1]] = table_pictures.locate(
         row_dto,
         table_dto,
@@ -243,7 +234,7 @@ function table_render.render(capture_dto, mod_context_dto)
       row = row,
       lines = row_lines,
       is_wide = is_wide,
-      is_revealed = is_revealed,
+      is_revealed = writer_by_row[row].is_revealed(row),
     }
   end
   local plan_dto = table_line_planner.plan(
@@ -262,7 +253,7 @@ function table_render.render(capture_dto, mod_context_dto)
     find_following_row(table_dto, context_dto)
   )
   if not plan_dto then return end
-  write_plan(plan_dto, table_dto, context_dto, picture_rows)
+  write_plan(plan_dto, table_dto, context_dto, writer_by_row)
   table_pictures.place(context_dto.buf, plan_dto, pictures_by_line)
 end
 
