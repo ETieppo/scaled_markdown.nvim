@@ -96,6 +96,13 @@ function extmark_writer.new(
     ---@return boolean
     function writer.is_revealed(row) return hidden_rows[row] == true end
 
+    ---@param row integer
+    ---@param start_col integer
+    ---@param end_col integer
+    function writer.drop_inline_text(row, start_col, end_col)
+      if batch then batch.drop_inline_text(row, start_col, end_col) end
+    end
+
     return writer
   end
 

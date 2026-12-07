@@ -4,8 +4,10 @@ local extmark_reader = require 'helpers.extmark_reader'
 local fake_pictures = require 'helpers.fake_pictures'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local image_service = require 'scaled_markdown.core.image.image_service'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 local QUOTE_BAR = '▎'
 ---@type string[]
@@ -74,6 +76,17 @@ spec.describe('pictures in blocks', function()
       #extmark_reader.find_all(buf, extmark_predicates.is_inline),
       0,
       'inline texts'
+    )
+  end)
+
+  spec.it('keeps the link icon of a picture that cannot be drawn', function()
+    stub.replace(image_service, 'request', function() return false end)
+    local buf = render { '[![a](a.png)](https://x.y)', '' }
+    expect.equal(#image_placement_registry.list(buf), 0, 'placements')
+    expect.equal(
+      #extmark_reader.find_all(buf, extmark_predicates.is_inline),
+      2,
+      'link and image icons'
     )
   end)
 

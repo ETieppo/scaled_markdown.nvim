@@ -1,9 +1,5 @@
-local image_prefix = require 'scaled_markdown.core.image.image_prefix'
-local image_service = require 'scaled_markdown.core.image.image_service'
-local image_source = require 'scaled_markdown.core.image.image_source'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 
-local IMAGE_NODE_TYPE = 'image'
 local LINK_TEXT_NODE_TYPE = 'link_text'
 local LINK_DESTINATION_NODE_TYPE = 'link_destination'
 
@@ -48,20 +44,6 @@ function image_link.read_source(image_node, buf)
     node_children.find_by_type(image_node, LINK_DESTINATION_NODE_TYPE)
   return destination_node
     and vim.treesitter.get_node_text(destination_node, buf)
-end
-
----@param context_dto RenderContextProps<ModConfigProps>
----@param text_node TSNode
----@return boolean
-function image_link.holds_picture(context_dto, text_node)
-  local image_node = node_children.find_by_type(text_node, IMAGE_NODE_TYPE)
-  local wrapper = image_node and image_link.find_wrapper(image_node)
-  if not image_node or not wrapper then return false end
-  if not image_service.is_available() then return false end
-  local line = context_dto.line_at((image_node:range()))
-  if not image_prefix.stands_alone(line, wrapper) then return false end
-  local src = image_link.read_source(image_node, context_dto.buf)
-  return src ~= nil and image_source.resolve(context_dto.buf, src) ~= nil
 end
 
 return image_link

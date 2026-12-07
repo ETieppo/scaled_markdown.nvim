@@ -2,6 +2,7 @@ local KEY_SEPARATOR = '\31'
 local NO_END = ''
 local END_ROW_OPTION = 'end_row'
 local END_COL_OPTION = 'end_col'
+local INLINE_POSITION = 'inline'
 
 ---@class ExtmarkBatchEntryProps
 ---@field row integer
@@ -12,6 +13,7 @@ local END_COL_OPTION = 'end_col'
 
 ---@class ExtmarkBatchProps
 ---@field add fun(row: integer, col: integer, options: vim.api.keyset.set_extmark)
+---@field drop_inline_text fun(row: integer, start_col: integer, end_col: integer)
 ---@field list fun(): ExtmarkBatchEntryProps[]
 ---@field commit fun()
 
@@ -70,6 +72,18 @@ local function collect_keys(entries)
   )
 end
 
+---@param entries ExtmarkBatchEntryProps[]
+---@return table<integer, ExtmarkBatchEntryProps[]>
+local function group_by_row(entries)
+  ---@type table<integer, ExtmarkBatchEntryProps[]>
+  local entries_by_row = {}
+  for _, entry in ipairs(entries) do
+    entries_by_row[entry.row] = entries_by_row[entry.row] or {}
+    table.insert(entries_by_row[entry.row], entry)
+  end
+  return entries_by_row
+end
+
 ---@param buf integer
 ---@param namespace_id integer
 ---@return table<integer, PlacedExtmarkProps[]>
@@ -125,28 +139,37 @@ function extmark_batch.forget(buf) style_by_id_by_buffer[buf] = nil end
 function extmark_batch.new(buf, namespace_id)
   ---@type ExtmarkBatchEntryProps[]
   local entries = {}
-  ---@type table<integer, ExtmarkBatchEntryProps[]>
-  local entries_by_row = {}
   ---@type ExtmarkBatchProps
   local batch = {
     add = function(row, col, options)
       local style = encode_style(options)
-      ---@type ExtmarkBatchEntryProps
-      local entry = {
+      entries[#entries + 1] = {
         row = row,
         col = col,
         options = options,
         key = build_key(row, col, options.end_row, options.end_col, style),
         style = style,
       }
-      entries[#entries + 1] = entry
-      entries_by_row[row] = entries_by_row[row] or {}
-      table.insert(entries_by_row[row], entry)
+    end,
+
+    drop_inline_text = function(row, start_col, end_col)
+      entries = vim.tbl_filter(
+        ---@param entry ExtmarkBatchEntryProps
+        ---@return boolean
+        function(entry)
+          return entry.row ~= row
+            or entry.col < start_col
+            or entry.col >= end_col
+            or entry.options.virt_text_pos ~= INLINE_POSITION
+        end,
+        entries
+      )
     end,
 
     list = function() return entries end,
 
     commit = function()
+      local entries_by_row = group_by_row(entries)
       local old_style_by_id = style_by_id_by_buffer[buf] or {}
       ---@type table<integer, string>
       local style_by_id = {}

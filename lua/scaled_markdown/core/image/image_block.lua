@@ -87,6 +87,7 @@ function image_block.render(context_dto, block)
     (has_marker and 0 or col_offset or indent) + art.columns
   )
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
+  writer.drop_inline_text(block.row, wrapper.start_col, wrapper.end_col)
   if wraps then
     writer.set_extmark(
       block.row,
