@@ -187,6 +187,53 @@ spec.describe('positioned image painter', function()
     end
   )
 
+  spec.it('stops an image at the edge when scrolled sideways', function()
+    local _, image_id = place_image(2)
+    vim.api.nvim_buf_set_lines(0, 4, 5, false, { string.rep('x', 200) })
+    vim.wo.wrap = false
+    vim.api.nvim_win_set_cursor(0, { 5, 100 })
+    vim.fn.winrestview { leftcol = 50 }
+    expect.deep_equal(
+      screen_image_geometry.collect(),
+      { { screen_row = 3, screen_col = 1, image_id = image_id } },
+      'left edge'
+    )
+  end)
+
+  spec.it('draws in a floating window, below the floats over it', function()
+    local _, image_id = place_image(2)
+    local float = vim.api.nvim_open_win(0, true, {
+      relative = 'editor',
+      row = 5,
+      col = 10,
+      width = 30,
+      height = 10,
+      border = 'single',
+      zindex = 50,
+    })
+    vim.wo[float].signcolumn = 'no'
+    expect.deep_equal(
+      vim.tbl_filter(
+        ---@param placement ScreenImagePlacementProps
+        ---@return boolean
+        function(placement) return placement.screen_row > 5 end,
+        screen_image_geometry.collect()
+      ),
+      { { screen_row = 9, screen_col = 12, image_id = image_id } },
+      'inside its border'
+    )
+    vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), false, {
+      relative = 'editor',
+      row = 0,
+      col = 0,
+      width = vim.o.columns,
+      height = vim.o.lines,
+      zindex = 60,
+    })
+    expect.deep_equal(screen_image_geometry.collect(), {}, 'covered')
+    vim.cmd 'fclose!'
+  end)
+
   spec.it(
     'moves the cursor to each image inside synchronized output',
     function()

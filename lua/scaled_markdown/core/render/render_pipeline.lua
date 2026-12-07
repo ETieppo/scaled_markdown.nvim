@@ -89,7 +89,9 @@ end
 ---@param buf integer
 function render_pipeline.render(buf)
   if not vim.api.nvim_buf_is_valid(buf) then return end
-  local win = vim.fn.bufwinid(buf)
+  local current_win = vim.api.nvim_get_current_win()
+  local win = vim.api.nvim_win_get_buf(current_win) == buf and current_win
+    or vim.fn.bufwinid(buf)
   if win == -1 then return end
   local start_row, end_row = viewport_range.resolve(win, buf)
   local trees_by_language =

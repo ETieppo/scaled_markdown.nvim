@@ -5,9 +5,18 @@ local graphics_image_registry =
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 
-local NO_BORDER = 'none'
 local BORDER_WIDTH = 1
+local TOP_BORDER_INDEX = 2
+local RIGHT_BORDER_INDEX = 4
+local BOTTOM_BORDER_INDEX = 6
+local LEFT_BORDER_INDEX = 8
 local LAST_ROW_MARGIN = 1
+
+---@class WindowBorderProps
+---@field top integer
+---@field right integer
+---@field bottom integer
+---@field left integer
 
 ---@class screen_image_geometry
 local screen_image_geometry = {}
@@ -33,23 +42,45 @@ local function contains(outer, inner)
 end
 
 ---@param win integer
----@return ScreenRectProps?
-local function text_area_rect(win)
-  local window_info = vim.fn.getwininfo(win)[1]
-  if not window_info then return nil end
-  local top = window_info.winrow + (window_info.winbar or 0)
+---@return boolean
+local function is_floating(win)
+  return vim.api.nvim_win_get_config(win).relative ~= ''
+end
+
+---@param win integer
+---@return WindowBorderProps
+local function border_widths(win)
+  local border = vim.api.nvim_win_get_config(win).border
+  ---@param index integer
+  ---@return integer
+  local function width(index)
+    if type(border) ~= 'table' or #border == 0 then return 0 end
+    local side = border[(index - 1) % #border + 1]
+    local character = type(side) == 'table' and side[1] or side
+    return character ~= '' and BORDER_WIDTH or 0
+  end
   return {
-    top = top,
-    left = window_info.wincol + window_info.textoff,
-    bottom = top + window_info.height - 1,
-    right = window_info.wincol + window_info.width - 1,
+    top = width(TOP_BORDER_INDEX),
+    right = width(RIGHT_BORDER_INDEX),
+    bottom = width(BOTTOM_BORDER_INDEX),
+    left = width(LEFT_BORDER_INDEX),
   }
 end
 
 ---@param win integer
----@return boolean
-local function is_floating(win)
-  return vim.api.nvim_win_get_config(win).relative ~= ''
+---@return ScreenRectProps?
+local function text_area_rect(win)
+  local window_info = vim.fn.getwininfo(win)[1]
+  if not window_info then return nil end
+  local border = border_widths(win)
+  local top = window_info.winrow + border.top + (window_info.winbar or 0)
+  local left = window_info.wincol + border.left
+  return {
+    top = top,
+    left = left + window_info.textoff,
+    bottom = top + window_info.height - 1,
+    right = left + window_info.width - 1,
+  }
 end
 
 ---@param win integer
@@ -57,25 +88,44 @@ end
 local function floating_rect(win)
   local window_info = vim.fn.getwininfo(win)[1]
   if not window_info then return nil end
-  local border = vim.api.nvim_win_get_config(win).border
-  local has_border = border ~= nil
-    and border ~= NO_BORDER
-    and not (type(border) == 'table' and #border == 0)
-  local border_width = has_border and BORDER_WIDTH or 0
+  local border = border_widths(win)
+  local inner_height = window_info.height + (window_info.winbar or 0)
   return {
-    top = window_info.winrow - border_width,
-    left = window_info.wincol - border_width,
-    bottom = window_info.winrow + window_info.height - 1 + border_width,
-    right = window_info.wincol + window_info.width - 1 + border_width,
+    top = window_info.winrow,
+    left = window_info.wincol,
+    bottom = window_info.winrow + border.top + inner_height + border.bottom - 1,
+    right = window_info.wincol
+      + border.left
+      + window_info.width
+      + border.right
+      - 1,
   }
 end
 
+---@param float integer
+---@param win integer
+---@return boolean
+local function is_above(float, win)
+  if float == win then return false end
+  local float_config = vim.api.nvim_win_get_config(float)
+  if float_config.hide then return false end
+  if not is_floating(win) then return true end
+  local win_zindex = vim.api.nvim_win_get_config(win).zindex
+  if float_config.zindex ~= win_zindex then
+    return float_config.zindex > win_zindex
+  end
+  return float > win
+end
+
+---@param win integer
 ---@return ScreenRectProps[]
-local function collect_covering_rects()
+local function collect_covering_rects(win)
   ---@type ScreenRectProps[]
   local rects = {}
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if is_floating(win) then rects[#rects + 1] = floating_rect(win) end
+  for _, other_win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if is_floating(other_win) and is_above(other_win, win) then
+      rects[#rects + 1] = floating_rect(other_win)
+    end
   end
   local popup = vim.fn.pum_getpos()
   if popup and popup.height then
@@ -141,6 +191,31 @@ end
 ---@param win integer
 ---@param placement ImagePlacementProps
 ---@param window_rect ScreenRectProps
+---@return integer?
+local function sideways_top_row(win, placement, window_rect)
+  local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  local top_row = view.topline - 1
+  local is_below_top = placement.row >= top_row
+    and placement.row < vim.fn.line('w$', win)
+  if view.leftcol == 0 or not is_below_top then return nil end
+  local row = placement.row
+  local heights =
+    vim.api.nvim_win_text_height(win, { start_row = top_row, end_row = row })
+  local own_text = vim.api.nvim_win_text_height(
+    win,
+    { start_row = row, start_vcol = 0, end_row = row }
+  )
+  local top_filler = vim.api.nvim_win_text_height(
+    win,
+    { start_row = top_row, end_row = top_row }
+  ).fill
+  local hidden_filler = top_filler - view.topfill
+  return window_rect.top + heights.all - own_text.all - hidden_filler
+end
+
+---@param win integer
+---@param placement ImagePlacementProps
+---@param window_rect ScreenRectProps
 ---@return integer? top
 ---@return integer? left
 local function locate(win, placement, window_rect)
@@ -157,6 +232,7 @@ local function locate(win, placement, window_rect)
     return position.row, left
   end
   local top = filler_top_row(win, placement, window_rect)
+    or sideways_top_row(win, placement, window_rect)
   if not top then return nil end
   return top, offset_col(win, placement, window_rect)
 end
@@ -180,6 +256,7 @@ local function collect_window(
       top, left = locate(win, placement, window_rect)
     end
     if image and top and left then
+      left = math.max(left, window_rect.left)
       local right = left + image.columns - 1
       ---@type ScreenRectProps
       local image_rect =
@@ -214,14 +291,13 @@ end
 function screen_image_geometry.collect()
   ---@type ScreenImagePlacementProps[]
   local screen_placements = {}
-  local covering_rects = collect_covering_rects()
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local buf = vim.api.nvim_win_get_buf(win)
-    if not is_floating(win) and buffer_state_store.is_attached(buf) then
+    if buffer_state_store.is_attached(buf) then
       collect_window(
         win,
         image_placement_registry.list(buf),
-        covering_rects,
+        collect_covering_rects(win),
         screen_placements
       )
     end
