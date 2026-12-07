@@ -12,6 +12,8 @@ local stub = require 'harness.stub'
 
 local MOD_NAME = 'table'
 local MAX_WIDTH = 40
+local NARROW_WIDTH = 30
+local SHORT_HEIGHT = 6
 local PICTURE_ROW = 2
 ---@type string[]
 local LINES = {
@@ -97,6 +99,31 @@ spec.describe('table pictures', function()
       requests[1].max_columns,
       math.floor((MAX_WIDTH - borders - padding) / 2),
       'columns'
+    )
+  end)
+
+  spec.it('fits the narrowest and shortest window showing it', function()
+    local buf = render(LINES)
+    local wide_win = vim.api.nvim_get_current_win()
+    vim.cmd 'vsplit'
+    vim.api.nvim_win_set_width(0, NARROW_WIDTH)
+    local narrow_width = vim.api.nvim_win_get_width(0)
+    vim.cmd 'split'
+    vim.api.nvim_win_set_height(0, SHORT_HEIGHT)
+    vim.api.nvim_set_current_win(wide_win)
+    plugin_session.render(buf)
+    vim.cmd 'only'
+    local request = requests[#requests]
+    local borders, padding, row_margin = 3, 4, 4
+    expect.equal(
+      request.max_columns,
+      math.floor((narrow_width - borders - padding) / 2),
+      'columns of the narrowest window'
+    )
+    expect.equal(
+      request.max_rows,
+      SHORT_HEIGHT - row_margin,
+      'rows of the shortest window'
     )
   end)
 

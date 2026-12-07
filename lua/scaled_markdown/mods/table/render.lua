@@ -180,7 +180,7 @@ function table_render.render(capture_dto, mod_context_dto)
     capture_dto,
     context_dto.buf,
     mod_config.min_column_width,
-    table_pictures.loader(context_dto, capture_dto.node, available_width)
+    table_pictures.loader(context_dto, capture_dto)
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
   local column_widths = table_column_fitter.fit(

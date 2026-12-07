@@ -2,7 +2,9 @@ local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local image_source = require 'scaled_markdown.core.image.image_source'
+local node_width = require 'scaled_markdown.core.render.node_width'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
+local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local table_cell_picture =
   require 'scaled_markdown.mods.table.table_cell_picture'
 local table_column_fitter =
@@ -25,11 +27,13 @@ local WINDOW_ROW_MARGIN = 4
 local table_pictures = {}
 
 ---@param context_dto TableContextProps
----@param table_node TSNode
----@param available_width integer
+---@param capture_dto CaptureProps
+---@param area SharedTextAreaProps
 ---@return integer
-local function measure_max_columns(context_dto, table_node, available_width)
-  local column_count = table_dto_builder.count_columns(table_node)
+local function measure_max_columns(context_dto, capture_dto, area)
+  local column_count = table_dto_builder.count_columns(capture_dto.node)
+  local available_width = node_width.resolve(area.width, context_dto.mod_config)
+    - capture_dto.start_col
   local content_width = table_column_fitter.content_budget(
     column_count,
     context_dto.mod_config.cell_padding,
@@ -39,25 +43,27 @@ local function measure_max_columns(context_dto, table_node, available_width)
 end
 
 ---@param context_dto TableContextProps
----@param table_node TSNode
----@param available_width integer
+---@param capture_dto CaptureProps
 ---@return TablePictureLoaderProps
-function table_pictures.loader(context_dto, table_node, available_width)
+function table_pictures.loader(context_dto, capture_dto)
+  ---@type SharedTextAreaProps?
+  local area = nil
   ---@type integer?
   local max_columns = nil
-  local max_rows = math.max(
-    1,
-    vim.api.nvim_win_get_height(context_dto.win) - WINDOW_ROW_MARGIN
-  )
   return function(cell_text)
     local request = table_cell_picture.parse(cell_text)
     if not request then return nil end
     if image_source.is_for_other_theme(request.src) then return nil, true end
     if not image_service.is_available() then return nil end
+    area = area or shared_text_area.resolve(context_dto)
     max_columns = max_columns
-      or measure_max_columns(context_dto, table_node, available_width)
-    local art, picture =
-      picture_request.load(context_dto.buf, request, max_columns, max_rows)
+      or measure_max_columns(context_dto, capture_dto, area)
+    local art, picture = picture_request.load(
+      context_dto.buf,
+      request,
+      max_columns,
+      math.max(1, area.height - WINDOW_ROW_MARGIN)
+    )
     if not art or art.columns > max_columns then return nil end
     return {
       image_id = art.positioned_image_id,
