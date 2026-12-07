@@ -1,5 +1,6 @@
 local compact_font_outline_reader =
   require 'scaled_markdown.core.font.compact_font_outline_reader'
+local file_reader = require 'scaled_markdown.core.file.file_reader'
 local font_advance_widths =
   require 'scaled_markdown.core.font.font_advance_widths'
 local font_binary_reader =
@@ -15,8 +16,6 @@ local sfnt_table_directory =
 local true_type_outline_reader =
   require 'scaled_markdown.core.font.true_type_outline_reader'
 
-local READ_BINARY_MODE = 'rb'
-local READ_ALL_FORMAT = '*a'
 local UNITS_PER_EM_OFFSET = 18
 local LOCATION_FORMAT_OFFSET = 50
 local GLYPH_COUNT_OFFSET = 4
@@ -31,17 +30,6 @@ local font_face_loader = {}
 
 ---@type table<string, FontFaceProps|boolean>
 local face_by_key = {}
-
----@param path string
----@return string?
-local function read_file(path)
-  local file = io.open(path, READ_BINARY_MODE)
-  if not file then return nil end
-  ---@type string
-  local data = file:read(READ_ALL_FORMAT)
-  file:close()
-  return data
-end
 
 ---@param data string
 ---@param tables table<string, FontTableProps>
@@ -123,7 +111,7 @@ end
 ---@param font_file FontFileProps
 ---@return FontFaceProps?
 local function load_face(font_file)
-  local data = read_file(font_file.path)
+  local data = file_reader.read(font_file.path)
   if not data then return nil end
   local ok, face = pcall(build_face, data, font_file.face_index)
   return ok and face or nil

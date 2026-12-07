@@ -1,9 +1,9 @@
+local file_reader = require 'scaled_markdown.core.file.file_reader'
+
 local CACHE_DIRECTORY_NAME = 'scaled_markdown'
 local CACHE_FILE_NAME = 'font_catalog.mpack'
 local FORMAT_VERSION = 1
-local READ_MODE = 'rb'
 local WRITE_MODE = 'wb'
-local READ_ALL = '*a'
 local CREATE_PARENTS = 'p'
 
 ---@class font_catalog_store
@@ -32,11 +32,7 @@ end
 
 ---@return table<string, FontCatalogRecordProps>
 function font_catalog_store.load()
-  local file = io.open(cache_path(), READ_MODE)
-  if not file then return {} end
-  local content = file:read(READ_ALL)
-  file:close()
-  return decode_records(content or '')
+  return decode_records(file_reader.read(cache_path()) or '')
 end
 
 ---@param records table<string, FontCatalogRecordProps>
