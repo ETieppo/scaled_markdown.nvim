@@ -7,11 +7,9 @@ local screen_image_geometry =
   require 'scaled_markdown.core.render.screen_image_geometry'
 
 local TICK_MS = 20
-local MIN_FRAME_DELAY_MS = 20
 local FLASH_HOLD_MS = 500
 local FLASH_FADE_MS = 700
 local FLASH_STEP_MS = 60
-local PLACEMENT_KEY_FORMAT = '%d@%d,%d'
 ---@type table<string, boolean>
 local OVERDRAWING_MODE_PREFIXES = { c = true, r = true }
 
@@ -109,27 +107,6 @@ local function is_waiting_for_frames(animation)
   return not animation.is_complete and animation.index == #animation.frames
 end
 
----@param delays_ms integer[]
----@return integer[]
-local function clamp_delays(delays_ms)
-  ---@type integer[]
-  local delays = {}
-  for index = 1, #delays_ms do
-    delays[index] = math.max(MIN_FRAME_DELAY_MS, delays_ms[index])
-  end
-  return delays
-end
-
----@param placement ScreenImagePlacementProps
----@return string
-local function placement_key(placement)
-  return PLACEMENT_KEY_FORMAT:format(
-    placement.image_id,
-    placement.screen_row,
-    placement.screen_col
-  )
-end
-
 ---@return boolean
 local function is_screen_overdrawn()
   if vim.fn.pumvisible() == 1 then return true end
@@ -142,7 +119,7 @@ local function collect_visible_keys()
   ---@type table<string, boolean>
   local keys = {}
   for _, placement in ipairs(screen_image_geometry.collect()) do
-    if not placement.strip then keys[placement_key(placement)] = true end
+    keys[positioned_image_painter.entry_of(placement)] = true
   end
   return keys
 end
@@ -165,37 +142,31 @@ end
 
 local function tick()
   local now = vim.uv.now()
-  ---@type table<integer, boolean>
-  local is_due_by_image_id = {}
   local has_running = false
-  local has_due = false
+  ---@type ScreenImagePlacementProps[]
+  local due_placements = {}
   for _, placement in ipairs(playing_placements) do
     local animation = animations_by_image_id[placement.image_id]
     if animation and not is_stopped(animation) then
       has_running = true
-      if is_due_by_image_id[placement.image_id] == nil then
-        is_due_by_image_id[placement.image_id] = is_frame_due(animation, now)
-          or is_flash_due(animation, now)
+      if is_frame_due(animation, now) or is_flash_due(animation, now) then
+        due_placements[#due_placements + 1] = placement
       end
-      has_due = has_due or is_due_by_image_id[placement.image_id]
     end
   end
   if not has_running then
     stop_timer()
     return
   end
-  if not has_due or is_screen_overdrawn() then return end
+  if #due_placements == 0 or is_screen_overdrawn() then return end
   local visible_keys = collect_visible_keys()
   ---@type ScreenImagePlacementProps[]
-  local due_placements = {}
+  local shown_placements = {}
   ---@type table<integer, boolean>
   local is_shown_by_image_id = {}
-  for _, placement in ipairs(playing_placements) do
-    if
-      is_due_by_image_id[placement.image_id]
-      and visible_keys[placement_key(placement)]
-    then
-      due_placements[#due_placements + 1] = placement
+  for _, placement in ipairs(due_placements) do
+    if visible_keys[positioned_image_painter.entry_of(placement)] then
+      shown_placements[#shown_placements + 1] = placement
       is_shown_by_image_id[placement.image_id] = true
     end
   end
@@ -204,8 +175,10 @@ local function tick()
     advance(animation, now)
     show_frame(image_id, animation, now)
   end
-  if #due_placements > 0 then
-    vim.api.nvim_ui_send(positioned_image_painter.build_output(due_placements))
+  if #shown_placements > 0 then
+    vim.api.nvim_ui_send(
+      positioned_image_painter.build_output(shown_placements)
+    )
   end
 end
 
@@ -236,15 +209,14 @@ function animation_player.register(
     return
   end
   local image = graphics_image_registry.positioned(image_id)
-  local delays = clamp_delays(delays_ms)
   local now = vim.uv.now()
   ---@type AnimationProps
   local animation = {
-    frames = vim.list_slice(frames),
-    delays_ms = delays,
+    frames = frames,
+    delays_ms = delays_ms,
     loop = loop,
     index = 1,
-    due_ms = now + (delays[1] or 0),
+    due_ms = now + delays_ms[1],
     is_complete = is_complete,
     is_paused = prepared and prepared.is_paused
       or animation_player.was_paused(path) == true,
@@ -267,7 +239,7 @@ function animation_player.prepare(image_id, path, load)
   ---@type AnimationProps
   local animation = {
     frames = { image.payload },
-    delays_ms = { MIN_FRAME_DELAY_MS },
+    delays_ms = {},
     loop = false,
     index = 1,
     due_ms = 0,
@@ -341,7 +313,7 @@ function animation_player.append(image_id, frames, delays_ms, is_complete)
   local animation = animations_by_image_id[image_id]
   if not animation then return end
   vim.list_extend(animation.frames, frames)
-  vim.list_extend(animation.delays_ms, clamp_delays(delays_ms))
+  vim.list_extend(animation.delays_ms, delays_ms)
   animation.is_complete = is_complete
 end
 

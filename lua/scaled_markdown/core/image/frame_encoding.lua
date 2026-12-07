@@ -1,7 +1,9 @@
+local playback_icon = require 'scaled_markdown.core.image.playback_icon'
+
 ---@class frame_encoding
 local frame_encoding = {
   MAX_FRAMES = 300,
-  SIXEL_COLORS = '254',
+  SIXEL_COLORS = tostring(playback_icon.FRAME_COLORS),
   MAX_TOTAL_BYTES = 64 * 1024 * 1024,
 }
 

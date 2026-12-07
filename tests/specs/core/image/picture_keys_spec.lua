@@ -129,7 +129,7 @@ spec.describe('picture_keys', function()
   spec.it('maps the key that is set', function()
     plugin_session.start {
       renderer = 'plain',
-      images = { keys = { play = 'p', fullscreen = 'gf' } },
+      images = { keys = { fullscreen = 'gf' } },
     }
     local buf = open_picture(PICTURE)
     move_to(buf, PICTURE_ROW)

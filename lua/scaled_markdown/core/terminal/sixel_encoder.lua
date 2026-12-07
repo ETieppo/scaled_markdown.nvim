@@ -40,7 +40,7 @@ end
 ---@param parts string[]
 ---@param column_bits table<integer, integer>
 ---@param last_column integer
-local function append_color_row(parts, column_bits, last_column)
+function sixel_encoder.append_row(parts, column_bits, last_column)
   local run_character = nil
   local run_length = 0
   for column = 1, last_column do
@@ -153,7 +153,11 @@ function sixel_encoder.encode(
     table.sort(band_indices)
     for _, index in ipairs(band_indices) do
       parts[#parts + 1] = COLOR_SELECTION_FORMAT:format(index - 1)
-      append_color_row(parts, bits_by_index[index], last_column_by_index[index])
+      sixel_encoder.append_row(
+        parts,
+        bits_by_index[index],
+        last_column_by_index[index]
+      )
       parts[#parts + 1] = CARRIAGE_RETURN
     end
     parts[#parts + 1] = NEXT_BAND

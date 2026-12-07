@@ -1,9 +1,10 @@
+local conversion_process =
+  require 'scaled_markdown.core.image.conversion_process'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
-local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local MAX_ANIMATION_PIXELS = 48 * 1000 * 1000
 local DEFAULT_DELAY_MS = 100
@@ -105,15 +106,16 @@ local function build_animation_command(props, directory)
 end
 
 ---@param output string
----@return integer?
-local function sum_pixels(output)
-  local total = 0
-  local found = false
+---@return integer pixel_count
+---@return integer frame_count
+local function measure(output)
+  local pixel_count = 0
+  local frame_count = 0
   for width, height in output:gmatch '(%d+) (%d+)' do
-    total = total + tonumber(width) * tonumber(height)
-    found = true
+    pixel_count = pixel_count + tonumber(width) * tonumber(height)
+    frame_count = frame_count + 1
   end
-  return found and total or nil
+  return pixel_count, frame_count
 end
 
 ---@param props MotionEncodeProps
@@ -121,39 +123,25 @@ end
 ---@param on_update MotionUpdateListener
 function animated_image_frames.encode(props, directory, on_update)
   local measure_command = build_measure_command(props)
-  process_runner.run_async(
-    measure_command,
-    { text = true, timeout = magick_limits.TIMEOUT_MS },
-    vim.schedule_wrap(
-      ---@param measured vim.SystemCompleted
-      function(measured)
-        if measured.code ~= 0 then
-          on_update(nil, conversion_warning.describe(measure_command, measured))
-          return
-        end
-        local pixels = sum_pixels(measured.stdout or '')
-        if not pixels or pixels > MAX_ANIMATION_PIXELS then
-          on_update(nil, nil)
-          return
-        end
-        local command = build_animation_command(props, directory)
-        process_runner.run_async(
-          command,
-          { text = false, timeout = magick_limits.TIMEOUT_MS },
-          vim.schedule_wrap(
-            ---@param result vim.SystemCompleted
-            function(result)
-              if result.code ~= 0 then
-                on_update(nil, conversion_warning.describe(command, result))
-                return
-              end
-              on_update(collect_animation(directory), nil)
-            end
-          )
-        )
+  conversion_process.run(measure_command, function(measured)
+    if measured.code ~= 0 then
+      on_update(nil, conversion_warning.describe(measure_command, measured))
+      return
+    end
+    local pixel_count, frame_count = measure(measured.stdout or '')
+    if frame_count == 0 or pixel_count > MAX_ANIMATION_PIXELS then
+      on_update(nil, nil)
+      return
+    end
+    local command = build_animation_command(props, directory)
+    conversion_process.run(command, function(result)
+      if result.code ~= 0 then
+        on_update(nil, conversion_warning.describe(command, result))
+        return
       end
-    )
-  )
+      on_update(collect_animation(directory), nil)
+    end)
+  end)
 end
 
 return animated_image_frames

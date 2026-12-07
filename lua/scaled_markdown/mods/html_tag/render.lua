@@ -53,21 +53,19 @@ local function is_in_code_span(node, row, col)
 end
 
 ---@param tags HtmlTagProps[]
----@param closing_index integer
----@return boolean
-local function has_opening(tags, closing_index)
-  local name = tags[closing_index].name
-  local depth = 0
-  for index = closing_index - 1, 1, -1 do
-    local tag = tags[index]
-    if tag.name == name and tag.kind == HTML_TAG_KIND_ENUM.CLOSING then
-      depth = depth + 1
-    elseif tag.name == name and tag.kind == HTML_TAG_KIND_ENUM.OPENING then
-      if depth == 0 then return true end
-      depth = depth - 1
+---@param name string
+---@return HtmlTagProps?
+local function find_unclosed(tags, name)
+  ---@type HtmlTagProps[]
+  local open_tags = {}
+  for _, tag in ipairs(tags) do
+    if tag.name == name and tag.kind == HTML_TAG_KIND_ENUM.OPENING then
+      open_tags[#open_tags + 1] = tag
+    elseif tag.name == name and tag.kind == HTML_TAG_KIND_ENUM.CLOSING then
+      open_tags[#open_tags] = nil
     end
   end
-  return false
+  return open_tags[#open_tags]
 end
 
 ---@param line string
@@ -84,24 +82,16 @@ end
 ---@return HtmlTagProps?
 local function find_paired_opening(node, line, closing_tag)
   local row = closing_tag.start_row
-  ---@type HtmlTagProps[]
-  local open_tags = {}
-  for _, tag in
-    ipairs(html_tag_scanner.scan(line:sub(1, closing_tag.start_col), row, 0))
-  do
-    if
-      tag.name == closing_tag.name
-      and not is_escaped(line, tag.start_col)
-      and not is_in_code_span(node, row, tag.start_col)
-    then
-      if tag.kind == HTML_TAG_KIND_ENUM.OPENING then
-        open_tags[#open_tags + 1] = tag
-      elseif tag.kind == HTML_TAG_KIND_ENUM.CLOSING then
-        open_tags[#open_tags] = nil
-      end
-    end
-  end
-  return open_tags[#open_tags]
+  local tags = vim.tbl_filter(
+    ---@param tag HtmlTagProps
+    ---@return boolean
+    function(tag)
+      return not is_escaped(line, tag.start_col)
+        and not is_in_code_span(node, row, tag.start_col)
+    end,
+    html_tag_scanner.scan(line:sub(1, closing_tag.start_col), row, 0)
+  )
+  return find_unclosed(tags, closing_tag.name)
 end
 
 ---@param tags HtmlTagProps[]
@@ -138,7 +128,10 @@ local function recover_openings(node, buf, tags)
   for closing_index, closing_tag in ipairs(tags) do
     if
       closing_tag.kind == HTML_TAG_KIND_ENUM.CLOSING
-      and not has_opening(tags, closing_index)
+      and not find_unclosed(
+        vim.list_slice(tags, 1, closing_index - 1),
+        closing_tag.name
+      )
     then
       local row = closing_tag.start_row
       local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''

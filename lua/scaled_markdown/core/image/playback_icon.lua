@@ -1,13 +1,16 @@
-local RASTER_PATTERN = '^\27P[%d;]*q"%d+;%d+;(%d+);(%d+)()'
-local PALETTE = '#254;2;6;7;9#255;2;100;100;100'
-local DISK_REGISTER = '$#254'
-local GLYPH_REGISTER = '$#255'
+local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
+local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
+
+local FRAME_COLORS = 254
+local DISK_COLOR = FRAME_COLORS
+local GLYPH_COLOR = FRAME_COLORS + 1
+local PALETTE = ('#%d;2;6;7;9#%d;2;100;100;100'):format(DISK_COLOR, GLYPH_COLOR)
+local DISK_REGISTER = ('$#%d'):format(DISK_COLOR)
+local GLYPH_REGISTER = ('$#%d'):format(GLYPH_COLOR)
 local LAST_REGISTER_PATTERN = '.*(#%d+)'
 local BAND_END = '-'
 local BAND_HEIGHT = 6
-local EMPTY_SIXEL = 63
-local RUN_FORMAT = '!%d%s'
-local MIN_RUN = 4
+local LEFT_FORMAT = '!%d?'
 local SIZE_RATIO = 0.3
 local MIN_DIAMETER = 24
 local MAX_DIAMETER = 112
@@ -35,6 +38,7 @@ local playback_icon = {
   PLAY = 'play',
   ---@type PlaybackIcon
   PAUSE = 'pause',
+  FRAME_COLORS = FRAME_COLORS,
 }
 
 ---@type table<PlaybackIcon, fun(u: number, v: number): boolean>
@@ -89,19 +93,8 @@ end
 ---@return string
 local function encode_run(left, values)
   ---@type string[]
-  local parts = { RUN_FORMAT:format(left, string.char(EMPTY_SIXEL)) }
-  local index = 1
-  while index <= #values do
-    local last = index
-    while values[last + 1] == values[index] do
-      last = last + 1
-    end
-    local count = last - index + 1
-    local character = string.char(EMPTY_SIXEL + values[index])
-    parts[#parts + 1] = count >= MIN_RUN and RUN_FORMAT:format(count, character)
-      or character:rep(count)
-    index = last + 1
-  end
+  local parts = { LEFT_FORMAT:format(left) }
+  sixel_encoder.append_row(parts, values, #values)
   return table.concat(parts)
 end
 
@@ -163,23 +156,12 @@ local function insert(payload, header_end, icon, opacity, placement)
 end
 
 ---@param payload string
----@return integer? width
----@return integer? height
----@return integer header_end
-local function read_header(payload)
-  local width, height, header_end = payload:match(RASTER_PATTERN)
-  return tonumber(width), --[[@as integer?]]
-    tonumber(height), --[[@as integer?]]
-    header_end --[[@as integer]]
-end
-
----@param payload string
 ---@param icon PlaybackIcon?
 ---@param opacity number
 ---@return string
 function playback_icon.draw(payload, icon, opacity)
   if not icon then return payload end
-  local width, height, header_end = read_header(payload)
+  local width, height, header_end = sixel_header.read(payload)
   local placement = width and height and place(width, height)
   if not placement then return payload end
   return insert(payload, header_end, icon, opacity, placement)
@@ -192,14 +174,14 @@ end
 ---@return string[]?
 function playback_icon.draw_strips(strips, whole, icon, opacity)
   if not strips or not icon then return strips end
-  local width, height = read_header(whole)
+  local width, height = sixel_header.read(whole)
   local placement = width and height and place(width, height)
   if not placement then return strips end
   ---@type string[]
   local drawn = {}
   local top = 0
   for index, strip in ipairs(strips) do
-    local _, strip_height, header_end = read_header(strip)
+    local _, strip_height, header_end = sixel_header.read(strip)
     drawn[index] = strip_height
         and insert(strip, header_end, icon, opacity, {
           left = placement.left,

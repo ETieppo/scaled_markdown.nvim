@@ -27,14 +27,13 @@ local motion_frames = {}
 function motion_frames.encode(props, on_update)
   local directory = vim.fn.tempname()
   vim.fn.mkdir(directory, 'p')
-  local function remove_directory() vim.fn.delete(directory, 'rf') end
-  if props.is_video then
-    video_frames.encode(props, directory, on_update, remove_directory)
-    return
-  end
-  animated_image_frames.encode(props, directory, function(motion, failure)
-    remove_directory()
-    return on_update(motion, failure)
+  local encoder = props.is_video and video_frames or animated_image_frames
+  encoder.encode(props, directory, function(motion, failure)
+    local is_wanted = on_update(motion, failure)
+    if not motion or motion.is_complete or is_wanted == false then
+      vim.fn.delete(directory, 'rf')
+    end
+    return is_wanted
   end)
 end
 

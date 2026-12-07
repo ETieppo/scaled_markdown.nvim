@@ -58,7 +58,7 @@ local function load(props)
   local art = props.art
   local image_id = art.positioned_image_id
   local is_playing = false
-  local frame_bytes = 0
+  local still_bytes = art.byte_count
 
   ---@param failure string?
   ---@return boolean
@@ -67,8 +67,7 @@ local function load(props)
       conversion_warning.report(props.encode.path, STILL_OUTCOME, failure)
     end
     animation_player.stop(image_id)
-    image_cache.add_bytes(art, -frame_bytes)
-    frame_bytes = 0
+    image_cache.add_bytes(art, still_bytes - art.byte_count)
     props.on_ready()
     return false
   end
@@ -97,9 +96,7 @@ local function load(props)
       is_playing = true
     end
     if not animation_player.is_animated(image_id) then return false end
-    local byte_count = count_bytes(frames)
-    frame_bytes = frame_bytes + byte_count
-    image_cache.add_bytes(art, byte_count)
+    image_cache.add_bytes(art, count_bytes(frames))
     if is_first then props.on_ready() end
     return not is_truncated
   end

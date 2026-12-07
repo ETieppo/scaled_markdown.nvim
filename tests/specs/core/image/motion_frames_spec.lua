@@ -1,193 +1,78 @@
+local animated_image_frames =
+  require 'scaled_markdown.core.image.animated_image_frames'
 local expect = require 'harness.assertions'
+local motion_encoding = require 'helpers.motion_encoding'
 local motion_frames = require 'scaled_markdown.core.image.motion_frames'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
+local video_frames = require 'scaled_markdown.core.image.video_frames'
 
-local WAIT_MS = 10000
-local WIDTH = 24
-local HEIGHT = 12
-local VIDEO_FRAMES = 12
-local VIDEO_FRAME_MS = 83
-local LONG_VIDEO_SECONDS = 50
-local LONG_VIDEO_FRAME_MS = 166
-local HUGE_CANVAS = '5000x5000+0+0'
+---@param is_complete boolean
+---@return MotionFramesProps
+local function motion_of_one_frame(is_complete)
+  return { frames = { 'one' }, delays_ms = { 100 }, is_complete = is_complete }
+end
 
----@class MotionEncodeOutcomeProps
----@field updates MotionFramesProps[]
----@field failure? string
-
----@param props MotionEncodeProps
----@return MotionFramesProps?
----@return MotionEncodeOutcomeProps
-local function encode(props)
-  ---@type MotionEncodeOutcomeProps
-  local outcome = { updates = {} }
-  local is_done = false
-  motion_frames.encode(props, function(update, failure)
-    if not update then
-      outcome.failure = failure
-      is_done = true
-      return false
+---@param is_wanted boolean
+---@return string directory
+---@return MotionUpdateListener
+local function start_video(is_wanted)
+  local directory = ''
+  ---@type MotionUpdateListener
+  local update = function() end
+  stub.replace(
+    video_frames,
+    'encode',
+    ---@param encode_directory string
+    ---@param on_update MotionUpdateListener
+    function(_, encode_directory, on_update)
+      directory = encode_directory
+      update = on_update
     end
-    outcome.updates[#outcome.updates + 1] = update
-    is_done = update.is_complete
-    return true
-  end)
-  vim.wait(WAIT_MS, function() return is_done end)
-  if #outcome.updates == 0 or outcome.failure then return nil, outcome end
-  ---@type MotionFramesProps
-  local motion = { frames = {}, delays_ms = {}, is_complete = false }
-  for _, update in ipairs(outcome.updates) do
-    vim.list_extend(motion.frames, update.frames)
-    vim.list_extend(motion.delays_ms, update.delays_ms)
-    motion.is_complete = update.is_complete
-  end
-  return motion, outcome
+  )
+  motion_frames.encode(
+    motion_encoding.props('/clip.mp4', 'mov', true),
+    function() return is_wanted end
+  )
+  return directory, update
 end
 
----@param path string
----@param seconds integer
----@return vim.SystemCompleted
-local function make_video(path, seconds)
-  return vim
-    .system({
-      'ffmpeg',
-      '-v',
-      'error',
-      '-f',
-      'lavfi',
-      '-i',
-      'testsrc=size=64x48:rate=12',
-      '-t',
-      tostring(seconds),
-      '-pix_fmt',
-      'yuv420p',
-      path,
-    })
-    :wait()
-end
-
----@param path string
----@param reader string
----@param is_video boolean
----@return MotionEncodeProps
-local function encode_props(path, reader, is_video)
-  return {
-    path = path,
-    reader = reader,
-    is_video = is_video,
-    width = WIDTH,
-    height = HEIGHT,
-    background = '#000000',
-    magick = 'magick',
-    ffmpeg = 'ffmpeg',
-  }
-end
+---@param directory string
+---@return boolean
+local function exists(directory) return vim.fn.isdirectory(directory) == 1 end
 
 spec.describe('motion_frames', function()
-  spec.it('encodes each frame of an animated GIF with its delay', function()
-    spec.skip_unless(vim.fn.executable 'magick' == 1, 'magick is not installed')
-    local path = vim.fn.tempname() .. '.gif'
-    vim
-      .system({
-        'magick',
-        '-delay',
-        '20',
-        '-size',
-        ('%dx%d'):format(WIDTH, HEIGHT),
-        'xc:red',
-        'xc:blue',
-        'xc:green',
-        path,
-      })
-      :wait()
-    local motion = encode(encode_props(path, 'gif', false))
-    vim.fn.delete(path)
-    expect.truthy(motion, 'encoded')
-    expect.equal(motion and #motion.frames, 3, 'frames')
-    expect.deep_equal(motion and motion.delays_ms, { 200, 200, 200 }, 'delays')
-    expect.matches(
-      motion and motion.frames[1] or '',
-      ('"1;1;%d;%d'):format(WIDTH, HEIGHT),
-      'frame size'
+  spec.it('reads an animated image with its own encoder', function()
+    local is_called = false
+    stub.replace(
+      animated_image_frames,
+      'encode',
+      function() is_called = true end
     )
+    motion_frames.encode(
+      motion_encoding.props('/cat.gif', 'gif', false),
+      function() return true end
+    )
+    expect.truthy(is_called, 'called')
   end)
 
-  spec.it('delivers the frames of a video in order, batch by batch', function()
-    spec.skip_unless(
-      vim.fn.executable 'magick' == 1 and vim.fn.executable 'ffmpeg' == 1,
-      'magick or ffmpeg is not installed'
-    )
-    stub.replace(vim.uv, 'available_parallelism', function() return 1 end)
-    local path = vim.fn.tempname() .. '.mp4'
-    expect.equal(make_video(path, 1).code, 0, 'test video made')
-    local motion, outcome = encode(encode_props(path, 'mov', true))
-    vim.fn.delete(path)
-    expect.truthy(motion, 'encoded')
-    expect.equal(#outcome.updates, 2, 'one update per batch')
-    expect.falsy(outcome.updates[1].is_complete, 'first batch before the rest')
-    expect.equal(motion and #motion.frames, VIDEO_FRAMES, 'frames')
-    expect.equal(motion and motion.delays_ms[1], VIDEO_FRAME_MS, 'delay')
-    expect.matches(
-      motion and motion.frames[VIDEO_FRAMES] or '',
-      ('"1;1;%d;%d'):format(WIDTH, HEIGHT),
-      'frame size'
-    )
+  spec.it('keeps its files until the last frames arrive', function()
+    local directory, update = start_video(true)
+    update(motion_of_one_frame(false), nil)
+    expect.truthy(exists(directory), 'kept')
+    update(motion_of_one_frame(true), nil)
+    expect.falsy(exists(directory), 'removed')
   end)
 
-  spec.it('lowers the frame rate of a long video to show more of it', function()
-    spec.skip_unless(
-      vim.fn.executable 'magick' == 1 and vim.fn.executable 'ffmpeg' == 1,
-      'magick or ffmpeg is not installed'
-    )
-    local path = vim.fn.tempname() .. '.mp4'
-    expect.equal(make_video(path, LONG_VIDEO_SECONDS).code, 0, 'video made')
-    local motion = encode(encode_props(path, 'mov', true))
-    vim.fn.delete(path)
-    expect.equal(motion and motion.delays_ms[1], LONG_VIDEO_FRAME_MS, 'delay')
-    expect.at_least(motion and #motion.frames or 0, 299, 'whole video')
+  spec.it('removes its files when the frames are not wanted', function()
+    local directory, update = start_video(false)
+    expect.equal(update(motion_of_one_frame(false), nil), false, 'told to stop')
+    expect.falsy(exists(directory), 'removed')
   end)
 
-  spec.it('keeps an animation still when it is too large to read', function()
-    spec.skip_unless(vim.fn.executable 'magick' == 1, 'magick is not installed')
-    local path = vim.fn.tempname() .. '.gif'
-    local made = vim
-      .system({
-        'magick',
-        '-delay',
-        '20',
-        '-size',
-        '10x10',
-        'xc:red',
-        'xc:blue',
-        '-set',
-        'page',
-        HUGE_CANVAS,
-        path,
-      })
-      :wait()
-    expect.equal(made.code, 0, 'test animation made')
-    local started = vim.uv.hrtime()
-    local motion = encode(encode_props(path, 'gif', false))
-    local elapsed_ms = (vim.uv.hrtime() - started) / 1e6
-    vim.fn.delete(path)
-    expect.is_nil(motion, 'stays still')
-    expect.truthy(elapsed_ms < WAIT_MS, 'answered')
-  end)
-
-  spec.it('names the reason when a video cannot be read', function()
-    spec.skip_unless(
-      vim.fn.executable 'magick' == 1 and vim.fn.executable 'ffmpeg' == 1,
-      'magick or ffmpeg is not installed'
-    )
-    local path = vim.fn.tempname() .. '.mp4'
-    vim.fn.writefile({ 'not a video' }, path)
-    local motion, outcome = encode(encode_props(path, 'mov', true))
-    vim.fn.delete(path)
-    expect.is_nil(motion, 'stays still')
-    expect.truthy(
-      outcome.failure and outcome.failure ~= '',
-      'a reason for the warning'
-    )
+  spec.it('removes its files when it fails', function()
+    local directory, update = start_video(true)
+    update(nil, 'disk full')
+    expect.falsy(exists(directory), 'removed')
   end)
 end)

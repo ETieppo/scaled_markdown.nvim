@@ -32,20 +32,15 @@ local needs_damage_check = false
 ---@type fun(screen_placements: ScreenImagePlacementProps[])?
 local painted_listener = nil
 
----@param screen_placements ScreenImagePlacementProps[]
----@return string[]
-local function build_entries(screen_placements)
-  ---@type string[]
-  local entries = {}
-  for index, screen_placement in ipairs(screen_placements) do
-    entries[index] = PLACEMENT_SIGNATURE_FORMAT:format(
-      screen_placement.image_id,
-      screen_placement.strip or WHOLE_IMAGE,
-      screen_placement.screen_row,
-      screen_placement.screen_col
-    )
-  end
-  return entries
+---@param screen_placement ScreenImagePlacementProps
+---@return string
+function positioned_image_painter.entry_of(screen_placement)
+  return PLACEMENT_SIGNATURE_FORMAT:format(
+    screen_placement.image_id,
+    screen_placement.strip or WHOLE_IMAGE,
+    screen_placement.screen_row,
+    screen_placement.screen_col
+  )
 end
 
 ---@param entries string[]
@@ -155,7 +150,8 @@ local function paint_changed()
     return true, {}, {}
   end
   local screen_placements = screen_image_geometry.collect()
-  local entries = build_entries(screen_placements)
+  local entries =
+    vim.tbl_map(positioned_image_painter.entry_of, screen_placements)
   local signature = table.concat(entries, SIGNATURE_SEPARATOR)
   local is_changed = signature ~= painted_signature or needs_repaint
   if is_changed then repaint_all(entries, signature, screen_placements) end

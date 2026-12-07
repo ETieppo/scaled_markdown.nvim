@@ -3,6 +3,7 @@ local file_reader = require 'scaled_markdown.core.file.file_reader'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
+local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
 
@@ -14,7 +15,6 @@ local WHOLE_IMAGE_FILE = 'whole.six'
 local STRIP_FILES = 'strip-%04d.six'
 local STRIP_FILE_PATTERN = '^strip%-%d+%.six$'
 local STILL_COLORS = '256'
-local RASTER_ATTRIBUTES_PATTERN = '^\27P[%d;]*q"%d+;%d+;(%d+);(%d+)'
 
 ---@class ImageArtProps
 ---@field positioned_image_id integer
@@ -76,10 +76,10 @@ end
 ---@return ImageArtProps?
 function sixel_converter.register(directory, cell_size)
   local payload = file_reader.read(vim.fs.joinpath(directory, WHOLE_IMAGE_FILE))
-  local width, height = (payload or ''):match(RASTER_ATTRIBUTES_PATTERN)
-  if not width then return nil end
-  local columns = math.ceil(tonumber(width) / cell_size.width)
-  local rows = math.ceil(tonumber(height) / cell_size.height)
+  local width, height = sixel_header.read(payload or '')
+  if not width or not height then return nil end
+  local columns = math.ceil(width / cell_size.width)
+  local rows = math.ceil(height / cell_size.height)
   local byte_count = #payload --[[@as string]]
   ---@type string[]
   local strips = {}
@@ -98,8 +98,8 @@ function sixel_converter.register(directory, cell_size)
     columns = columns,
     rows = rows,
     byte_count = byte_count,
-    width = tonumber(width) --[[@as integer]],
-    height = tonumber(height) --[[@as integer]],
+    width = width,
+    height = height,
   }
 end
 
