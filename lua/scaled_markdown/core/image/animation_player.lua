@@ -1,3 +1,4 @@
+local frame_window = require 'scaled_markdown.core.image.frame_window'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local playback_icon = require 'scaled_markdown.core.image.playback_icon'
@@ -14,18 +15,23 @@ local FLASH_STEP_MS = 60
 local OVERDRAWING_MODE_PREFIXES = { c = true, r = true }
 
 ---@class AnimationProps
----@field frames string[]
----@field delays_ms integer[]
----@field loop boolean
----@field index integer
+---@field window FrameWindowProps
+---@field position FramePositionProps
+---@field frame string
+---@field still string
 ---@field due_ms number
----@field is_complete boolean
 ---@field is_paused boolean
 ---@field path? string
+---@field on_chunk? fun()
 ---@field load? fun()
 ---@field strips? string[]
 ---@field flash_start_ms? number
 ---@field flash_due_ms? number
+
+---@class AnimationSourceProps
+---@field window FrameWindowProps
+---@field path? string
+---@field on_chunk? fun()
 
 ---@class animation_player
 local animation_player = {}
@@ -49,9 +55,7 @@ end
 ---@param animation AnimationProps
 ---@return boolean
 local function is_finished(animation)
-  return not animation.loop
-    and animation.is_complete
-    and animation.index == #animation.frames
+  return animation.window.is_end(animation.position)
 end
 
 ---@param animation AnimationProps
@@ -85,7 +89,7 @@ local function show_frame(image_id, animation, now)
   local image = graphics_image_registry.positioned(image_id)
   if not image then return end
   local icon, opacity = resolve_icon(animation, now)
-  local frame = animation.frames[animation.index]
+  local frame = animation.frame
   image.payload = playback_icon.draw(frame, icon, opacity)
   image.strips = playback_icon.draw_strips(
     animation.strips,
@@ -100,12 +104,6 @@ end
 ---@return boolean
 local function is_flash_due(animation, now)
   return animation.flash_start_ms ~= nil and now >= animation.flash_due_ms
-end
-
----@param animation AnimationProps
----@return boolean
-local function is_waiting_for_frames(animation)
-  return not animation.is_complete and animation.index == #animation.frames
 end
 
 ---@return boolean
@@ -129,16 +127,21 @@ end
 ---@param now number
 ---@return boolean
 local function is_frame_due(animation, now)
-  return now >= animation.due_ms and not is_waiting_for_frames(animation)
+  return now >= animation.due_ms
+    and animation.window.find_next(animation.position) ~= nil
 end
 
 ---@param animation AnimationProps
 ---@param now number
 local function advance(animation, now)
-  if not is_frame_due(animation, now) then return end
-  animation.index = animation.index % #animation.frames + 1
-  animation.due_ms =
-    math.max(now, animation.due_ms + animation.delays_ms[animation.index])
+  local position = animation.window.find_next(animation.position)
+  if not position or now < animation.due_ms then return end
+  local is_new_chunk = position.chunk ~= animation.position.chunk
+  local frame, delay_ms = animation.window.read(position)
+  animation.position = position
+  animation.frame = frame
+  animation.due_ms = math.max(now, animation.due_ms + delay_ms)
+  if is_new_chunk and animation.on_chunk then animation.on_chunk() end
 end
 
 local function tick()
@@ -191,38 +194,27 @@ local function start_timer()
 end
 
 ---@param image_id integer
----@param frames string[]
----@param delays_ms integer[]
----@param loop boolean
----@param is_complete boolean
----@param path? string
-function animation_player.register(
-  image_id,
-  frames,
-  delays_ms,
-  loop,
-  is_complete,
-  path
-)
-  local prepared = animations_by_image_id[image_id]
-  if #frames < 2 and is_complete then
-    animation_player.stop(image_id)
-    return
-  end
+---@param source AnimationSourceProps
+function animation_player.register(image_id, source)
   local image = graphics_image_registry.positioned(image_id)
+  if not image then return end
+  local prepared = animations_by_image_id[image_id]
   local now = vim.uv.now()
+  ---@type FramePositionProps
+  local position = { chunk = 1, frame = 1 }
+  local frame, delay_ms = source.window.read(position)
   ---@type AnimationProps
   local animation = {
-    frames = frames,
-    delays_ms = delays_ms,
-    loop = loop,
-    index = 1,
-    due_ms = now + delays_ms[1],
-    is_complete = is_complete,
+    window = source.window,
+    position = position,
+    frame = frame,
+    still = prepared and prepared.still or image.payload,
+    due_ms = now + delay_ms,
     is_paused = prepared and prepared.is_paused
-      or animation_player.was_paused(path) == true,
-    path = path,
-    strips = prepared and prepared.strips or image and image.strips,
+      or animation_player.was_paused(source.path) == true,
+    path = source.path,
+    on_chunk = source.on_chunk,
+    strips = prepared and prepared.strips or image.strips,
     flash_start_ms = prepared and prepared.flash_start_ms,
     flash_due_ms = now,
   }
@@ -239,12 +231,11 @@ function animation_player.prepare(image_id, path, load)
   if not image then return end
   ---@type AnimationProps
   local animation = {
-    frames = { image.payload },
-    delays_ms = {},
-    loop = false,
-    index = 1,
+    window = frame_window.new(false),
+    position = { chunk = 1, frame = 0 },
+    frame = image.payload,
+    still = image.payload,
     due_ms = 0,
-    is_complete = false,
     is_paused = true,
     path = path,
     load = load,
@@ -258,11 +249,12 @@ end
 ---@param animation AnimationProps
 local function play(image_id, animation)
   local now = vim.uv.now()
-  if is_finished(animation) then
-    animation.index = 1
-    animation.due_ms = now + animation.delays_ms[1]
-  else
-    animation.due_ms = now
+  local is_replay = is_finished(animation)
+  animation.due_ms = now
+  if is_replay then
+    animation.position = { chunk = 1, frame = 0 }
+    advance(animation, now)
+    if animation.on_chunk then animation.on_chunk() end
   end
   animation.is_paused = false
   animation.flash_start_ms = now
@@ -307,15 +299,24 @@ function animation_player.was_paused(path)
 end
 
 ---@param image_id integer
----@param frames string[]
----@param delays_ms integer[]
----@param is_complete boolean
-function animation_player.append(image_id, frames, delays_ms, is_complete)
+---@return integer?
+function animation_player.chunk_index(image_id)
   local animation = animations_by_image_id[image_id]
-  if not animation then return end
-  vim.list_extend(animation.frames, frames)
-  vim.list_extend(animation.delays_ms, delays_ms)
-  animation.is_complete = is_complete
+  return animation and animation.position.chunk
+end
+
+---@param image_id integer
+---@return number
+function animation_player.late_ms(image_id)
+  local animation = animations_by_image_id[image_id]
+  if
+    not animation
+    or is_stopped(animation)
+    or animation.window.find_next(animation.position)
+  then
+    return 0
+  end
+  return math.max(0, vim.uv.now() - animation.due_ms)
 end
 
 ---@param image_id integer
@@ -325,7 +326,7 @@ function animation_player.stop(image_id)
   animations_by_image_id[image_id] = nil
   local image = graphics_image_registry.positioned(image_id)
   if image then
-    image.payload = animation.frames[1]
+    image.payload = animation.still
     image.strips = animation.strips
   end
   positioned_image_painter.request_repaint()

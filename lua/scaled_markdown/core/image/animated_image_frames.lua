@@ -6,6 +6,7 @@ local file_reader = require 'scaled_markdown.core.file.file_reader'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
 
+local MAX_FRAMES = 300
 local MAX_ANIMATION_PIXELS = 48 * 1000 * 1000
 local DEFAULT_DELAY_MS = 100
 local MIN_DECLARED_DELAY_CENTISECONDS = 2
@@ -37,7 +38,7 @@ local function read_delays(directory, frame_count)
 end
 
 ---@param directory string
----@return MotionFramesProps?
+---@return FrameChunkProps?
 local function collect_animation(directory)
   ---@type string[]
   local frames = {}
@@ -50,21 +51,13 @@ local function collect_animation(directory)
     frames[#frames + 1] = frame
   end
   if #frames < 2 then return nil end
-  return {
-    frames = frames,
-    delays_ms = read_delays(directory, #frames),
-    is_complete = true,
-  }
+  return { frames = frames, delays_ms = read_delays(directory, #frames) }
 end
 
 ---@param props MotionEncodeProps
 ---@return string
 local function animation_input(props)
-  return ('%s:%s[0-%d]'):format(
-    props.reader,
-    props.path,
-    frame_encoding.MAX_FRAMES - 1
-  )
+  return ('%s:%s[0-%d]'):format(props.reader, props.path, MAX_FRAMES - 1)
 end
 
 ---@param props MotionEncodeProps
@@ -119,27 +112,29 @@ local function measure(output)
 end
 
 ---@param props MotionEncodeProps
----@param directory string
----@param on_update MotionUpdateListener
-function animated_image_frames.encode(props, directory, on_update)
+---@param on_done fun(chunk: FrameChunkProps?, failure: string?)
+function animated_image_frames.encode(props, on_done)
   local measure_command = build_measure_command(props)
   conversion_process.run(measure_command, function(measured)
     if measured.code ~= 0 then
-      on_update(nil, conversion_warning.describe(measure_command, measured))
+      on_done(nil, conversion_warning.describe(measure_command, measured))
       return
     end
     local pixel_count, frame_count = measure(measured.stdout or '')
     if frame_count < 2 or pixel_count > MAX_ANIMATION_PIXELS then
-      on_update(nil, nil)
+      on_done(nil, nil)
       return
     end
+    local directory = vim.fn.tempname()
+    vim.fn.mkdir(directory, 'p')
     local command = build_animation_command(props, directory)
     conversion_process.run(command, function(result)
-      if result.code ~= 0 then
-        on_update(nil, conversion_warning.describe(command, result))
-        return
-      end
-      on_update(collect_animation(directory), nil)
+      local chunk = result.code == 0 and collect_animation(directory) or nil
+      local failure = result.code ~= 0
+          and conversion_warning.describe(command, result)
+        or nil
+      vim.fn.delete(directory, 'rf')
+      on_done(chunk, failure)
     end)
   end)
 end

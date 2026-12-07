@@ -33,8 +33,7 @@ spec.describe('animated_image_frames', function()
         path,
       })
       :wait()
-    local motion =
-      motion_encoding.encode(motion_encoding.props(path, 'gif', false))
+    local motion = motion_encoding.encode_gif(path).chunk
     vim.fn.delete(path)
     expect.truthy(motion, 'encoded')
     expect.equal(motion and #motion.frames, 3, 'frames')
@@ -65,10 +64,9 @@ spec.describe('animated_image_frames', function()
       })
       :wait()
     expect.equal(made.code, 0, 'test animation made')
-    local motion, outcome =
-      motion_encoding.encode(motion_encoding.props(path, 'gif', false))
+    local outcome = motion_encoding.encode_gif(path)
     vim.fn.delete(path)
-    expect.is_nil(motion, 'stays still')
+    expect.is_nil(outcome.chunk, 'stays still')
     expect.truthy(outcome.is_done, 'answered')
   end)
 
@@ -82,8 +80,7 @@ spec.describe('animated_image_frames', function()
       run_count = run_count + 1
       run_async(...)
     end)
-    local motion =
-      motion_encoding.encode(motion_encoding.props(path, 'gif', false))
+    local motion = motion_encoding.encode_gif(path).chunk
     vim.fn.delete(path)
     expect.is_nil(motion, 'stays still')
     expect.equal(run_count, 1, 'only measured')

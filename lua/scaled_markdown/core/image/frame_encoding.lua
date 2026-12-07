@@ -1,8 +1,18 @@
 local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 
+---@class MotionEncodeProps
+---@field path string
+---@field reader string
+---@field is_video boolean
+---@field width integer
+---@field height integer
+---@field background string
+---@field magick string
+---@field ffmpeg string
+---@field video_frame_rate number
+
 ---@class frame_encoding
 local frame_encoding = {
-  MAX_FRAMES = 300,
   SIXEL_COLORS = tostring(playback_icon.FRAME_COLORS),
   MAX_TOTAL_BYTES = 64 * 1024 * 1024,
 }

@@ -1,8 +1,11 @@
+local animated_image_frames =
+  require 'scaled_markdown.core.image.animated_image_frames'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
+local frame_window = require 'scaled_markdown.core.image.frame_window'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
-local motion_frames = require 'scaled_markdown.core.image.motion_frames'
+local video_stream = require 'scaled_markdown.core.image.video_stream'
 
 local STILL_OUTCOME = 'stays still'
 
@@ -21,29 +24,22 @@ local STILL_OUTCOME = 'stays still'
 ---@class image_animator
 local image_animator = {}
 
----@param frames string[]
----@return integer
-local function count_bytes(frames)
-  local byte_count = 0
-  for _, frame in ipairs(frames) do
-    byte_count = byte_count + #frame
-  end
-  return byte_count
-end
-
----@param frames string[]
+---@param chunk FrameChunkProps
 ---@param byte_limit integer
----@return string[]
-local function frames_within(frames, byte_limit)
+---@return FrameChunkProps
+local function chunk_within(chunk, byte_limit)
   ---@type string[]
-  local kept = {}
+  local frames = {}
   local byte_count = 0
-  for _, frame in ipairs(frames) do
+  for _, frame in ipairs(chunk.frames) do
     byte_count = byte_count + #frame
     if byte_count > byte_limit then break end
-    kept[#kept + 1] = frame
+    frames[#frames + 1] = frame
   end
-  return kept
+  return {
+    frames = frames,
+    delays_ms = vim.list_slice(chunk.delays_ms, 1, #frames),
+  }
 end
 
 ---@param props ImageAnimatorProps
@@ -54,58 +50,75 @@ local function choice_path(props)
 end
 
 ---@param props ImageAnimatorProps
+---@param window FrameWindowProps
+---@param on_chunk? fun()
+local function play(props, window, on_chunk)
+  animation_player.register(props.art.positioned_image_id, {
+    window = window,
+    path = choice_path(props),
+    on_chunk = on_chunk,
+  })
+  props.on_ready()
+end
+
+---@param props ImageAnimatorProps
+---@param still_bytes integer
+---@param failure string?
+local function keep_still(props, still_bytes, failure)
+  if failure then
+    conversion_warning.report(props.encode.path, STILL_OUTCOME, failure)
+  end
+  animation_player.stop(props.art.positioned_image_id)
+  image_cache.add_bytes(props.art, still_bytes - props.art.byte_count)
+  props.on_ready()
+end
+
+---@param props ImageAnimatorProps
+---@param window FrameWindowProps
+---@param on_failure fun(failure: string?)
+local function load_animated_image(props, window, on_failure)
+  animated_image_frames.encode(props.encode, function(chunk, failure)
+    if not image_cache.holds(props.key, props.art) then return end
+    if not chunk then
+      on_failure(failure)
+      return
+    end
+    local byte_limit = image_cache.reserve_bytes(
+      props.key,
+      frame_window.count_bytes(chunk.frames)
+    )
+    local fitting = chunk_within(chunk, byte_limit)
+    if #fitting.frames < 2 then
+      on_failure(nil)
+      return
+    end
+    window.put(1, fitting)
+    window.finish(1)
+    image_cache.add_bytes(props.art, window.byte_count())
+    play(props, window)
+  end)
+end
+
+---@param props ImageAnimatorProps
 local function load(props)
-  local art = props.art
-  local image_id = art.positioned_image_id
-  local is_playing = false
-  local still_bytes = art.byte_count
+  local window = frame_window.new(props.motion.loop)
+  local still_bytes = props.art.byte_count
 
   ---@param failure string?
-  ---@return boolean
-  local function fail(failure)
-    if failure then
-      conversion_warning.report(props.encode.path, STILL_OUTCOME, failure)
-    end
-    animation_player.stop(image_id)
-    image_cache.add_bytes(art, still_bytes - art.byte_count)
-    props.on_ready()
-    return false
-  end
+  local function on_failure(failure) keep_still(props, still_bytes, failure) end
 
-  ---@param motion MotionFramesProps
-  ---@return boolean
-  local function add(motion)
-    local byte_limit =
-      image_cache.reserve_bytes(props.key, count_bytes(motion.frames))
-    local frames = frames_within(motion.frames, byte_limit)
-    local delays_ms = vim.list_slice(motion.delays_ms, 1, #frames)
-    local is_truncated = #frames < #motion.frames
-    local is_complete = motion.is_complete or is_truncated
-    local is_first = not is_playing
-    if is_playing then
-      animation_player.append(image_id, frames, delays_ms, is_complete)
-    else
-      animation_player.register(
-        image_id,
-        frames,
-        delays_ms,
-        props.motion.loop,
-        is_complete,
-        choice_path(props)
-      )
-      is_playing = true
-    end
-    if not animation_player.is_animated(image_id) then return false end
-    image_cache.add_bytes(art, count_bytes(frames))
-    if is_first then props.on_ready() end
-    return not is_truncated
+  if not props.encode.is_video then
+    load_animated_image(props, window, on_failure)
+    return
   end
-
-  motion_frames.encode(props.encode, function(motion, failure)
-    if not image_cache.holds(props.key, art) then return false end
-    if not motion then return fail(failure) end
-    return add(motion)
-  end)
+  video_stream.start {
+    key = props.key,
+    art = props.art,
+    encode = props.encode,
+    window = window,
+    on_start = function(pull) play(props, window, pull) end,
+    on_failure = on_failure,
+  }
 end
 
 ---@param props ImageAnimatorProps

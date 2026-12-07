@@ -1,5 +1,6 @@
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local expect = require 'harness.assertions'
+local frame_window = require 'scaled_markdown.core.image.frame_window'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local plugin_session = require 'helpers.plugin_session'
@@ -15,17 +16,47 @@ local SLOW_FRAME_DELAY_MS = 10000
 local ICON_HOLD_MS = 300
 local WAIT_MS = 1000
 
+---@param frames string[]
+---@param delay_ms? integer
+---@return FrameChunkProps
+local function chunk_of(frames, delay_ms)
+  ---@type integer[]
+  local delays_ms = {}
+  for index = 1, #frames do
+    delays_ms[index] = delay_ms or FRAME_DELAY_MS
+  end
+  return { frames = frames, delays_ms = delays_ms }
+end
+
+---@param is_looping boolean
+---@param frames string[]
+---@param delay_ms? integer
+---@param path? string
+---@return integer
+local function register_frames(is_looping, frames, delay_ms, path)
+  local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
+  local window = frame_window.new(is_looping)
+  window.put(1, chunk_of(frames, delay_ms))
+  window.finish(1)
+  animation_player.register(image_id, { window = window, path = path })
+  return image_id
+end
+
 ---@return integer
 local function register_animation()
+  return register_frames(true, { 'one', 'two', 'three' })
+end
+
+---@param is_looping boolean
+---@param on_chunk? fun()
+---@return integer
+---@return FrameWindowProps
+local function register_first_chunk(is_looping, on_chunk)
   local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-  animation_player.register(
-    image_id,
-    { 'one', 'two', 'three' },
-    { FRAME_DELAY_MS, FRAME_DELAY_MS, FRAME_DELAY_MS },
-    true,
-    true
-  )
-  return image_id
+  local window = frame_window.new(is_looping)
+  window.put(1, chunk_of { 'one', 'two' })
+  animation_player.register(image_id, { window = window, on_chunk = on_chunk })
+  return image_id, window
 end
 
 ---@type ScreenImagePlacementProps[]
@@ -90,14 +121,7 @@ spec.describe('animation_player', function()
       clock = clock + 30
       return clock
     end)
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    animation_player.register(
-      image_id,
-      { 'one', 'two' },
-      { 50, 50 },
-      true,
-      true
-    )
+    local image_id = register_frames(true, { 'one', 'two' }, 50)
     local start = clock
     paint {
       { screen_row = 3, screen_col = 5, image_id = image_id },
@@ -166,14 +190,7 @@ spec.describe('animation_player', function()
 
   spec.it('stops on the last frame without loop', function()
     local sent = capture_sent()
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    animation_player.register(
-      image_id,
-      { 'one', 'two' },
-      { FRAME_DELAY_MS, FRAME_DELAY_MS },
-      false,
-      true
-    )
+    local image_id = register_frames(false, { 'one', 'two' })
     paint {
       { screen_row = 1, screen_col = 1, image_id = image_id },
     }
@@ -188,14 +205,7 @@ spec.describe('animation_player', function()
 
   spec.it('waits on the last converted frame until more arrive', function()
     local sent = capture_sent()
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    animation_player.register(
-      image_id,
-      { 'one', 'two' },
-      { FRAME_DELAY_MS, FRAME_DELAY_MS },
-      true,
-      false
-    )
+    local image_id, window = register_first_chunk(true)
     paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
     vim.wait(FRAME_DELAY_MS * 6, function() return false end)
     expect.equal(#sent, 1, 'one step, then waiting')
@@ -204,7 +214,9 @@ spec.describe('animation_player', function()
       'two',
       'held on the last converted frame'
     )
-    animation_player.append(image_id, { 'three' }, { FRAME_DELAY_MS }, true)
+    expect.truthy(animation_player.late_ms(image_id) > 0, 'late')
+    window.put(2, chunk_of { 'three' })
+    expect.equal(animation_player.late_ms(image_id), 0, 'no longer late')
     vim.wait(WAIT_MS, function() return #sent > 1 end)
     expect.equal(
       graphics_image_registry.positioned(image_id).payload,
@@ -213,7 +225,63 @@ spec.describe('animation_player', function()
     )
   end)
 
-  spec.it('goes back to the first frame when stopped', function()
+  spec.it('asks for more when it reaches the next chunk', function()
+    local request_count = 0
+    local image_id, window = register_first_chunk(
+      true,
+      function() request_count = request_count + 1 end
+    )
+    window.put(2, chunk_of { 'three', 'four' })
+    local sent = capture_sent()
+    paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
+    vim.wait(WAIT_MS, function() return #sent >= 1 end)
+    expect.equal(request_count, 0, 'still in the first chunk')
+    vim.wait(WAIT_MS, function() return #sent >= 2 end)
+    expect.equal(request_count, 1, 'reached the second')
+    expect.equal(animation_player.chunk_index(image_id), 2, 'chunk')
+  end)
+
+  spec.it('asks for nothing while paused or off screen', function()
+    local request_count = 0
+    local image_id, window = register_first_chunk(
+      true,
+      function() request_count = request_count + 1 end
+    )
+    window.put(2, chunk_of { 'three' })
+    capture_sent()
+    vim.wait(FRAME_DELAY_MS * 4, function() return false end)
+    expect.equal(request_count, 0, 'off screen')
+    animation_player.toggle(image_id)
+    paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
+    vim.wait(FRAME_DELAY_MS * 4, function() return false end)
+    expect.equal(request_count, 0, 'paused')
+    expect.equal(animation_player.late_ms(image_id), 0, 'not late')
+  end)
+
+  spec.it('asks for the start of a long video to play it again', function()
+    local request_count = 0
+    local image_id, window = register_first_chunk(
+      false,
+      function() request_count = request_count + 1 end
+    )
+    window.put(2, chunk_of { 'three' })
+    window.finish(2)
+    local sent = capture_sent()
+    paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
+    vim.wait(WAIT_MS, function() return #sent >= 2 end)
+    request_count = 0
+    window.evict(2)
+    animation_player.toggle(image_id)
+    expect.equal(request_count, 1, 'asked')
+    expect.equal(animation_player.chunk_index(image_id), 1, 'at its start')
+    expect.equal(
+      graphics_image_registry.positioned(image_id).payload,
+      'three',
+      'keeps its frame meanwhile'
+    )
+  end)
+
+  spec.it('goes back to the still picture when stopped', function()
     local image_id = register_animation()
     paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
     local sent = capture_sent()
@@ -221,8 +289,8 @@ spec.describe('animation_player', function()
     animation_player.stop(image_id)
     expect.equal(
       graphics_image_registry.positioned(image_id).payload,
-      'one',
-      'first frame'
+      'poster',
+      'still picture'
     )
     expect.falsy(animation_player.is_animated(image_id), 'no longer playing')
   end)
@@ -242,14 +310,7 @@ spec.describe('animation_player', function()
   end)
 
   spec.it('starts over when played after its end', function()
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    animation_player.register(
-      image_id,
-      { 'one', 'two' },
-      { FRAME_DELAY_MS, FRAME_DELAY_MS },
-      false,
-      true
-    )
+    local image_id = register_frames(false, { 'one', 'two' })
     local placement = { screen_row = 1, screen_col = 1, image_id = image_id }
     local sent = capture_sent()
     paint { placement }
@@ -264,9 +325,8 @@ spec.describe('animation_player', function()
 
   spec.it('sends the pause icon once while it does not fade', function()
     local sent = capture_sent()
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    local delays = { SLOW_FRAME_DELAY_MS, SLOW_FRAME_DELAY_MS }
-    animation_player.register(image_id, { 'one', 'two' }, delays, true, true)
+    local image_id =
+      register_frames(true, { 'one', 'two' }, SLOW_FRAME_DELAY_MS)
     paint {
       { screen_row = 3, screen_col = 5, image_id = image_id },
     }
@@ -293,9 +353,7 @@ spec.describe('animation_player', function()
 
   spec.it('remembers a pause when the picture is converted again', function()
     local path = '/clip.mp4'
-    local image_id = graphics_image_registry.register_positioned('poster', 4, 2)
-    local frames, delays = { 'one', 'two' }, { FRAME_DELAY_MS, FRAME_DELAY_MS }
-    animation_player.register(image_id, frames, delays, true, true, path)
+    local image_id = register_frames(true, { 'one', 'two' }, nil, path)
     expect.equal(animation_player.was_paused(path), nil, 'no choice yet')
     animation_player.toggle(image_id)
     expect.equal(animation_player.was_paused(path), true, 'paused')
