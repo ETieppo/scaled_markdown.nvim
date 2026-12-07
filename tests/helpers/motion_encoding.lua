@@ -52,6 +52,7 @@ function motion_encoding.props(path, reader, is_video)
     background = '#000000',
     magick = 'magick',
     ffmpeg = 'ffmpeg',
+    video_frame_rate = 12,
   }
 end
 

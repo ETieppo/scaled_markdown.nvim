@@ -108,6 +108,7 @@ local function animate(key, request, art)
       background = terminal_image_background.resolve(),
       magick = images.command,
       ffmpeg = images.ffmpeg --[[@as string]],
+      video_frame_rate = images.video_frame_rate --[[@as number]],
     },
     on_ready = report_ready,
   }

@@ -4,6 +4,9 @@ local GRAPHICS_PROTOCOL_ENUM =
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 
+local MIN_VIDEO_FRAME_RATE = 1
+local MAX_VIDEO_FRAME_RATE = 50
+
 ---@class config_store
 local config_store = {}
 
@@ -31,6 +34,14 @@ local function is_valid_max_width(max_width)
       and max_width >= 1
       and math.floor(max_width) == max_width
     )
+end
+
+---@param frame_rate any
+---@return boolean
+local function is_valid_video_frame_rate(frame_rate)
+  return type(frame_rate) == 'number'
+    and frame_rate >= MIN_VIDEO_FRAME_RATE
+    and frame_rate <= MAX_VIDEO_FRAME_RATE
 end
 
 ---@param value any
@@ -64,6 +75,15 @@ local function validate_config(config)
   vim.validate('images.command', config.images.command, 'string')
   vim.validate('images.animate', config.images.animate, 'boolean')
   vim.validate('images.ffmpeg', config.images.ffmpeg, 'string')
+  vim.validate(
+    'images.video_frame_rate',
+    config.images.video_frame_rate,
+    is_valid_video_frame_rate,
+    ('a number from %d to %d'):format(
+      MIN_VIDEO_FRAME_RATE,
+      MAX_VIDEO_FRAME_RATE
+    )
+  )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
   vim.validate('images.keys', config.images.keys, 'table')
   for _, name in ipairs { 'play', 'fullscreen' } do

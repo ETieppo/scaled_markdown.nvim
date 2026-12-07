@@ -2,6 +2,7 @@ local expect = require 'harness.assertions'
 local buffer_factory = require 'helpers.buffer_factory'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
+local image_animator = require 'scaled_markdown.core.image.image_animator'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_service = require 'scaled_markdown.core.image.image_service'
@@ -294,6 +295,29 @@ spec.describe('image_service', function()
       { { '/cat.png', 'keeps its label', 'improper image header' } },
       'warning'
     )
+  end)
+
+  spec.it('plays a video at the configured frame rate', function()
+    stub.replace(process_runner, 'run_async', fake_run_async)
+    ---@type number?
+    local frame_rate = nil
+    stub.replace(
+      image_animator,
+      'start',
+      ---@param props ImageAnimatorProps
+      function(props) frame_rate = props.encode.video_frame_rate end
+    )
+    plugin_session.start {
+      renderer = 'plain',
+      images = { video_frame_rate = 24 },
+    }
+    image_service.clear_cache()
+    local request = fake_request(MAX_COLUMNS)
+    request.source = { path = '/clip.mp4', reader = 'mov', version = '1' }
+    request.motion = { autoplay = true, loop = false }
+    convert(request)
+    image_service.clear_cache()
+    expect.equal(frame_rate, 24, 'frame rate')
   end)
 
   spec.it('needs a sixel terminal', function()

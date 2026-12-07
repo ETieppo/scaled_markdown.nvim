@@ -11,6 +11,7 @@ local video_frames = require 'scaled_markdown.core.image.video_frames'
 ---@field background string
 ---@field magick string
 ---@field ffmpeg string
+---@field video_frame_rate number
 
 ---@class MotionFramesProps
 ---@field frames string[]

@@ -46,6 +46,7 @@ local function start(path)
       background = '#000000',
       magick = 'magick',
       ffmpeg = 'ffmpeg',
+      video_frame_rate = 12,
     },
     on_ready = function() end,
   }

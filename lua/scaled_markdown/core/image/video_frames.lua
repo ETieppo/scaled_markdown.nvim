@@ -7,8 +7,7 @@ local file_reader = require 'scaled_markdown.core.file.file_reader'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
 
-local MAX_FRAMES_PER_SECOND = 12
-local MIN_FRAMES_PER_SECOND = 4
+local LONG_VIDEO_FRAME_RATE = 4
 local DURATION_PATTERN = 'Duration: (%d+):(%d+):([%d.]+)'
 local SOURCE_FILES = 'src-%04d.png'
 local SOURCE_FILE_PATTERN = '^src%-%d+%.png$'
@@ -76,16 +75,18 @@ local function build_measure_command(props)
 end
 
 ---@param output string
+---@param video_frame_rate number
 ---@return number
-local function resolve_frame_rate(output)
+local function resolve_frame_rate(output, video_frame_rate)
   local hours, minutes, seconds = output:match(DURATION_PATTERN)
   local duration = (tonumber(hours) or 0) * 3600
     + (tonumber(minutes) or 0) * 60
     + (tonumber(seconds) or 0)
-  if duration == 0 then return MAX_FRAMES_PER_SECOND end
-  return math.max(
-    MIN_FRAMES_PER_SECOND,
-    math.min(MAX_FRAMES_PER_SECOND, frame_encoding.MAX_FRAMES / duration)
+  if duration == 0 then return video_frame_rate end
+  local whole_video_frame_rate = frame_encoding.MAX_FRAMES / duration
+  return math.min(
+    video_frame_rate,
+    math.max(LONG_VIDEO_FRAME_RATE, whole_video_frame_rate)
   )
 end
 
@@ -229,7 +230,8 @@ end
 ---@param on_update MotionUpdateListener
 function video_frames.encode(props, directory, on_update)
   conversion_process.run(build_measure_command(props), function(result)
-    local frame_rate = resolve_frame_rate(result.stderr or '')
+    local frame_rate =
+      resolve_frame_rate(result.stderr or '', props.video_frame_rate)
     extract_frames(props, directory, frame_rate, on_update)
   end)
 end

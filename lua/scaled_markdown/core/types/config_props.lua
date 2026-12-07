@@ -26,6 +26,7 @@
 ---@field command? string
 ---@field animate? boolean
 ---@field ffmpeg? string
+---@field video_frame_rate? number
 ---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
 

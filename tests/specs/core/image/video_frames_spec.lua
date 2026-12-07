@@ -8,6 +8,10 @@ local stub = require 'harness.stub'
 local TOOLS = { 'magick', 'ffmpeg' }
 local VIDEO_FRAMES = 12
 local VIDEO_FRAME_MS = 83
+local FAST_FRAME_RATE = 24
+local FAST_FRAME_MS = 41
+local SLOW_FRAME_RATE = 2
+local SLOW_FRAME_MS = 500
 local LONG_VIDEO_SECONDS = 50
 local LONG_VIDEO_FRAME_MS = 166
 
@@ -40,6 +44,19 @@ local function make_video(path, seconds)
     :wait()
 end
 
+---@param seconds integer
+---@param frame_rate number
+---@return MotionFramesProps?
+local function encode_at(seconds, frame_rate)
+  local path = vim.fn.tempname() .. '.mp4'
+  expect.equal(make_video(path, seconds).code, 0, 'test video made')
+  local props = motion_encoding.props(path, 'mov', true)
+  props.video_frame_rate = frame_rate
+  local motion = motion_encoding.encode(props)
+  vim.fn.delete(path)
+  return motion
+end
+
 spec.describe('video_frames', function()
   spec.it('delivers the frames of a video in order, batch by batch', function()
     skip_without_tools()
@@ -70,6 +87,25 @@ spec.describe('video_frames', function()
     vim.fn.delete(path)
     expect.equal(motion and motion.delays_ms[1], LONG_VIDEO_FRAME_MS, 'delay')
     expect.at_least(motion and #motion.frames or 0, 299, 'whole video')
+  end)
+
+  spec.it('plays a video at the frame rate asked for', function()
+    skip_without_tools()
+    local motion = encode_at(1, FAST_FRAME_RATE)
+    expect.equal(motion and #motion.frames, FAST_FRAME_RATE, 'frames')
+    expect.equal(motion and motion.delays_ms[1], FAST_FRAME_MS, 'delay')
+  end)
+
+  spec.it('keeps a frame rate lower than that of a long video', function()
+    skip_without_tools()
+    local motion = encode_at(2, SLOW_FRAME_RATE)
+    expect.equal(motion and motion.delays_ms[1], SLOW_FRAME_MS, 'delay')
+  end)
+
+  spec.it('lowers a high frame rate for a long video', function()
+    skip_without_tools()
+    local motion = encode_at(LONG_VIDEO_SECONDS, FAST_FRAME_RATE)
+    expect.equal(motion and motion.delays_ms[1], LONG_VIDEO_FRAME_MS, 'delay')
   end)
 
   spec.it('names the reason when a video cannot be read', function()
