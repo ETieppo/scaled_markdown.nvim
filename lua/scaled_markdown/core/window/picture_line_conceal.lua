@@ -25,8 +25,8 @@ end
 ---@param row integer
 ---@return boolean
 local function is_hidden_by_picture(buf, row)
-  for _, placement in ipairs(image_placement_registry.list(buf)) do
-    if placement.row == row and placement.hides_source then return true end
+  for _, placement in ipairs(image_placement_registry.list_written_on(buf, row)) do
+    if placement.hides_source then return true end
   end
   return false
 end

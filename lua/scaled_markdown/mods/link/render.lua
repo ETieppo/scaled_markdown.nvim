@@ -1,6 +1,7 @@
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local image_link = require 'scaled_markdown.core.image.image_link'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
@@ -27,13 +28,18 @@ local function render_labeled_link(link_capture_dto, context_dto)
   local text_start_row, text_start_col, text_end_row, text_end_col =
     text_node:range()
   local writer = context_dto.writer
-  inline_virtual_text.add(
-    writer,
-    link_capture_dto.start_row,
-    link_capture_dto.start_col,
-    context_dto.mod_config.icon,
-    highlight_override.group(link_highlight.GROUPS.ICON, context_dto.mod_config)
-  )
+  if not image_link.holds_picture(context_dto, text_node) then
+    inline_virtual_text.add(
+      writer,
+      link_capture_dto.start_row,
+      link_capture_dto.start_col,
+      context_dto.mod_config.icon,
+      highlight_override.group(
+        link_highlight.GROUPS.ICON,
+        context_dto.mod_config
+      )
+    )
+  end
   concealed_range.hide(
     writer,
     link_capture_dto.start_row,

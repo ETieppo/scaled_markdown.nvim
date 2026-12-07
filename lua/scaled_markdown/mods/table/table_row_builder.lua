@@ -87,6 +87,18 @@ local function build_cell_line_segments(
   return segments
 end
 
+---@param cell_dto TableCellProps
+---@param alignment AlignmentEnum?
+---@param column_width integer
+---@return integer
+function table_row_builder.leading_width(cell_dto, alignment, column_width)
+  local free_width =
+    math.max(0, column_width - utf8_text.display_width(cell_dto.text))
+  return LEADING_WIDTH_FUNCTION_BY_ALIGNMENT[alignment or ALIGNMENT_ENUM.LEFT](
+    free_width
+  )
+end
+
 ---@param row_dto TableRowProps
 ---@param column_widths integer[]
 ---@return TableCellProps[][]
@@ -94,10 +106,10 @@ local function wrap_row_cells(row_dto, column_widths)
   ---@type TableCellProps[][]
   local cell_lines = {}
   for column_index, column_width in ipairs(column_widths) do
-    local wrapped_cells = table_cell_wrapper.wrap(
-      row_dto.cells[column_index] or EMPTY_CELL,
-      column_width
-    )
+    local cell_dto = row_dto.cells[column_index] or EMPTY_CELL
+    local wrapped_cells = cell_dto.picture
+        and vim.fn['repeat']({ cell_dto }, cell_dto.picture.rows)
+      or table_cell_wrapper.wrap(cell_dto, column_width)
     for line_index, cell_dto in ipairs(wrapped_cells) do
       cell_lines[line_index] = cell_lines[line_index] or {}
       cell_lines[line_index][column_index] = cell_dto

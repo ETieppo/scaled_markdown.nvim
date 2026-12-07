@@ -1,0 +1,133 @@
+local image_placement_registry =
+  require 'scaled_markdown.core.render.image_placement_registry'
+local image_service = require 'scaled_markdown.core.image.image_service'
+local image_source = require 'scaled_markdown.core.image.image_source'
+local picture_request = require 'scaled_markdown.core.image.picture_request'
+local table_cell_picture =
+  require 'scaled_markdown.mods.table.table_cell_picture'
+local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
+
+local BORDER_WIDTH = 1
+local WINDOW_ROW_MARGIN = 4
+
+---@class TableLinePictureProps
+---@field col_offset integer
+---@field picture TableCellPictureProps
+---@field source PlacementSourceProps
+---@field hides_source boolean
+
+---@alias TablePicturesByLineProps table<TableVirtualLineProps, TableLinePictureProps[]>
+
+---@class table_pictures
+local table_pictures = {}
+
+---@param context_dto TableContextProps
+---@param available_width integer
+---@param column_count integer
+---@return TablePictureLoaderProps
+function table_pictures.loader(context_dto, available_width, column_count)
+  local content_width = available_width
+    - (column_count + 1) * BORDER_WIDTH
+    - column_count * context_dto.mod_config.cell_padding * 2
+  local max_columns =
+    math.max(1, math.floor(content_width / math.max(1, column_count)))
+  local max_rows = math.max(
+    1,
+    vim.api.nvim_win_get_height(context_dto.win) - WINDOW_ROW_MARGIN
+  )
+  return function(cell_text)
+    local request = table_cell_picture.parse(cell_text)
+    if not request then return nil end
+    if image_source.is_for_other_theme(request.src) then return nil, true end
+    if not image_service.is_available() then return nil end
+    local art =
+      picture_request.load(context_dto.buf, request, max_columns, max_rows)
+    if not art or art.columns > max_columns then return nil end
+    return {
+      image_id = art.positioned_image_id,
+      columns = art.columns,
+      rows = art.rows,
+    }
+  end
+end
+
+---@param row_dto TableRowProps
+---@return boolean
+function table_pictures.has_any(row_dto)
+  for _, cell_dto in ipairs(row_dto.cells) do
+    if cell_dto.picture then return true end
+  end
+  return false
+end
+
+---@param row_dto TableRowProps
+---@param table_dto TableProps
+---@param column_widths integer[]
+---@param cell_padding integer
+---@param hides_source boolean
+---@return TableLinePictureProps[]
+function table_pictures.locate(
+  row_dto,
+  table_dto,
+  column_widths,
+  cell_padding,
+  hides_source
+)
+  ---@type TableLinePictureProps[]
+  local pictures = {}
+  local col = table_dto.left_col + BORDER_WIDTH
+  for column_index, column_width in ipairs(column_widths) do
+    local cell_dto = row_dto.cells[column_index]
+    if cell_dto and cell_dto.picture then
+      pictures[#pictures + 1] = {
+        col_offset = col + cell_padding + table_row_builder.leading_width(
+          cell_dto,
+          table_dto.alignments[column_index],
+          column_width
+        ),
+        picture = cell_dto.picture,
+        source = {
+          row = row_dto.row,
+          start_col = cell_dto.start_col or 0,
+          end_col = cell_dto.end_col or 0,
+        },
+        hides_source = hides_source,
+      }
+    end
+    col = col + column_width + cell_padding * 2 + BORDER_WIDTH
+  end
+  return pictures
+end
+
+---@param buf integer
+---@param plan_dto TableLinePlanProps
+---@param pictures_by_line TablePicturesByLineProps
+function table_pictures.place(buf, plan_dto, pictures_by_line)
+  ---@param anchor_row integer
+  ---@param line TableVirtualLineProps?
+  ---@param row_offset integer
+  local function add(anchor_row, line, row_offset)
+    for _, picture in ipairs(line and pictures_by_line[line] or {}) do
+      image_placement_registry.add(buf, {
+        row = anchor_row,
+        col = 0,
+        col_offset = picture.col_offset,
+        row_offset = row_offset,
+        image_id = picture.picture.image_id,
+        hides_source = picture.hides_source or nil,
+        source = picture.source,
+      })
+    end
+  end
+  for _, anchor_dto in ipairs(plan_dto.anchors) do
+    add(anchor_dto.row, anchor_dto.overlay_line, 0)
+    for index, line in ipairs(anchor_dto.lines_below) do
+      add(anchor_dto.row, line, index)
+    end
+    for index, line in ipairs(anchor_dto.lines_above) do
+      add(anchor_dto.row, line, index - #anchor_dto.lines_above - 1)
+    end
+  end
+end
+
+return table_pictures

@@ -150,12 +150,13 @@ If detection gets it wrong, set `terminal.graphics_protocol` to `kitty_placehold
 
 ### Pictures
 
-On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `<img src="path">`, is drawn as a picture. Everything else keeps showing its icon and label: images that share a line with text, remote and `data:` URLs (fetching them would reach the network each time a document opens), and any image while it is being converted.
+On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `<img src="path">`, is drawn as a picture. The marker of a list item, task or quote may come before it, it may be the text of a link, and it may be all there is in a table cell. Everything else keeps showing its icon and label: images that share a line with text, remote and `data:` URLs (fetching them would reach the network each time a document opens), and any image while it is being converted.
 
 - Pictures are converted by ImageMagick (`images.command`, `magick` by default). PNG, JPEG, GIF (its first frame), WebP, BMP and SVG are drawn, each read only as the format its extension names; other files keep their label. ImageMagick runs with size, disk and time limits, so a file that declares a picture over 128 megapixels fails instead of filling memory. Without ImageMagick, images show their label as before.
 - An image for GitHub's other theme (a path ending in `#gh-dark-mode-only` or `#gh-light-mode-only`, compared with `'background'`) hides its line, whether or not pictures are drawn, so a logo shipped in two versions shows once.
 - A `<picture>` draws the `<source>` whose `media` is `(prefers-color-scheme: dark)` or `(prefers-color-scheme: light)`, whichever matches `'background'`, and otherwise its `<img>`. `:set background=light` shows the other one.
-- Tags around an `<img>` on its line, such as `<p align="center"><img src="path"></p>`, do not count as text: the picture is drawn. One inside `<a>` is drawn without the link icon.
+- Tags around an `<img>` on its line, such as `<p align="center"><img src="path"></p>`, do not count as text: the picture is drawn. One inside `<a>` is drawn without the link icon, and so is `[![alt](path)](url)`.
+- In a table, a picture is at most as wide as the table's width divided by its columns, and its row is as tall as its tallest picture.
 - A line longer than the window has its text concealed so the picture takes its place; with `conceallevel=0` such a line keeps its label.
 - A path is relative to the document; a leading `/` means the repository root, as on GitHub.
 - A picture keeps its own size and only shrinks to fit the window, or `max_width` when that is narrower. When several windows show the document, it fits the narrowest and shortest of them, since its size is shared. An `<img width="...">` sets its width at ten CSS pixels per column (GitHub's text column is about 890 pixels, close to 90 columns), or a percentage of the text width; without one, `height="..."` in pixels sets its height at the same scale.

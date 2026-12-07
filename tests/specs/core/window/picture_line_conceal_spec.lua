@@ -43,6 +43,21 @@ spec.describe('picture_line_conceal', function()
     image_placement_registry.clear(buf)
   end)
 
+  spec.it('follows the source of a picture drawn on another row', function()
+    local buf = buffer_factory.from_lines { 'a', '| ![cat](cat.png) |', 'b' }
+    vim.wo.concealcursor = ''
+    image_placement_registry.add(buf, {
+      row = 0,
+      col = 0,
+      image_id = 1,
+      hides_source = true,
+      source = { row = PICTURE_ROW, start_col = 2, end_col = 17 },
+    })
+    expect.equal(concealcursor_on(buf, PICTURE_ROW), 'nvc', 'on the source')
+    expect.equal(concealcursor_on(buf, 0), '', 'on the row it is drawn at')
+    image_placement_registry.clear(buf)
+  end)
+
   spec.it('puts the option back when the plugin lets go', function()
     local buf = open_picture(true)
     concealcursor_on(buf, PICTURE_ROW)

@@ -190,14 +190,24 @@ end
 
 ---@param win integer
 ---@param placement ImagePlacementProps
+---@param view vim.fn.winsaveview.ret
+---@return boolean
+local function is_measurable(win, placement, view)
+  local row = placement.row
+  if row < view.topline - 1 then return false end
+  local is_below_window = row >= vim.fn.line('w$', win)
+  if is_below_window then return (placement.row_offset or 0) < 0 end
+  return view.leftcol > 0
+end
+
+---@param win integer
+---@param placement ImagePlacementProps
 ---@param window_rect ScreenRectProps
 ---@return integer?
-local function sideways_top_row(win, placement, window_rect)
+local function measured_top_row(win, placement, window_rect)
   local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  if not is_measurable(win, placement, view) then return nil end
   local top_row = view.topline - 1
-  local is_below_top = placement.row >= top_row
-    and placement.row < vim.fn.line('w$', win)
-  if view.leftcol == 0 or not is_below_top then return nil end
   local row = placement.row
   local heights =
     vim.api.nvim_win_text_height(win, { start_row = top_row, end_row = row })
@@ -232,7 +242,7 @@ local function locate(win, placement, window_rect)
     return position.row, left
   end
   local top = filler_top_row(win, placement, window_rect)
-    or sideways_top_row(win, placement, window_rect)
+    or measured_top_row(win, placement, window_rect)
   if not top then return nil end
   return top, offset_col(win, placement, window_rect)
 end
@@ -255,6 +265,7 @@ local function collect_window(
     if image then
       top, left = locate(win, placement, window_rect)
     end
+    if top then top = top + (placement.row_offset or 0) end
     if image and top and left then
       left = math.max(left, window_rect.left)
       local right = left + image.columns - 1

@@ -95,6 +95,42 @@ spec.describe('positioned image painter', function()
     expect.deep_equal(screen_image_geometry.collect(), {}, 'off screen')
   end)
 
+  spec.it('finds a placement above a line that is off screen', function()
+    local buf = vim.api.nvim_get_current_buf()
+    local height = vim.api.nvim_win_get_height(0)
+    ---@type [string, string][][]
+    local virt_lines = {}
+    for index = 1, height do
+      virt_lines[index] = { { '', 'Normal' } }
+    end
+    local anchor_row = 3
+    vim.api.nvim_buf_set_extmark(
+      buf,
+      vim.api.nvim_create_namespace '',
+      anchor_row,
+      0,
+      { virt_lines = virt_lines, virt_lines_above = true }
+    )
+    local image_id = graphics_image_registry.register_positioned(
+      PAYLOAD,
+      IMAGE_COLUMNS,
+      IMAGE_ROWS
+    )
+    image_placement_registry.add(buf, {
+      row = anchor_row,
+      col = 0,
+      col_offset = 2,
+      row_offset = 1 - height,
+      image_id = image_id,
+    })
+    vim.cmd.redraw()
+    expect.deep_equal(
+      screen_image_geometry.collect(),
+      { { screen_row = anchor_row + 2, screen_col = 3, image_id = image_id } },
+      'second virtual line'
+    )
+  end)
+
   spec.it('skips placements inside a closed fold', function()
     place_image(3)
     vim.wo.foldmethod = 'manual'

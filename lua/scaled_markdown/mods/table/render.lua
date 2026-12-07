@@ -10,6 +10,7 @@ local TABLE_ROW_KIND_ENUM =
 local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
 local table_line_planner =
   require 'scaled_markdown.mods.table.table_line_planner'
+local table_pictures = require 'scaled_markdown.mods.table.table_pictures'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 local table_row_decoration =
   require 'scaled_markdown.mods.table.table_row_decoration'
@@ -20,6 +21,7 @@ local virtual_text_chunks =
 local HIDDEN_LINE = ''
 
 ---@alias TableContextProps RenderContextProps<TableConfigProps>
+---@alias TableExtmarkSetterProps fun(row: integer, col: integer, extmark_options: vim.api.keyset.set_extmark): integer?
 
 ---@class table_render
 local table_render = {}
@@ -120,7 +122,8 @@ end
 ---@param anchor_dto TableAnchorProps
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
-local function overlay_anchor(anchor_dto, table_dto, context_dto)
+---@param set_extmark TableExtmarkSetterProps
+local function overlay_anchor(anchor_dto, table_dto, context_dto, set_extmark)
   local chunks = anchor_dto.overlay_line
   if not chunks then return end
   local uncovered_width = measure_source_width(
@@ -132,7 +135,7 @@ local function overlay_anchor(anchor_dto, table_dto, context_dto)
     chunks[#chunks + 1] =
       { string.rep(' ', uncovered_width), CORE_CONSTANTS.PADDING_HIGHLIGHT }
   end
-  context_dto.writer.set_extmark(anchor_dto.row, table_dto.left_col, {
+  set_extmark(anchor_dto.row, table_dto.left_col, {
     virt_text = chunks,
     virt_text_pos = 'overlay',
   })
@@ -141,20 +144,30 @@ end
 ---@param plan_dto TableLinePlanProps
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
-local function write_plan(plan_dto, table_dto, context_dto)
+---@param picture_rows table<integer, boolean>
+local function write_plan(plan_dto, table_dto, context_dto, picture_rows)
+  local writer = context_dto.writer
+  ---@param row integer
+  ---@return TableExtmarkSetterProps
+  local function setter_of(row)
+    local set_extmark = picture_rows[row] and writer.set_picture_extmark
+      or writer.set_extmark
+    return set_extmark --[[@as TableExtmarkSetterProps]]
+  end
   for _, row in ipairs(plan_dto.concealed_rows) do
-    context_dto.writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+    setter_of(row)(row, 0, { conceal_lines = HIDDEN_LINE })
   end
   for _, anchor_dto in ipairs(plan_dto.anchors) do
-    overlay_anchor(anchor_dto, table_dto, context_dto)
+    local set_extmark = setter_of(anchor_dto.row)
+    overlay_anchor(anchor_dto, table_dto, context_dto, set_extmark)
     if #anchor_dto.lines_above > 0 then
-      context_dto.writer.set_extmark(anchor_dto.row, 0, {
+      set_extmark(anchor_dto.row, 0, {
         virt_lines = indent_lines(anchor_dto.lines_above, table_dto),
         virt_lines_above = true,
       })
     end
     if #anchor_dto.lines_below > 0 then
-      context_dto.writer.set_extmark(anchor_dto.row, 0, {
+      set_extmark(anchor_dto.row, 0, {
         virt_lines = indent_lines(anchor_dto.lines_below, table_dto),
       })
     end
@@ -167,16 +180,19 @@ function table_render.render(capture_dto, mod_context_dto)
   ---@type TableContextProps
   local context_dto = mod_context_dto
   local mod_config = context_dto.mod_config
+  local full_width = node_width.resolve(context_dto.text_area_width, mod_config)
   local table_dto = table_dto_builder.build(
     capture_dto,
     context_dto.buf,
-    mod_config.min_column_width
+    mod_config.min_column_width,
+    table_pictures.loader(
+      context_dto,
+      full_width - capture_dto.start_col,
+      table_dto_builder.count_columns(capture_dto.node)
+    )
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
-  local available_width = node_width.resolve(
-    context_dto.text_area_width,
-    mod_config
-  ) - table_dto.left_col
+  local available_width = full_width - table_dto.left_col
   local column_widths = table_column_fitter.fit(
     table_dto.column_widths,
     mod_config.cell_padding,
@@ -186,6 +202,10 @@ function table_render.render(capture_dto, mod_context_dto)
   if not column_widths then return end
   local padded_widths =
     build_padded_widths(column_widths, mod_config.cell_padding)
+  ---@type TablePicturesByLineProps
+  local pictures_by_line = {}
+  ---@type table<integer, boolean>
+  local picture_rows = {}
   ---@type TableRowEntryProps[]
   local entries = {}
   local body_count = count_body_rows(table_dto)
@@ -206,12 +226,26 @@ function table_render.render(capture_dto, mod_context_dto)
       mod_config
     )
     body_index = decorated_body_index
+    local row = row_dto.row
+    local is_wide = measure_source_width(row, table_dto, context_dto)
+      > available_width
+    local is_revealed = context_dto.writer.is_revealed(row)
+    if table_pictures.has_any(row_dto) then
+      picture_rows[row] = true
+      is_revealed = context_dto.writer.is_edited(row)
+      pictures_by_line[row_lines[1]] = table_pictures.locate(
+        row_dto,
+        table_dto,
+        column_widths,
+        mod_config.cell_padding,
+        is_wide
+      )
+    end
     entries[#entries + 1] = {
-      row = row_dto.row,
+      row = row,
       lines = row_lines,
-      is_wide = measure_source_width(row_dto.row, table_dto, context_dto)
-        > available_width,
-      is_revealed = context_dto.writer.is_revealed(row_dto.row),
+      is_wide = is_wide,
+      is_revealed = is_revealed,
     }
   end
   local plan_dto = table_line_planner.plan(
@@ -230,7 +264,8 @@ function table_render.render(capture_dto, mod_context_dto)
     find_following_row(table_dto, context_dto)
   )
   if not plan_dto then return end
-  write_plan(plan_dto, table_dto, context_dto)
+  write_plan(plan_dto, table_dto, context_dto, picture_rows)
+  table_pictures.place(context_dto.buf, plan_dto, pictures_by_line)
 end
 
 return table_render

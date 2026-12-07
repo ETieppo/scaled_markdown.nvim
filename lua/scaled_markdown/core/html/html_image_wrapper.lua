@@ -1,5 +1,6 @@
 local HTML_TAG_KIND_ENUM =
   require 'scaled_markdown.core.enums.html_tag_kind_enum'
+local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local html_element_config =
   require 'scaled_markdown.core.html.html_element_config'
 
@@ -37,8 +38,9 @@ function html_image_wrapper.find(image_tag, tags, line, mod_config)
         .. visible_text:sub(tag.end_col + 1)
     end
   end
-  if vim.trim(visible_text) ~= '' then return nil end
-  return { start_col = #line:match '^%s*', end_col = #line:match '^.*%S' }
+  local prefix_length = image_prefix.measure(line)
+  if vim.trim(visible_text:sub(prefix_length + 1)) ~= '' then return nil end
+  return { start_col = prefix_length, end_col = #line:match '^.*%S' }
 end
 
 return html_image_wrapper

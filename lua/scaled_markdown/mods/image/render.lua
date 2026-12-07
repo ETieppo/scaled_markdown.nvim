@@ -7,6 +7,7 @@ local highlighted_range =
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
 local image_block = require 'scaled_markdown.core.image.image_block'
+local image_link = require 'scaled_markdown.core.image.image_link'
 local image_highlight = require 'scaled_markdown.mods.image.highlight'
 
 local IMAGE_DESCRIPTION_NODE_TYPE = 'image_description'
@@ -29,6 +30,7 @@ local function draw_picture(capture_dto, context_dto)
     row = capture_dto.start_row,
     start_col = capture_dto.start_col,
     end_col = capture_dto.end_col,
+    wrapper = image_link.find_wrapper(capture_dto.node),
     src = vim.treesitter.get_node_text(destination_node, context_dto.buf),
   })
 end
