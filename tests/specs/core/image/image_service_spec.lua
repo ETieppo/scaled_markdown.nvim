@@ -5,6 +5,7 @@ local conversion_warning =
 local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_service = require 'scaled_markdown.core.image.image_service'
+local motion_frames = require 'scaled_markdown.core.image.motion_frames'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local plugin_session = require 'helpers.plugin_session'
 local environment = require 'helpers.environment'
@@ -226,6 +227,83 @@ spec.describe('image_service', function()
     image_service.clear_cache()
     image_service.is_available()
     expect.equal(lookups, 2, 'looked up again after clearing')
+  end)
+
+  spec.it('keeps pictures on screen when animations fill the cache', function()
+    start_with_fake_magick()
+    ---@type table<string, MotionUpdateListener>
+    local listener_by_path = {}
+    stub.replace(
+      motion_frames,
+      'encode',
+      ---@param props MotionEncodeProps
+      ---@param on_update MotionUpdateListener
+      function(props, on_update) listener_by_path[props.path] = on_update end
+    )
+    local frame = string.rep('x', 40 * 1024 * 1024)
+    local buf = vim.api.nvim_get_current_buf()
+    ---@param path string
+    ---@return ImageRequestProps
+    local function animated_request(path)
+      return {
+        source = { path = path, reader = 'gif', version = '1' },
+        max_columns = MAX_COLUMNS,
+        max_rows = MAX_COLUMNS,
+        motion = { loop = true, autoplay = true },
+        buf = buf,
+      }
+    end
+    ---@param path string
+    ---@return ImageArtProps
+    local function play(path)
+      local art = convert(animated_request(path)) --[[@as ImageArtProps]]
+      listener_by_path[path]({
+        frames = { frame, frame },
+        delays_ms = { 100, 100 },
+        is_complete = true,
+      }, nil)
+      return art
+    end
+    local first = play '/first.gif'
+    play '/second.gif'
+    image_demand.clear(buf)
+    local _, bytes = image_cache.usage()
+    expect.equal(
+      image_service.request(animated_request '/first.gif'),
+      first,
+      'first animation kept'
+    )
+    expect.truthy(bytes <= 128 * 1024 * 1024, 'within the budget')
+  end)
+
+  spec.it('frees the frames of an animation that fails partway', function()
+    start_with_fake_magick()
+    ---@type MotionUpdateListener?
+    local listener = nil
+    stub.replace(
+      motion_frames,
+      'encode',
+      ---@param on_update MotionUpdateListener
+      function(_, on_update) listener = on_update end
+    )
+    convert {
+      source = { path = '/clip.gif', reader = 'gif', version = '1' },
+      max_columns = MAX_COLUMNS,
+      max_rows = MAX_COLUMNS,
+      motion = { loop = true, autoplay = true },
+    }
+    local _, still_bytes = image_cache.usage()
+    assert(listener)({
+      frames = { 'one', 'two' },
+      delays_ms = { 100, 100 },
+      is_complete = false,
+    }, nil)
+    local _, playing_bytes = image_cache.usage()
+    expect.equal(playing_bytes, still_bytes + 6, 'frames counted')
+    stub.replace(vim, 'notify', function() end)
+    assert(listener)(nil, 'disk full')
+    local _, failed_bytes = image_cache.usage()
+    expect.equal(failed_bytes, still_bytes, 'frames freed')
   end)
 
   spec.it('evicts the least recently used pictures', function()

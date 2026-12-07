@@ -18,11 +18,14 @@
 ---@field graphics_protocol? GraphicsProtocolEnum
 
 ---@class ImageKeysProps
+---@field play? string|false
 ---@field fullscreen? string|false
 
 ---@class ImagesProps
 ---@field enabled? boolean
 ---@field command? string
+---@field animate? boolean
+---@field ffmpeg? string
 ---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
 

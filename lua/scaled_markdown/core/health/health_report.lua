@@ -21,6 +21,10 @@ local CONVERTER_FOUND_FORMAT = "picture converter '%s' found"
 local CONVERTER_MISSING_FORMAT =
   "picture converter '%s' not found: pictures show their label"
 local CONVERTER_ADVICE = 'Install ImageMagick, or set images.command'
+local VIDEO_READER_FOUND_FORMAT = "video reader '%s' found"
+local VIDEO_READER_MISSING_FORMAT =
+  "video reader '%s' not found: videos show their label"
+local VIDEO_READER_ADVICE = 'Install ffmpeg, or set images.ffmpeg'
 
 ---@type string[]
 local REQUIRED_PARSERS = { 'markdown', 'markdown_inline' }
@@ -121,6 +125,14 @@ local function report_pictures()
     vim.health.warn(
       CONVERTER_MISSING_FORMAT:format(images.command),
       CONVERTER_ADVICE
+    )
+  end
+  if vim.fn.executable(images.ffmpeg) == 1 then
+    vim.health.ok(VIDEO_READER_FOUND_FORMAT:format(images.ffmpeg))
+  else
+    vim.health.warn(
+      VIDEO_READER_MISSING_FORMAT:format(images.ffmpeg),
+      VIDEO_READER_ADVICE
     )
   end
 end

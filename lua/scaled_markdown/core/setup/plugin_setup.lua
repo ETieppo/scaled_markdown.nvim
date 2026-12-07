@@ -1,3 +1,4 @@
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local art_cache = require 'scaled_markdown.core.render.art_cache'
 local autocmd_registry = require 'scaled_markdown.core.autocmd.autocmd_registry'
 local buffer_attachment =
@@ -77,6 +78,7 @@ function plugin_setup.run(user_config, mod_props_list)
   image_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   image_file_watcher.reset()
   image_file_watcher.set_listener(buffer_attachment.schedule_refresh_all)
+  positioned_image_painter.set_painted_listener(animation_player.on_painted)
   highlight_setup.apply()
   image_redraw_watcher.start()
   user_command.register()

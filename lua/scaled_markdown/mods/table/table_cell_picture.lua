@@ -1,5 +1,3 @@
-local html_element_config =
-  require 'scaled_markdown.core.html.html_element_config'
 local html_picture_source =
   require 'scaled_markdown.core.html.html_picture_source'
 local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
@@ -34,7 +32,7 @@ local function parse_html(text)
   local picture_tag = nil
   local visible_text = text
   for _, tag in ipairs(tags) do
-    if tag.name == html_element_config.IMAGE_ELEMENT then
+    if html_picture_tag.is_picture(tag) then
       if picture_tag then return nil end
       picture_tag = tag
     end

@@ -13,7 +13,7 @@ local FIRST_FRAME_SUFFIX = '[0]'
 local WHOLE_IMAGE_FILE = 'whole.six'
 local STRIP_FILES = 'strip-%04d.six'
 local STRIP_FILE_PATTERN = '^strip%-%d+%.six$'
-local SIXEL_COLORS = '256'
+local STILL_COLORS = '256'
 local RASTER_ATTRIBUTES_PATTERN = '^\27P[%d;]*q"%d+;%d+;(%d+);(%d+)'
 
 ---@class ImageArtProps
@@ -32,8 +32,15 @@ local sixel_converter = {}
 ---@param box ImageBoxProps
 ---@param cell_size CellSizeProps
 ---@param directory string
+---@param colors? string
 ---@return string[]
-function sixel_converter.build_command(source, box, cell_size, directory)
+function sixel_converter.build_command(
+  source,
+  box,
+  cell_size,
+  directory,
+  colors
+)
   local images = config_store.get().images --[[@as ImagesProps]]
   local geometry = ('%dx%d'):format(box.width, box.height)
   if not box.is_filled then geometry = geometry .. '>' end
@@ -52,7 +59,7 @@ function sixel_converter.build_command(source, box, cell_size, directory)
     '-resize',
     geometry,
     '-colors',
-    SIXEL_COLORS,
+    colors or STILL_COLORS,
     '-write',
     'sixel:' .. vim.fs.joinpath(directory, WHOLE_IMAGE_FILE),
     '-crop',

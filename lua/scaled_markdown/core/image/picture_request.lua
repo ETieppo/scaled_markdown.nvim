@@ -8,9 +8,24 @@ local image_source = require 'scaled_markdown.core.image.image_source'
 ---@field src? string
 ---@field width? string
 ---@field height? string
+---@field video? MotionProps
 
 ---@class picture_request
 local picture_request = {}
+
+---@param props PictureRequestProps
+---@param path string
+---@return MotionProps?
+local function resolve_motion(props, path)
+  if props.video then return props.video end
+  if image_source.is_video(path) then
+    return { autoplay = false, loop = false }
+  end
+  if image_source.is_animated(path) then
+    return { autoplay = true, loop = true }
+  end
+  return nil
+end
 
 ---@param buf integer
 ---@param props PictureRequestProps
@@ -21,9 +36,10 @@ local picture_request = {}
 function picture_request.load(buf, props, max_columns, max_rows)
   image_file_watcher.add(buf, image_source.locate(buf, props.src))
   local source = image_source.resolve(buf, props.src)
-  if not source then return nil end
+  if not source or not image_service.can_draw(source.path) then return nil end
   ---@type PlacedPictureProps
-  local picture = { source = source }
+  local picture =
+    { source = source, motion = resolve_motion(props, source.path) }
   local width_columns = image_size.parse_width(props.width, max_columns)
   local art = image_service.request {
     buf = buf,
@@ -33,6 +49,7 @@ function picture_request.load(buf, props, max_columns, max_rows)
     width_columns = width_columns,
     height_pixels = not width_columns and image_size.parse_height(props.height)
       or nil,
+    motion = picture.motion,
   }
   if art == nil then return image_service.last_drawn(source.path), picture end
   return art or nil, picture

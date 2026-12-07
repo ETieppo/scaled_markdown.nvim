@@ -27,8 +27,11 @@ local DEFAULT_CONFIG = {
   images = {
     enabled = true,
     command = 'magick',
+    animate = true,
+    ffmpeg = 'ffmpeg',
     smooth_scroll = true,
     keys = {
+      play = '<CR>',
       fullscreen = 'f',
     },
   },

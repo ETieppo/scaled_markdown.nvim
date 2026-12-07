@@ -57,6 +57,21 @@ spec.describe('picture_fullscreen', function()
     )
   end)
 
+  spec.it('plays a video and leaves a still picture alone', function()
+    local requests = stub.spy(image_service, 'request')
+    picture_fullscreen.open(PICTURE)
+    picture_fullscreen.open {
+      source = PICTURE.source,
+      motion = { autoplay = false, loop = true },
+    }
+    expect.equal(requests[1][1].motion, nil, 'still')
+    expect.deep_equal(
+      requests[#requests][1].motion,
+      { loop = true, autoplay = true, is_fullscreen = true },
+      'video'
+    )
+  end)
+
   for _, key in ipairs { 'f', 'q', '<Esc>' } do
     spec.it('closes with ' .. key, function()
       local window_count = #vim.api.nvim_list_wins()

@@ -29,6 +29,8 @@ local painted_cells_by_entry = {}
 local is_paint_scheduled = false
 local needs_repaint = false
 local needs_damage_check = false
+---@type fun(screen_placements: ScreenImagePlacementProps[])?
+local painted_listener = nil
 
 ---@param screen_placements ScreenImagePlacementProps[]
 ---@return string[]
@@ -141,6 +143,7 @@ local function repaint_all(entries, signature, screen_placements)
   remember_painted(entries, screen_placements)
   needs_repaint = false
   needs_damage_check = false
+  if painted_listener then painted_listener(screen_placements) end
 end
 
 ---@return boolean is_changed
@@ -201,6 +204,12 @@ function positioned_image_painter.reset()
   painted_cells_by_entry = {}
   needs_repaint = false
   needs_damage_check = false
+  if painted_listener then painted_listener {} end
+end
+
+---@param listener fun(screen_placements: ScreenImagePlacementProps[])
+function positioned_image_painter.set_painted_listener(listener)
+  painted_listener = listener
 end
 
 return positioned_image_painter

@@ -8,6 +8,7 @@
 
 ---@class PlacedPictureProps
 ---@field source ImageSourceProps
+---@field motion? MotionProps
 
 ---@class PlacementSourceProps
 ---@field row integer
