@@ -56,6 +56,17 @@ spec.describe('html_alignment', function()
     )
   end)
 
+  spec.it('centers a tag inside a heading on one line', function()
+    local line = '<h1 align="center"><img src="logo.png"></h1>'
+    local buf = buffer_factory.from_lines { line }
+    local start_col = line:find('<img', 1, true) - 1
+    local end_col = line:find('</h1>', 1, true) - 1
+    expect.truthy(
+      html_alignment.is_centered(buf, 0, start_col, end_col),
+      'heading'
+    )
+  end)
+
   spec.it('leaves lines outside or after the element', function()
     local lines = {
       '![before](a.png)',

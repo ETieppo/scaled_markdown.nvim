@@ -2,6 +2,8 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
+local html_centered_text =
+  require 'scaled_markdown.core.html.html_centered_text'
 local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
@@ -144,6 +146,7 @@ function render_pipeline.render(buf)
       end_row
     )
   end
+  html_centered_text.render(base_context_dto, batch.list(), start_row, end_row)
   batch.commit()
   image_file_watcher.sync()
   picture_line_conceal.update(buf)

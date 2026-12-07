@@ -9,6 +9,7 @@ local NO_END = ''
 
 ---@class ExtmarkBatchProps
 ---@field add fun(row: integer, col: integer, options: vim.api.keyset.set_extmark)
+---@field list fun(): ExtmarkBatchEntryProps[]
 ---@field commit fun()
 
 ---@class PlacedExtmarkProps
@@ -135,6 +136,8 @@ function extmark_batch.new(buf, namespace_id)
       entries_by_row[row] = entries_by_row[row] or {}
       table.insert(entries_by_row[row], entry)
     end,
+
+    list = function() return entries end,
 
     commit = function()
       local old_style_by_id = style_by_id_by_buffer[buf] or {}

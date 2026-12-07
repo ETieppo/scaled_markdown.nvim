@@ -1,5 +1,6 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
 local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
@@ -10,6 +11,7 @@ local line_builder = require 'scaled_markdown.mods.heading.line_builder'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
@@ -68,6 +70,29 @@ local function measure_source_width(heading_dto, context_dto)
     - heading_dto.start_col
 end
 
+---@param heading_dto HeadingProps
+---@param style_props HeadProps
+---@param context_dto HeadingContextProps
+---@param content_width integer
+---@return integer
+local function center_offset(
+  heading_dto,
+  style_props,
+  context_dto,
+  content_width
+)
+  local row, start_col = heading_dto.row, heading_dto.start_col
+  local end_col = #context_dto.line_at(row)
+  if
+    not html_alignment.is_centered(context_dto.buf, row, start_col, end_col)
+  then
+    return 0
+  end
+  local area = shared_text_area.resolve(context_dto)
+  local width = node_width.resolve(area.width, style_props)
+  return math.max(0, node_width.center(width, content_width) - start_col)
+end
+
 ---@param chunks [string, string][]
 ---@param covered_width integer
 ---@param target_width integer
@@ -97,13 +122,19 @@ local function render_text_art(
   local art_props = renderer_style.of(head_props, text_art_dto.renderer)
   local icon_row = icon_column.row(art_props, #art_lines)
   local icon_column_width = icon_column.measure(art_props)
+  local offset = center_offset(
+    heading_dto,
+    art_props,
+    context_dto,
+    icon_column_width + art_width
+  )
   local first_line_chunks = append_padding(
     build_art_line_chunks(
       icon_column.build(art_props, icon_row == 1),
       color_art_line(art_lines[1], art_width, text_art_dto, art_props),
-      0
+      offset
     ),
-    icon_column_width + utf8_text.display_width(art_lines[1]),
+    offset + icon_column_width + utf8_text.display_width(art_lines[1]),
     measure_source_width(heading_dto, context_dto)
   )
   ---@type [string, string][][]
@@ -112,7 +143,7 @@ local function render_text_art(
     extra_lines[#extra_lines + 1] = build_art_line_chunks(
       icon_column.build(art_props, icon_row == line_index),
       color_art_line(art_lines[line_index], art_width, text_art_dto, art_props),
-      heading_dto.start_col
+      heading_dto.start_col + offset
     )
   end
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
@@ -128,6 +159,9 @@ local function render_text_art(
     image_placement_registry.add(context_dto.buf, {
       row = heading_dto.row,
       col = heading_dto.start_col + icon_column_width,
+      col_offset = offset > 0
+          and heading_dto.start_col + offset + icon_column_width
+        or nil,
       image_id = text_art_dto.positioned_image_id,
     })
   end
@@ -140,6 +174,19 @@ local function render_single_line_text(heading_dto, head_props, context_dto)
   local plain_props = renderer_style.plain(head_props)
   if not renderer_style.is_enabled(plain_props) then return end
   local line_chunks = line_builder.build(heading_dto, plain_props)
+  local offset = center_offset(
+    heading_dto,
+    plain_props,
+    context_dto,
+    virtual_text_chunks.measure_width(line_chunks)
+  )
+  if offset > 0 then
+    table.insert(
+      line_chunks,
+      1,
+      { (' '):rep(offset), CORE_CONSTANTS.PADDING_HIGHLIGHT }
+    )
+  end
   local text_chunks = append_padding(
     line_chunks,
     virtual_text_chunks.measure_width(line_chunks),

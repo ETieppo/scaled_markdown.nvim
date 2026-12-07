@@ -12,4 +12,11 @@ function node_width.resolve(text_area_width, node)
   return math.min(text_area_width, max_width)
 end
 
+---@param available_width integer
+---@param content_width integer
+---@return integer
+function node_width.center(available_width, content_width)
+  return math.max(0, math.floor((available_width - content_width) / 2))
+end
+
 return node_width

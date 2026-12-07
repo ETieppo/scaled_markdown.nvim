@@ -4,6 +4,12 @@ local html_element_pairer =
 local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
 
 local HTML_BLOCK_NODE_TYPE = 'html_block'
+local PARAGRAPH_NODE_TYPE = 'paragraph'
+local OPENING_TAG_PATTERN = '^%s*<%a'
+local SECTION_NODE_TYPE = 'section'
+---@type table<string, boolean>
+local TEXT_NODE_TYPES =
+  { [HTML_BLOCK_NODE_TYPE] = true, [PARAGRAPH_NODE_TYPE] = true }
 local ALIGN_ATTRIBUTE = 'align'
 local CENTER_ALIGNMENT = 'center'
 
@@ -17,6 +23,7 @@ local CENTER_ALIGNMENT = 'center'
 ---@field buf integer
 ---@field changedtick integer
 ---@field ranges HtmlCenteredRangeProps[]
+---@field text_rows table<integer, boolean>
 
 ---@class html_alignment
 local html_alignment = {}
@@ -25,40 +32,65 @@ local html_alignment = {}
 local cache = nil
 
 ---@param node TSNode
+---@param text string
+---@return boolean
+local function is_html(node, text)
+  return node:type() == HTML_BLOCK_NODE_TYPE
+    or (
+      node:type() == PARAGRAPH_NODE_TYPE
+      and text:match(OPENING_TAG_PATTERN) ~= nil
+    )
+end
+
+---@param node TSNode
 ---@param buf integer
 ---@param tags HtmlTagProps[]
 local function collect_block_tags(node, buf, tags)
   for child in node:iter_children() do
-    if child:type() == HTML_BLOCK_NODE_TYPE then
+    if TEXT_NODE_TYPES[child:type()] then
+      local text = vim.treesitter.get_node_text(child, buf)
       local start_row, start_col = child:range()
-      vim.list_extend(
-        tags,
-        html_tag_scanner.scan(
-          vim.treesitter.get_node_text(child, buf),
-          start_row,
-          start_col
-        )
-      )
+      if is_html(child, text) then
+        vim.list_extend(tags, html_tag_scanner.scan(text, start_row, start_col))
+      end
     elseif child:named_child_count() > 0 then
       collect_block_tags(child, buf, tags)
     end
   end
 end
 
+---@param node TSNode
+---@param text_rows table<integer, boolean>
+local function collect_text_rows(node, text_rows)
+  for child in node:iter_children() do
+    if child:type() == SECTION_NODE_TYPE then
+      collect_text_rows(child, text_rows)
+    elseif TEXT_NODE_TYPES[child:type()] then
+      local start_row, _, end_row, end_col = child:range()
+      for row = start_row, end_col == 0 and end_row - 1 or end_row do
+        text_rows[row] = true
+      end
+    end
+  end
+end
+
 ---@param buf integer
----@return HtmlCenteredRangeProps[]
+---@return HtmlCenteredRangeProps[] ranges
+---@return table<integer, boolean> text_rows
 local function build_ranges(buf)
   ---@type HtmlCenteredRangeProps[]
   local ranges = {}
+  ---@type table<integer, boolean>
+  local text_rows = {}
   local ok, parser = pcall(
     vim.treesitter.get_parser,
     buf,
     LANGUAGE_ENUM.MARKDOWN,
     { error = false }
   )
-  if not ok or not parser then return ranges end
+  if not ok or not parser then return ranges, text_rows end
   local tree = parser:parse()[1]
-  if not tree then return ranges end
+  if not tree then return ranges, text_rows end
   ---@type HtmlTagProps[]
   local tags = {}
   collect_block_tags(tree:root(), buf, tags)
@@ -77,17 +109,24 @@ local function build_ranges(buf)
       }
     end
   end
-  return ranges
+  if #ranges > 0 then collect_text_rows(tree:root(), text_rows) end
+  return ranges, text_rows
 end
 
 ---@param buf integer
----@return HtmlCenteredRangeProps[]
-local function centered_ranges(buf)
+---@return HtmlAlignmentCacheProps
+local function resolve(buf)
   local changedtick = vim.api.nvim_buf_get_changedtick(buf)
   if not (cache and cache.buf == buf and cache.changedtick == changedtick) then
-    cache = { buf = buf, changedtick = changedtick, ranges = build_ranges(buf) }
+    local ranges, text_rows = build_ranges(buf)
+    cache = {
+      buf = buf,
+      changedtick = changedtick,
+      ranges = ranges,
+      text_rows = text_rows,
+    }
   end
-  return cache.ranges
+  return cache --[[@as HtmlAlignmentCacheProps]]
 end
 
 ---@param first_row integer
@@ -106,7 +145,7 @@ end
 ---@param end_col integer
 ---@return boolean
 function html_alignment.is_centered(buf, row, start_col, end_col)
-  for _, range in ipairs(centered_ranges(buf)) do
+  for _, range in ipairs(resolve(buf).ranges) do
     if
       is_before(range.start_row, range.start_col, row, start_col)
       and is_before(row, end_col, range.end_row, range.end_col)
@@ -115,6 +154,25 @@ function html_alignment.is_centered(buf, row, start_col, end_col)
     end
   end
   return false
+end
+
+---@param buf integer
+---@param first_row integer
+---@param last_row integer
+---@return integer[]
+function html_alignment.list_text_rows(buf, first_row, last_row)
+  local alignment = resolve(buf)
+  ---@type table<integer, boolean>
+  local is_listed = {}
+  for _, range in ipairs(alignment.ranges) do
+    local start_row = math.max(first_row, range.start_row)
+    for row = start_row, math.min(last_row, range.end_row) do
+      is_listed[row] = alignment.text_rows[row]
+    end
+  end
+  local rows = vim.tbl_keys(is_listed)
+  table.sort(rows)
+  return rows
 end
 
 return html_alignment
