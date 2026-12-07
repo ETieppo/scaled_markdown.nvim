@@ -1,5 +1,4 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
-local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
@@ -13,6 +12,7 @@ local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 
 local WHITESPACE_ONLY_PATTERN = '^%s*$'
 local HIDDEN_LINE = ''
+local HIDDEN_TEXT = ''
 local WINDOW_ROW_MARGIN = 2
 
 ---@class ImageWrapperProps
@@ -152,20 +152,27 @@ function image_block.render(context_dto, block)
     (col_offset or indent) + art.columns
   )
   local writer = context_dto.writer
-  if wraps then concealed_range.hide(writer, block.row, 0, block.row, #line) end
-  writer.set_extmark(block.row, 0, {
+  if wraps then
+    writer.set_picture_extmark(
+      block.row,
+      0,
+      { end_row = block.row, end_col = #line, conceal = HIDDEN_TEXT }
+    )
+  end
+  writer.set_picture_extmark(block.row, 0, {
     virt_text = {
       { string.rep(' ', cover_width), CORE_CONSTANTS.PADDING_HIGHLIGHT },
     },
     virt_text_pos = 'overlay',
     virt_lines = extra_lines,
   })
-  if not writer.is_revealed(block.row) then
+  if not writer.is_edited(block.row) then
     image_placement_registry.add(context_dto.buf, {
       row = block.row,
       col = wrapper.start_col,
       col_offset = col_offset,
       image_id = art.positioned_image_id,
+      hides_source = wraps or nil,
     })
   end
   return true

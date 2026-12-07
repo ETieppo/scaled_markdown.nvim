@@ -2,6 +2,8 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local picture_line_conceal =
+  require 'scaled_markdown.core.window.picture_line_conceal'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
 local render_scheduler = require 'scaled_markdown.core.autocmd.render_scheduler'
 local window_option_guard =
@@ -47,6 +49,7 @@ end
 ---@param buf integer
 local function restore_window_options(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    picture_line_conceal.release(win)
     window_option_guard.restore(win)
   end
 end
@@ -60,6 +63,7 @@ local function register_buffer_autocmds(buf)
     buffer = buf,
     callback = function(event)
       if event.event == 'BufWinEnter' then apply_window_options(buf) end
+      if event.event == 'CursorMoved' then picture_line_conceal.update(buf) end
       render_scheduler.schedule(buf)
     end,
   })

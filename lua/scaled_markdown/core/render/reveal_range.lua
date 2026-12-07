@@ -1,5 +1,6 @@
 ---@type table<string, boolean>
 local VISUAL_MODES = { v = true, V = true, ['\22'] = true }
+local EDITING_MODE_PATTERN = '^n?[iR]'
 
 ---@class reveal_range
 local reveal_range = {}
@@ -31,6 +32,16 @@ function reveal_range.collect_revealed_rows(win, reveal_config)
     add_rows(revealed_rows, vim.fn.line 'v' - 1, cursor_row)
   end
   return revealed_rows
+end
+
+---@param win integer
+---@return table<integer, boolean>
+function reveal_range.collect_edited_rows(win)
+  if vim.api.nvim_get_current_win() ~= win then return {} end
+  if not vim.api.nvim_get_mode().mode:match(EDITING_MODE_PATTERN) then
+    return {}
+  end
+  return { [vim.api.nvim_win_get_cursor(win)[1] - 1] = true }
 end
 
 return reveal_range

@@ -154,7 +154,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 
 - Pictures are converted by ImageMagick (`images.command`, `magick` by default). PNG, JPEG, GIF (its first frame), WebP, BMP and SVG are drawn, each read only as the format its extension names; other files keep their label. ImageMagick runs with size, disk and time limits, so a file that declares a picture over 128 megapixels fails instead of filling memory. Without ImageMagick, images show their label as before.
 - An image for GitHub's other theme (a path ending in `#gh-dark-mode-only` or `#gh-light-mode-only`, compared with `'background'`) hides its line, whether or not pictures are drawn, so a logo shipped in two versions shows once.
-- A `<picture>` draws the `<source>` whose `media` is `(prefers-color-scheme: dark)` or `(prefers-color-scheme: light)`, whichever matches `'background'`, and otherwise its `<img>`.
+- A `<picture>` draws the `<source>` whose `media` is `(prefers-color-scheme: dark)` or `(prefers-color-scheme: light)`, whichever matches `'background'`, and otherwise its `<img>`. `:set background=light` shows the other one.
 - Tags around an `<img>` on its line, such as `<p align="center"><img src="path"></p>`, do not count as text: the picture is drawn. One inside `<a>` is drawn without the link icon.
 - A line longer than the window has its text concealed so the picture takes its place; with `conceallevel=0` such a line keeps its label.
 - A path is relative to the document; a leading `/` means the repository root, as on GitHub.
@@ -162,6 +162,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - Inside `<p align="center">` or `<div align="center">`, a picture is centered in the text width (or `max_width`), as on GitHub.
 - A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
 - Like headings, a picture is sent again whenever its rows are redrawn, so large pictures cost more while scrolling.
+- A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.
 - When ImageMagick fails on a file, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
 

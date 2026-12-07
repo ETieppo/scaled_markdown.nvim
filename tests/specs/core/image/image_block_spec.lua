@@ -36,14 +36,17 @@ local original = {
 
 ---@param lines string[]
 ---@param revealed_rows? table<integer, boolean>
+---@param edited_rows? table<integer, boolean>
 ---@return RenderContextProps<ModConfigProps>
-local function build_context(lines, revealed_rows)
+local function build_context(lines, revealed_rows, edited_rows)
   local buf = buffer_factory.from_lines(lines)
   local writer = extmark_writer.new(
     buf,
     render_pipeline.namespace_id(),
     revealed_rows or {},
-    0
+    0,
+    nil,
+    edited_rows
   )
   local context_dto =
     render_context_builder.build(buf, vim.api.nvim_get_current_win(), writer)
@@ -104,9 +107,27 @@ spec.describe('image_block', function()
     expect.equal(#extmark_reader.list(context_dto.buf), 0, 'extmarks')
   end)
 
-  spec.it('keeps the rows but draws nothing on a revealed line', function()
+  spec.it('keeps the picture on a revealed line', function()
     local context_dto = build_context({ LINE }, { [0] = true })
     expect.truthy(render(context_dto), 'handled')
+    expect.equal(
+      #image_placement_registry.list(context_dto.buf),
+      1,
+      'placements'
+    )
+    expect.equal(
+      extmark_reader.list(context_dto.buf)[1].details.virt_text_pos,
+      'overlay',
+      'source covered'
+    )
+  end)
+
+  spec.it('shows the source of the line being edited', function()
+    local context_dto = build_context({ LINE }, {}, { [0] = true })
+    expect.truthy(render(context_dto), 'handled')
+    local extmark = extmark_reader.list(context_dto.buf)[1]
+    expect.equal(extmark.details.virt_text, nil, 'source not covered')
+    expect.equal(#extmark.details.virt_lines, ART.rows - 1, 'rows kept')
     expect.equal(
       #image_placement_registry.list(context_dto.buf),
       0,

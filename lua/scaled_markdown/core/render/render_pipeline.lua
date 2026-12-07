@@ -10,6 +10,8 @@ local image_placement_registry =
 local line_prefix_decorator =
   require 'scaled_markdown.core.render.line_prefix_decorator'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
+local picture_line_conceal =
+  require 'scaled_markdown.core.window.picture_line_conceal'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 local render_context_builder =
@@ -119,7 +121,8 @@ function render_pipeline.render(buf)
     namespace_id,
     revealed_rows,
     window_geometry.text_offset(win),
-    batch
+    batch,
+    reveal_range.collect_edited_rows(win)
   )
   local base_context_dto = render_context_builder.build(buf, win, writer)
   base_context_dto.decorate_line_prefix = line_prefix_decorator.new(
@@ -143,6 +146,7 @@ function render_pipeline.render(buf)
   end
   batch.commit()
   image_file_watcher.sync()
+  picture_line_conceal.update(buf)
   positioned_image_painter.schedule()
 end
 

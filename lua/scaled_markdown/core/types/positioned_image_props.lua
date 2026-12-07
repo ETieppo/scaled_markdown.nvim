@@ -11,6 +11,7 @@
 ---@field col integer
 ---@field col_offset? integer display columns from the window's text start, in place of col
 ---@field image_id integer
+---@field hides_source? boolean the line's text is concealed, so it stays concealed under the cursor
 
 ---@class ScreenImagePlacementProps
 ---@field screen_row integer
