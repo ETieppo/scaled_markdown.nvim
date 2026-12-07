@@ -157,6 +157,7 @@ local function build_command(request, cell_size, directory)
     '-background',
     terminal_image_background.resolve(),
     request.source.reader .. ':' .. path .. FIRST_FRAME_SUFFIX,
+    '-auto-orient',
     '-flatten',
     '-resize',
     geometry,

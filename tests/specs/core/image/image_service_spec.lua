@@ -18,6 +18,10 @@ local IMAGE_WIDTH = 40
 local IMAGE_HEIGHT = 30
 local CACHE_CAPACITY = 64
 local FAKE_PAYLOAD = '\27P0;1;0q"1;1;40;20'
+local SIDEWAYS_EXIF_SEGMENT = '\255\225\0\34Exif\0\0'
+  .. 'II*\0\8\0\0\0\1\0'
+  .. '\18\1\3\0\1\0\0\0\6\0\0\0'
+  .. '\0\0\0\0'
 local SIXEL_TARGET_PATTERN = '^sixel:(.*)/whole%.six$'
 
 ---@type string[][]
@@ -58,6 +62,16 @@ local function convert(request)
     function() return image_service.request(request) ~= nil end
   )
   return image_service.request(request)
+end
+
+---@param path string
+local function write_sideways_orientation(path)
+  local file = assert(io.open(path, 'rb'))
+  local content = file:read '*a'
+  file:close()
+  file = assert(io.open(path, 'wb'))
+  file:write(content:sub(1, 2), SIDEWAYS_EXIF_SEGMENT, content:sub(3))
+  file:close()
 end
 
 ---@param callback fun()
@@ -167,6 +181,30 @@ spec.describe('image_service', function()
       expect.contains(command, 'png:/cat.png[0]', 'forced reader')
       expect.contains(command, '-limit', 'resource limits')
     end)
+  end)
+
+  spec.it('turns a photo upright as its metadata says', function()
+    spec.skip_unless(environment.has_executable 'magick', 'needs ImageMagick')
+    plugin_session.start {
+      renderer = 'plain',
+      terminal = {
+        cell_width_pixels = CELL_WIDTH,
+        cell_height_pixels = CELL_HEIGHT,
+      },
+    }
+    local path = vim.fn.tempname() .. '.jpg'
+    vim.system({ 'magick', '-size', '200x100', 'xc:red', path }):wait()
+    write_sideways_orientation(path)
+    image_service.clear_cache()
+    local art = convert {
+      source = { path = path, reader = 'jpeg', version = '0' },
+      max_columns = MAX_COLUMNS,
+      max_rows = MAX_COLUMNS,
+    }
+    image_service.clear_cache()
+    vim.fn.delete(path)
+    expect.equal(art and art.columns, 100 / CELL_WIDTH, 'columns')
+    expect.equal(art and art.rows, 200 / CELL_HEIGHT, 'rows')
   end)
 
   spec.it('converts again once the registry released its picture', function()
