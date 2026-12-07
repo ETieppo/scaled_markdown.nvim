@@ -3,6 +3,7 @@ local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
 
+local BACKGROUND_OPTION = 'background'
 ---@type string[]
 local TERMINAL_CHANGE_EVENTS = { 'FocusGained', 'VimResume' }
 ---@type string[]
@@ -44,12 +45,25 @@ function autocmd_registry.register(handlers)
     end,
   })
 
+  local drawn_background = vim.o.background
+
+  local function refresh_colors()
+    drawn_background = vim.o.background
+    handlers.on_colorscheme_changed()
+    buffer_attachment.refresh_all()
+  end
+
   vim.api.nvim_create_autocmd('ColorScheme', {
     group = augroup_id,
-    callback = function()
-      handlers.on_colorscheme_changed()
-      buffer_attachment.refresh_all()
-    end,
+    callback = refresh_colors,
+  })
+
+  vim.api.nvim_create_autocmd('OptionSet', {
+    group = augroup_id,
+    pattern = BACKGROUND_OPTION,
+    callback = vim.schedule_wrap(function()
+      if vim.o.background ~= drawn_background then refresh_colors() end
+    end),
   })
 
   vim.api.nvim_create_autocmd(TERMINAL_CHANGE_EVENTS, {
