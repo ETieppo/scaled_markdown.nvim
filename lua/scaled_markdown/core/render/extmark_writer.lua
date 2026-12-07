@@ -46,8 +46,15 @@ end
 ---@param namespace_id integer
 ---@param revealed_rows table<integer, boolean>
 ---@param text_offset integer
+---@param batch? ExtmarkBatchProps
 ---@return ExtmarkWriterProps
-function extmark_writer.new(buf, namespace_id, revealed_rows, text_offset)
+function extmark_writer.new(
+  buf,
+  namespace_id,
+  revealed_rows,
+  text_offset,
+  batch
+)
   ---@type ExtmarkWriterProps
   local writer = {}
 
@@ -66,6 +73,10 @@ function extmark_writer.new(buf, namespace_id, revealed_rows, text_offset)
       { strict = false },
       anchor_virtual_lines_to_left_column(extmark_options, text_offset)
     )
+    if batch then
+      batch.add(row, col, options)
+      return nil
+    end
     local ok, extmark_id =
       pcall(vim.api.nvim_buf_set_extmark, buf, namespace_id, row, col, options)
     return ok and extmark_id or nil

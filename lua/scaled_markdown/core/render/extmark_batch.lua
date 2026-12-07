@@ -1,0 +1,177 @@
+local KEY_SEPARATOR = '\31'
+local NO_END = ''
+
+---@class ExtmarkBatchEntryProps
+---@field row integer
+---@field col integer
+---@field options vim.api.keyset.set_extmark
+---@field key string
+
+---@class ExtmarkBatchProps
+---@field add fun(row: integer, col: integer, options: vim.api.keyset.set_extmark)
+---@field commit fun()
+
+---@class PlacedExtmarkProps
+---@field id integer
+---@field key string
+
+---@class extmark_batch
+local extmark_batch = {}
+
+---@type table<integer, table<integer, string>>
+local style_by_id_by_buffer = {}
+local unencodable_count = 0
+
+---@param options vim.api.keyset.set_extmark
+---@return string
+local function encode_style(options)
+  local style = vim.tbl_extend('force', {}, options)
+  style.end_row = nil
+  style.end_col = nil
+  local ok, encoded = pcall(vim.json.encode, style)
+  if ok then return encoded end
+  unencodable_count = unencodable_count + 1
+  return tostring(unencodable_count)
+end
+
+---@param row integer
+---@param col integer
+---@param end_row integer?
+---@param end_col integer?
+---@param style string
+---@return string
+local function build_key(row, col, end_row, end_col, style)
+  local has_end = end_row ~= nil or end_col ~= nil
+  return table.concat({
+    col,
+    has_end and (end_row or row) or NO_END,
+    has_end and (end_col or 0) or NO_END,
+    style,
+  }, KEY_SEPARATOR)
+end
+
+---@param entries { key: string }[]
+---@return string[]
+local function collect_keys(entries)
+  return vim.tbl_map(
+    ---@param entry { key: string }
+    ---@return string
+    function(entry) return entry.key end,
+    entries
+  )
+end
+
+---@param buf integer
+---@param namespace_id integer
+---@return table<integer, PlacedExtmarkProps[]>
+local function collect_placed(buf, namespace_id)
+  local style_by_id = style_by_id_by_buffer[buf] or {}
+  ---@type table<integer, PlacedExtmarkProps[]>
+  local placed_by_row = {}
+  for _, extmark in
+    ipairs(
+      vim.api.nvim_buf_get_extmarks(
+        buf,
+        namespace_id,
+        0,
+        -1,
+        { details = true }
+      )
+    )
+  do
+    local id, row, col, details =
+      extmark[1], extmark[2], extmark[3], extmark[4] or {}
+    placed_by_row[row] = placed_by_row[row] or {}
+    table.insert(placed_by_row[row], {
+      id = id,
+      key = build_key(
+        row,
+        col,
+        details.end_row,
+        details.end_col,
+        style_by_id[id] or ''
+      ),
+    })
+  end
+  for _, placed in pairs(placed_by_row) do
+    table.sort(
+      placed,
+      ---@param first PlacedExtmarkProps
+      ---@param second PlacedExtmarkProps
+      function(first, second) return first.id < second.id end
+    )
+  end
+  return placed_by_row
+end
+
+---@param buf integer
+function extmark_batch.forget(buf) style_by_id_by_buffer[buf] = nil end
+
+---@param buf integer
+---@param namespace_id integer
+---@return ExtmarkBatchProps
+function extmark_batch.new(buf, namespace_id)
+  ---@type ExtmarkBatchEntryProps[]
+  local entries = {}
+  ---@type table<integer, ExtmarkBatchEntryProps[]>
+  local entries_by_row = {}
+  ---@type ExtmarkBatchProps
+  local batch = {
+    add = function(row, col, options)
+      ---@type ExtmarkBatchEntryProps
+      local entry = {
+        row = row,
+        col = col,
+        options = options,
+        key = build_key(
+          row,
+          col,
+          options.end_row,
+          options.end_col,
+          encode_style(options)
+        ),
+      }
+      entries[#entries + 1] = entry
+      entries_by_row[row] = entries_by_row[row] or {}
+      table.insert(entries_by_row[row], entry)
+    end,
+
+    commit = function()
+      local old_style_by_id = style_by_id_by_buffer[buf] or {}
+      ---@type table<integer, string>
+      local style_by_id = {}
+      ---@type table<integer, boolean>
+      local is_kept_row = {}
+      for row, placed in pairs(collect_placed(buf, namespace_id)) do
+        is_kept_row[row] = vim.deep_equal(
+          collect_keys(placed),
+          collect_keys(entries_by_row[row] or {})
+        )
+        for _, extmark in ipairs(placed) do
+          if is_kept_row[row] then
+            style_by_id[extmark.id] = old_style_by_id[extmark.id]
+          else
+            vim.api.nvim_buf_del_extmark(buf, namespace_id, extmark.id)
+          end
+        end
+      end
+      for _, entry in ipairs(entries) do
+        if not is_kept_row[entry.row] then
+          local ok, id = pcall(
+            vim.api.nvim_buf_set_extmark,
+            buf,
+            namespace_id,
+            entry.row,
+            entry.col,
+            entry.options
+          )
+          if ok then style_by_id[id] = encode_style(entry.options) end
+        end
+      end
+      style_by_id_by_buffer[buf] = style_by_id
+    end,
+  }
+  return batch
+end
+
+return extmark_batch
