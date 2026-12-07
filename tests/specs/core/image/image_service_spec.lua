@@ -183,6 +183,18 @@ spec.describe('image_service', function()
     end)
   end)
 
+  spec.it('magnifies a vector picture only when it has a size', function()
+    with_fake_magick(function()
+      local request = fake_request(MAX_COLUMNS)
+      request.source = { path = '/cat.svg', reader = 'rsvg', version = '1' }
+      convert(request)
+      expect.falsy(vim.tbl_contains(commands[1], '-density'), 'own size')
+      request.width_columns = 20
+      convert(request)
+      expect.contains(commands[2] or {}, '-density', 'sized')
+    end)
+  end)
+
   spec.it('turns a photo upright as its metadata says', function()
     spec.skip_unless(environment.has_executable 'magick', 'needs ImageMagick')
     plugin_session.start {

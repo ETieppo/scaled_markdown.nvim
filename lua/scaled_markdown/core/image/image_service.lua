@@ -144,13 +144,12 @@ local function build_command(request, cell_size, directory)
     columns * cell_size.width,
     resolve_height(request, cell_size)
   )
-  if not request.width_columns and not request.height_pixels then
-    geometry = geometry .. '>'
-  end
+  local is_sized = request.width_columns or request.height_pixels
+  if not is_sized then geometry = geometry .. '>' end
   ---@type string[]
   local command = { images_config().command }
   vim.list_extend(command, RESOURCE_LIMITS)
-  if VECTOR_READERS[request.source.reader] then
+  if is_sized and VECTOR_READERS[request.source.reader] then
     vim.list_extend(command, { '-density', VECTOR_DENSITY })
   end
   vim.list_extend(command, {
