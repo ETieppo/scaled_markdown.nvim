@@ -12,6 +12,7 @@ local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
 local buffer_factory = require 'helpers.buffer_factory'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 local LINE = '  ![A cat](cat.png)'
 local START_COL = 2
@@ -26,13 +27,6 @@ local ART = {
   height = 80,
 }
 local TAB_WIDTH = 8
-
-local original = {
-  is_available = image_service.is_available,
-  request = image_service.request,
-  last_drawn = image_service.last_drawn,
-  resolve = image_source.resolve,
-}
 
 ---@param lines string[]
 ---@param revealed_rows? table<integer, boolean>
@@ -68,19 +62,14 @@ end
 spec.describe('image_block', function()
   spec.before_each(function()
     plugin_session.start { renderer = 'plain', enabled = false }
-    image_service.is_available = function() return true end
-    image_service.request = function() return ART end
-    image_service.last_drawn = function() return nil end
-    image_source.resolve = function()
-      return { path = '/cat.png', reader = 'png', version = '0' }
-    end
-  end)
-
-  spec.after_each(function()
-    image_service.is_available = original.is_available
-    image_service.request = original.request
-    image_service.last_drawn = original.last_drawn
-    image_source.resolve = original.resolve
+    stub.replace(image_service, 'is_available', function() return true end)
+    stub.replace(image_service, 'request', function() return ART end)
+    stub.replace(image_service, 'last_drawn', function() return nil end)
+    stub.replace(
+      image_source,
+      'resolve',
+      function() return { path = '/cat.png', reader = 'png', version = '0' } end
+    )
   end)
 
   spec.it('covers the line and reserves rows for the picture', function()
@@ -143,7 +132,7 @@ spec.describe('image_block', function()
   spec.it('hides the line of an image meant for the other theme', function()
     local background = vim.o.background
     vim.o.background = 'dark'
-    image_service.is_available = function() return false end
+    stub.replace(image_service, 'is_available', function() return false end)
     local line = '![Card](card.svg#gh-light-mode-only)'
     local context_dto = build_context { line }
     local is_handled = image_block.render(context_dto, {
@@ -164,10 +153,10 @@ spec.describe('image_block', function()
   spec.it('measures a tab indent in screen columns', function()
     ---@type ImageRequestProps?
     local seen_request = nil
-    image_service.request = function(request)
+    stub.replace(image_service, 'request', function(request)
       seen_request = request
       return ART
-    end
+    end)
     local line = '\t![A cat](cat.png)'
     local context_dto = build_context { line }
     vim.bo[context_dto.buf].tabstop = TAB_WIDTH
@@ -234,10 +223,10 @@ spec.describe('image_block', function()
   spec.it('fits the narrowest and shortest window showing it', function()
     ---@type ImageRequestProps?
     local seen_request = nil
-    image_service.request = function(request)
+    stub.replace(image_service, 'request', function(request)
       seen_request = request
       return ART
-    end
+    end)
     local buf = build_context({ LINE }).buf
     local wide_win = vim.api.nvim_get_current_win()
     vim.cmd 'vsplit'
@@ -275,10 +264,10 @@ spec.describe('image_block', function()
     plugin_session.start { renderer = 'plain', enabled = false, max_width = 20 }
     ---@type ImageRequestProps?
     local seen_request = nil
-    image_service.request = function(request)
+    stub.replace(image_service, 'request', function(request)
       seen_request = request
       return ART
-    end
+    end)
     local context_dto = build_context { LINE }
     expect.truthy(context_dto.text_area_width > 20, 'the window is wider')
     expect.truthy(render(context_dto), 'drawn')
@@ -297,7 +286,7 @@ spec.describe('image_block', function()
   end)
 
   spec.it('shows the label while the picture is converting', function()
-    image_service.request = function() return nil end
+    stub.replace(image_service, 'request', function() return nil end)
     expect.falsy(render(build_context { LINE }), 'drawn')
   end)
 
@@ -328,8 +317,8 @@ spec.describe('image_block', function()
   end)
 
   spec.it('keeps the last size drawn while a new size converts', function()
-    image_service.request = function() return nil end
-    image_service.last_drawn = function() return ART end
+    stub.replace(image_service, 'request', function() return nil end)
+    stub.replace(image_service, 'last_drawn', function() return ART end)
     local context_dto = build_context { LINE }
     expect.truthy(render(context_dto), 'drawn')
     expect.equal(
@@ -340,8 +329,8 @@ spec.describe('image_block', function()
   end)
 
   spec.it('shows the label when the new size fails', function()
-    image_service.request = function() return false end
-    image_service.last_drawn = function() return ART end
+    stub.replace(image_service, 'request', function() return false end)
+    stub.replace(image_service, 'last_drawn', function() return ART end)
     expect.falsy(render(build_context { LINE }), 'drawn')
   end)
 end)

@@ -2,10 +2,10 @@ local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
+local fake_pictures = require 'helpers.fake_pictures'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
-local image_source = require 'scaled_markdown.core.image.image_source'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
@@ -13,15 +13,6 @@ local stub = require 'harness.stub'
 local MOD_NAME = 'table'
 local MAX_WIDTH = 40
 local PICTURE_ROW = 2
----@type ImageArtProps
-local ART = {
-  positioned_image_id = 7,
-  columns = 10,
-  rows = 4,
-  byte_count = 0,
-  width = 100,
-  height = 80,
-}
 ---@type string[]
 local LINES = {
   '| Name | Picture |',
@@ -64,25 +55,7 @@ spec.describe('table pictures', function()
   ---@type ImageRequestProps[]
   local requests = {}
 
-  spec.before_each(function()
-    requests = {}
-    stub.replace(image_service, 'is_available', function() return true end)
-    stub.replace(
-      image_source,
-      'resolve',
-      ---@param src string
-      function(_, src) return { path = src, reader = 'png', version = '0' } end
-    )
-    stub.replace(
-      image_service,
-      'request',
-      ---@param request ImageRequestProps
-      function(request)
-        requests[#requests + 1] = request
-        return ART
-      end
-    )
-  end)
+  spec.before_each(function() requests = fake_pictures.install() end)
 
   spec.it('draws a picture inside its cell', function()
     local buf = render(LINES)
@@ -110,7 +83,11 @@ spec.describe('table pictures', function()
           and extmark_predicates.virt_lines_below(details)
       end
     )
-    expect.equal(#below.details.virt_lines, ART.rows - 1, 'extra rows')
+    expect.equal(
+      #below.details.virt_lines,
+      fake_pictures.ART.rows - 1,
+      'extra rows'
+    )
   end)
 
   spec.it('fits a picture into its share of the width', function()

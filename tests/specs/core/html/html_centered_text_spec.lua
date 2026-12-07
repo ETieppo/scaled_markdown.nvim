@@ -1,5 +1,5 @@
-local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
+local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
@@ -17,9 +17,7 @@ local function render(lines, base_config)
     { html_tag = { icon = '' }, link = { icon = '> ' } },
     vim.tbl_extend('force', { max_width = MAX_WIDTH }, base_config or {})
   )
-  local buf = buffer_factory.from_lines(lines)
-  plugin_session.render(buf)
-  return buf
+  return plugin_session.render_lines(lines)
 end
 
 ---@param buf integer
@@ -111,12 +109,8 @@ spec.describe('html centered text', function()
 
   spec.it('centers a heading', function()
     local buf = render { '<div align="center">', '', '# Title', '', '</div>' }
-    local overlay = extmark_reader.find(
-      buf,
-      function(details, entry)
-        return entry.row == 2 and details.virt_text_pos == 'overlay'
-      end
-    )
+    local overlay =
+      extmark_reader.find(buf, extmark_predicates.overlay_on_row(2))
     local text = extmark_reader.virt_text_string(overlay.details)
     local content = vim.trim(text)
     expect.equal(
