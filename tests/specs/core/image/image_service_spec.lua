@@ -97,6 +97,23 @@ spec.describe('image_service', function()
     expect.is_nil(image_service.parse_width(nil, MAX_COLUMNS), 'absent')
   end)
 
+  spec.it('reads a height in css pixels only', function()
+    expect.equal(image_service.parse_height '40', 40, 'bare')
+    expect.equal(image_service.parse_height '40px', 40, 'px')
+    expect.is_nil(image_service.parse_height '50%', 'percent')
+    expect.is_nil(image_service.parse_height '0', 'zero')
+    expect.is_nil(image_service.parse_height(nil), 'absent')
+  end)
+
+  spec.it('scales a picture to its height at the scale of widths', function()
+    with_fake_magick(function()
+      local request = fake_request(MAX_COLUMNS)
+      request.height_pixels = 40
+      convert(request)
+      expect.contains(commands[1] or {}, '800x40', 'geometry')
+    end)
+  end)
+
   spec.it('is unavailable when images are turned off', function()
     plugin_session.start { renderer = 'plain', images = { enabled = false } }
     expect.falsy(image_service.is_available(), 'available')

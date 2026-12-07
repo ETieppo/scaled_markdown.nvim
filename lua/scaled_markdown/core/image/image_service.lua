@@ -12,6 +12,7 @@ local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
 
 local CSS_PIXELS_PER_COLUMN = 10
+local CSS_PIXELS_PATTERN = '^%s*(%d+%.?%d*)%s*p?x?%s*$'
 local VECTOR_DENSITY = '288'
 ---@type table<string, boolean>
 local VECTOR_READERS = { rsvg = true, svgz = true }
@@ -57,6 +58,7 @@ local FAILED_RESULT = false
 ---@field max_columns integer
 ---@field max_rows integer
 ---@field width_columns? integer
+---@field height_pixels? number
 
 ---@class image_service
 local image_service = {}
@@ -108,9 +110,26 @@ function image_service.parse_width(value, max_columns)
   if percent then
     return math.max(1, math.floor(max_columns * tonumber(percent) / 100))
   end
-  local pixels = value:match '^%s*(%d+%.?%d*)%s*p?x?%s*$'
+  local pixels = value:match(CSS_PIXELS_PATTERN)
   if not pixels then return nil end
   return math.max(1, math.floor(tonumber(pixels) / CSS_PIXELS_PER_COLUMN + 0.5))
+end
+
+---@param value string?
+---@return number?
+function image_service.parse_height(value)
+  local pixels = tonumber((value or ''):match(CSS_PIXELS_PATTERN))
+  return pixels and pixels > 0 and pixels or nil
+end
+
+---@param request ImageRequestProps
+---@param cell_size CellSizeProps
+---@return integer
+local function resolve_height(request, cell_size)
+  local max_height = request.max_rows * cell_size.height
+  if not request.height_pixels then return max_height end
+  local height = request.height_pixels * cell_size.width / CSS_PIXELS_PER_COLUMN
+  return math.min(max_height, math.max(1, math.floor(height + 0.5)))
 end
 
 ---@param request ImageRequestProps
@@ -123,9 +142,11 @@ local function build_command(request, cell_size, directory)
     math.min(request.width_columns or math.huge, request.max_columns)
   local geometry = ('%dx%d'):format(
     columns * cell_size.width,
-    request.max_rows * cell_size.height
+    resolve_height(request, cell_size)
   )
-  if not request.width_columns then geometry = geometry .. '>' end
+  if not request.width_columns and not request.height_pixels then
+    geometry = geometry .. '>'
+  end
   ---@type string[]
   local command = { images_config().command }
   vim.list_extend(command, RESOURCE_LIMITS)
@@ -287,6 +308,7 @@ function image_service.request(request)
     request.max_columns,
     request.max_rows,
     request.width_columns or '',
+    request.height_pixels or '',
     cell_size.width,
     cell_size.height,
     terminal_image_background.resolve(),

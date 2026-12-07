@@ -12,6 +12,10 @@ local html_empty_row_concealer =
 local html_highlight = require 'scaled_markdown.core.html.html_highlight'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
+local html_image_wrapper =
+  require 'scaled_markdown.core.html.html_image_wrapper'
+local html_picture_source =
+  require 'scaled_markdown.core.html.html_picture_source'
 local image_block = require 'scaled_markdown.core.image.image_block'
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
@@ -20,6 +24,7 @@ local inline_virtual_text =
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
 local IMAGE_WIDTH_ATTRIBUTE = 'width'
+local IMAGE_HEIGHT_ATTRIBUTE = 'height'
 local NORMAL_HIGHLIGHT = 'Normal'
 
 ---@class html_element_renderer
@@ -41,6 +46,7 @@ end
 ---@param text string
 ---@param highlight_group string
 local function add_anchored_text(state, row, col, text, highlight_group)
+  if state.picture_rows[row] then return end
   state.anchored_rows[row] = true
   inline_virtual_text.add(state.writer, row, col, text, highlight_group)
 end
@@ -67,10 +73,21 @@ local function draw_picture(state, tag)
     row = tag.start_row,
     start_col = tag.start_col,
     end_col = tag.end_col,
-    src = tag.attributes[IMAGE_SOURCE_ATTRIBUTE],
+    wrapper = html_image_wrapper.find(
+      tag,
+      state.tags,
+      state.context.line_at(tag.start_row),
+      state.mod_config
+    ),
+    src = state.source_by_image_tag[tag]
+      or tag.attributes[IMAGE_SOURCE_ATTRIBUTE],
     width = tag.attributes[IMAGE_WIDTH_ATTRIBUTE],
+    height = tag.attributes[IMAGE_HEIGHT_ATTRIBUTE],
   })
-  if is_drawn then state.anchored_rows[tag.start_row] = true end
+  if is_drawn then
+    state.anchored_rows[tag.start_row] = true
+    state.picture_rows[tag.start_row] = true
+  end
   return is_drawn
 end
 
@@ -200,6 +217,9 @@ function html_element_renderer.render(tags, context_dto)
     mod_config = context_dto.mod_config,
     context = context_dto,
     elements = html_element_pairer.pair(tags),
+    tags = tags,
+    source_by_image_tag = html_picture_source.collect(tags),
+    picture_rows = {},
     hidden_tags = {},
     anchored_rows = {},
   }

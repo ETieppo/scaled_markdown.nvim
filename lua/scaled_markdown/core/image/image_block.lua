@@ -13,12 +13,16 @@ local WHITESPACE_ONLY_PATTERN = '^%s*$'
 local HIDDEN_LINE = ''
 local WINDOW_ROW_MARGIN = 2
 
----@class ImageBlockProps
----@field row integer
+---@class ImageWrapperProps
 ---@field start_col integer
 ---@field end_col integer
+
+---@class ImageBlockProps: ImageWrapperProps
+---@field row integer
 ---@field src? string
 ---@field width? string
+---@field height? string
+---@field wrapper? ImageWrapperProps
 
 ---@class ImageTextAreaProps
 ---@field width integer
@@ -31,18 +35,18 @@ local BLANK_VIRTUAL_LINE = {}
 local image_block = {}
 
 ---@param line string
----@param block ImageBlockProps
+---@param wrapper ImageWrapperProps
 ---@return boolean
-local function stands_alone(line, block)
-  return line:sub(1, block.start_col):match(WHITESPACE_ONLY_PATTERN) ~= nil
-    and line:sub(block.end_col + 1):match(WHITESPACE_ONLY_PATTERN) ~= nil
+local function stands_alone(line, wrapper)
+  return line:sub(1, wrapper.start_col):match(WHITESPACE_ONLY_PATTERN) ~= nil
+    and line:sub(wrapper.end_col + 1):match(WHITESPACE_ONLY_PATTERN) ~= nil
 end
 
 ---@param line string
----@param block ImageBlockProps
+---@param wrapper ImageWrapperProps
 ---@return integer
-local function indent_width(line, block)
-  return vim.fn.strdisplaywidth(line:sub(1, block.start_col))
+local function indent_width(line, wrapper)
+  return vim.fn.strdisplaywidth(line:sub(1, wrapper.start_col))
 end
 
 ---@param context_dto RenderContextProps<MaxWidthProps>
@@ -84,11 +88,15 @@ local function request_art(context_dto, area, picture_width, block, indent)
   local source = image_source.resolve(context_dto.buf, block.src)
   if not source then return nil end
   local max_columns = math.max(1, picture_width - indent)
+  local width_columns = image_service.parse_width(block.width, max_columns)
   local art = image_service.request {
     source = source,
     max_columns = max_columns,
     max_rows = math.max(1, area.height - WINDOW_ROW_MARGIN),
-    width_columns = image_service.parse_width(block.width, max_columns),
+    width_columns = width_columns,
+    height_pixels = not width_columns and image_service.parse_height(
+      block.height
+    ) or nil,
   }
   if art == nil then return image_service.last_drawn(source.path) end
   return art or nil
@@ -99,7 +107,9 @@ end
 ---@return boolean
 function image_block.render(context_dto, block)
   local line = context_dto.line_at(block.row)
-  if not stands_alone(line, block) then return false end
+  ---@type ImageWrapperProps
+  local wrapper = block.wrapper or block
+  if not stands_alone(line, wrapper) then return false end
   if image_source.is_for_other_theme(block.src) then
     context_dto.writer.set_extmark(
       block.row,
@@ -112,7 +122,7 @@ function image_block.render(context_dto, block)
   local area = shared_text_area(context_dto)
   local wraps, can_unwrap = check_wrap(context_dto, area, line)
   if not can_unwrap then return false end
-  local indent = indent_width(line, block)
+  local indent = indent_width(line, wrapper)
   local picture_width = node_width.resolve(area.width, context_dto.mod_config)
   local art = request_art(context_dto, area, picture_width, block, indent)
   if not art then return false end
@@ -146,7 +156,7 @@ function image_block.render(context_dto, block)
   if not writer.is_revealed(block.row) then
     image_placement_registry.add(context_dto.buf, {
       row = block.row,
-      col = block.start_col,
+      col = wrapper.start_col,
       col_offset = col_offset,
       image_id = art.positioned_image_id,
     })
