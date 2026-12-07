@@ -12,6 +12,8 @@ local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
+local synchronized_frame =
+  require 'scaled_markdown.core.terminal.synchronized_frame'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
@@ -44,6 +46,7 @@ local function refresh_on_terminal_change()
 end
 
 local function release_terminal_resources()
+  synchronized_frame.wait_until_shown()
   text_art_service.clear_cache()
   image_service.clear_cache()
   image_file_watcher.reset()

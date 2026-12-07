@@ -22,6 +22,7 @@ local extmark_batch = {}
 ---@type table<integer, table<integer, string>>
 local style_by_id_by_buffer = {}
 local unencodable_count = 0
+local change_count = 0
 
 ---@param options vim.api.keyset.set_extmark
 ---@return string
@@ -105,6 +106,9 @@ local function collect_placed(buf, namespace_id)
   return placed_by_row
 end
 
+---@return integer
+function extmark_batch.change_count() return change_count end
+
 ---@param buf integer
 function extmark_batch.forget(buf) style_by_id_by_buffer[buf] = nil end
 
@@ -145,6 +149,7 @@ function extmark_batch.new(buf, namespace_id)
       local style_by_id = {}
       ---@type table<integer, boolean>
       local is_kept_row = {}
+      local has_changed = false
       for row, placed in pairs(collect_placed(buf, namespace_id)) do
         is_kept_row[row] = vim.deep_equal(
           collect_keys(placed),
@@ -154,6 +159,7 @@ function extmark_batch.new(buf, namespace_id)
           if is_kept_row[row] then
             style_by_id[extmark.id] = old_style_by_id[extmark.id]
           else
+            has_changed = true
             vim.api.nvim_buf_del_extmark(buf, namespace_id, extmark.id)
           end
         end
@@ -169,9 +175,11 @@ function extmark_batch.new(buf, namespace_id)
             entry.options
           )
           if ok then style_by_id[id] = encode_style(entry.options) end
+          has_changed = true
         end
       end
       style_by_id_by_buffer[buf] = style_by_id
+      if has_changed then change_count = change_count + 1 end
     end,
   }
   return batch

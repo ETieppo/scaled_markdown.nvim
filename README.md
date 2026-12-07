@@ -165,7 +165,7 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - A picture keeps its own size and only shrinks to fit the window, or `max_width` when that is narrower. When several windows show the document, it fits the narrowest and shortest of them, since its size is shared. An `<img width="...">` sets its width at ten CSS pixels per column (GitHub's text column is about 890 pixels, close to 90 columns), or a percentage of the text width; without one, `height="..."` in pixels sets its height at the same scale.
 - Inside an element with `align="center"`, such as `<p>`, `<div>` or `<h1>`, pictures, text and headings are centered in the text width (or `max_width`), as on GitHub. Each line of text is centered by itself; lists, quotes, tables and code blocks stay at the left.
 - A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
-- Like headings, a picture is sent again whenever its rows are redrawn, so large pictures cost more while scrolling.
+- Like headings, a picture is sent again whenever it moves or Neovim writes over it, so large pictures cost more while scrolling.
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - On the line of a picture, `f` shows it full screen, where `f`, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.

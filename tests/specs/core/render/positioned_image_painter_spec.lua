@@ -7,6 +7,8 @@ local image_placement_registry =
 local plugin_session = require 'helpers.plugin_session'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
+local screen_cell_reader =
+  require 'scaled_markdown.core.render.screen_cell_reader'
 local screen_image_geometry =
   require 'scaled_markdown.core.render.screen_image_geometry'
 local spec = require 'harness.spec'
@@ -67,7 +69,9 @@ local function capture_terminal_output()
     vim.api,
     'nvim_ui_send',
     ---@param data string
-    function(data) sent[#sent + 1] = data end
+    function(data)
+      if data:find(PAYLOAD, 1, true) then sent[#sent + 1] = data end
+    end
   )
   return sent
 end
@@ -362,7 +366,7 @@ spec.describe('positioned image painter', function()
     local commands = capture_editor_commands()
     place_image(10)
     positioned_image_painter.paint()
-    expect.deep_equal(commands, {}, 'no clear')
+    expect.falsy(vim.tbl_contains(commands, 'mode'), 'no clear')
   end)
 
   spec.it('clears the screen once when a painted image is dropped', function()
@@ -375,6 +379,51 @@ spec.describe('positioned image painter', function()
     image_placement_registry.clear(buf)
     place_image(10)
     positioned_image_painter.paint()
-    expect.deep_equal(commands, { 'mode' }, 'cleared once')
+    local clears = vim.tbl_filter(
+      ---@param command string
+      function(command) return command == 'mode' end,
+      commands
+    )
+    expect.equal(#clears, 1, 'cleared once')
+  end)
+
+  spec.it('sends only the images whose cells were overwritten', function()
+    local sent = capture_terminal_output()
+    stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)
+    place_image(2)
+    place_image(10)
+    positioned_image_painter.paint()
+    positioned_image_painter.request_damage_check()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 1, 'nothing overwritten')
+    vim.api.nvim_buf_set_lines(0, 2, 3, false, { 'other' })
+    vim.cmd.redraw()
+    positioned_image_painter.request_damage_check()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 2, 'overwritten image sent')
+    expect.matches(sent[2], '\27%[3;1H', 'overwritten image')
+    expect.falsy(sent[2]:find '\27%[11;1H', 'other image')
+  end)
+
+  spec.it('counts an image as overwritten by a change on both sides', function()
+    ---@param left string
+    ---@param right string
+    ---@return ScreenCellsProps
+    local function cells(left, right)
+      return { inside = 'image', left = { left }, right = { right } }
+    end
+    local before = cells('a', 'a')
+    expect.falsy(
+      screen_cell_reader.is_overwritten(before, cells('b', 'a')),
+      'left only'
+    )
+    expect.falsy(
+      screen_cell_reader.is_overwritten(before, cells('a', 'b')),
+      'right only'
+    )
+    expect.truthy(
+      screen_cell_reader.is_overwritten(before, cells('b', 'b')),
+      'both sides'
+    )
   end)
 end)

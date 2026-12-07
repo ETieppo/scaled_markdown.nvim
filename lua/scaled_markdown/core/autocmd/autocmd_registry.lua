@@ -78,6 +78,7 @@ function autocmd_registry.register(handlers)
 
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = augroup_id,
+    nested = true,
     callback = handlers.on_exit,
   })
 end

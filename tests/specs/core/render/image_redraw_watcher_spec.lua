@@ -53,7 +53,7 @@ end
 ---@return CallArgumentsProps[]
 local function spy_on_repaint_requests()
   move_cursor_and_redraw(FAR_LINE)
-  return stub.spy(positioned_image_painter, 'request_repaint')
+  return stub.spy(positioned_image_painter, 'request_damage_check')
 end
 
 spec.describe('image redraw watcher', function()
@@ -69,23 +69,23 @@ spec.describe('image redraw watcher', function()
       show_buffer_with_image(true)
       local calls = spy_on_repaint_requests()
       move_cursor_and_redraw(IMAGE_ROW + 1)
-      expect.at_least(#calls, 1, 'repaint requested')
+      expect.at_least(#calls, 1, 'damage check requested')
     end
   )
 
   spec.it('repaints when the cursor line leaves a row with an image', function()
     show_buffer_with_image(true)
     move_cursor_and_redraw(IMAGE_ROW + 1)
-    local calls = stub.spy(positioned_image_painter, 'request_repaint')
+    local calls = stub.spy(positioned_image_painter, 'request_damage_check')
     move_cursor_and_redraw(FAR_LINE)
-    expect.at_least(#calls, 1, 'repaint requested')
+    expect.at_least(#calls, 1, 'damage check requested')
   end)
 
   spec.it('repaints when the row after an image redraws', function()
     show_buffer_with_image(true)
     local calls = spy_on_repaint_requests()
     move_cursor_and_redraw(IMAGE_ROW + 2)
-    expect.at_least(#calls, 1, 'repaint requested')
+    expect.at_least(#calls, 1, 'damage check requested')
   end)
 
   spec.it(
@@ -103,6 +103,14 @@ spec.describe('image redraw watcher', function()
     local calls = spy_on_repaint_requests()
     move_cursor_and_redraw(FAR_LINE + 1)
     expect.equal(#calls, 0, 'no repaint')
+  end)
+
+  spec.it('repaints when the screen is drawn again unchanged', function()
+    show_buffer_with_image(true)
+    move_cursor_and_redraw(FAR_LINE)
+    local calls = stub.spy(positioned_image_painter, 'request_repaint')
+    vim.cmd 'redraw!'
+    expect.at_least(#calls, 1, 'repaint requested')
   end)
 
   spec.it('ignores buffers the plugin is not attached to', function()

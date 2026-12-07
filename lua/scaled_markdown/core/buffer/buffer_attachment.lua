@@ -5,6 +5,8 @@ local config_store = require 'scaled_markdown.core.config.config_store'
 local picture_keys = require 'scaled_markdown.core.image.picture_keys'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
+local positioned_image_painter =
+  require 'scaled_markdown.core.render.positioned_image_painter'
 local render_pipeline = require 'scaled_markdown.core.render.render_pipeline'
 local render_scheduler = require 'scaled_markdown.core.autocmd.render_scheduler'
 local window_option_guard =
@@ -22,6 +24,9 @@ local RENDER_TRIGGER_EVENTS = {
   'WinResized',
   'BufWinEnter',
 }
+
+---@type table<string, boolean>
+local REPAINT_EVENTS = { CursorMoved = true, WinScrolled = true }
 
 ---@class buffer_attachment
 ---@field detach fun(buf?: integer)
@@ -68,6 +73,7 @@ local function register_buffer_autocmds(buf)
         picture_line_conceal.update(buf)
         picture_keys.update(buf)
       end
+      if REPAINT_EVENTS[event.event] then positioned_image_painter.redraw() end
       render_scheduler.schedule(buf)
     end,
   })

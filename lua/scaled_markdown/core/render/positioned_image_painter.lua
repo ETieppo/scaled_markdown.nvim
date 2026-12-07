@@ -2,13 +2,15 @@ local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
+local screen_cell_reader =
+  require 'scaled_markdown.core.render.screen_cell_reader'
 local screen_image_geometry =
   require 'scaled_markdown.core.render.screen_image_geometry'
+local synchronized_frame =
+  require 'scaled_markdown.core.terminal.synchronized_frame'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 
-local SYNCHRONIZED_OUTPUT_START = '\27[?2026h'
-local SYNCHRONIZED_OUTPUT_END = '\27[?2026l'
 local SAVE_CURSOR = '\0277'
 local RESTORE_CURSOR = '\0278'
 local MOVE_CURSOR_FORMAT = '\27[%d;%dH'
@@ -22,10 +24,11 @@ local CLEAR_AND_REDRAW_COMMAND = 'mode'
 local positioned_image_painter = {}
 
 local painted_signature = EMPTY_SIGNATURE
----@type table<string, boolean>
-local painted_entries = {}
+---@type table<string, ScreenCellsProps>
+local painted_cells_by_entry = {}
 local is_paint_scheduled = false
 local needs_repaint = false
+local needs_damage_check = false
 
 ---@param screen_placements ScreenImagePlacementProps[]
 ---@return string[]
@@ -51,25 +54,47 @@ local function drops_painted_entry(entries)
   for _, entry in ipairs(entries) do
     is_kept[entry] = true
   end
-  for entry in pairs(painted_entries) do
+  for entry in pairs(painted_cells_by_entry) do
     if not is_kept[entry] then return true end
   end
   return false
 end
 
 ---@param entries string[]
-local function remember_painted(entries)
-  painted_entries = {}
-  for _, entry in ipairs(entries) do
-    painted_entries[entry] = true
+---@param screen_placements ScreenImagePlacementProps[]
+local function remember_painted(entries, screen_placements)
+  painted_cells_by_entry = {}
+  for index, entry in ipairs(entries) do
+    painted_cells_by_entry[entry] =
+      screen_cell_reader.read(screen_placements[index])
   end
+end
+
+---@param entries string[]
+---@param screen_placements ScreenImagePlacementProps[]
+---@return ScreenImagePlacementProps[]
+local function collect_damaged(entries, screen_placements)
+  ---@type ScreenImagePlacementProps[]
+  local damaged = {}
+  for index, entry in ipairs(entries) do
+    local screen_placement = screen_placements[index]
+    local cells = screen_cell_reader.read(screen_placement)
+    if
+      screen_cell_reader.is_overwritten(painted_cells_by_entry[entry], cells)
+    then
+      damaged[#damaged + 1] = screen_placement
+    end
+    painted_cells_by_entry[entry] = cells
+  end
+  return damaged
 end
 
 ---@param screen_placements ScreenImagePlacementProps[]
 ---@return string
-function positioned_image_painter.build_output(screen_placements)
+local function build_images(screen_placements)
+  if #screen_placements == 0 then return '' end
   ---@type string[]
-  local parts = { SYNCHRONIZED_OUTPUT_START, SAVE_CURSOR }
+  local parts = { SAVE_CURSOR }
   for _, screen_placement in ipairs(screen_placements) do
     local image = graphics_image_registry.positioned(screen_placement.image_id)
     ---@type string?
@@ -88,29 +113,66 @@ function positioned_image_painter.build_output(screen_placements)
     end
   end
   parts[#parts + 1] = RESTORE_CURSOR
-  parts[#parts + 1] = SYNCHRONIZED_OUTPUT_END
   return table.concat(parts)
 end
 
-function positioned_image_painter.paint()
+---@param screen_placements ScreenImagePlacementProps[]
+---@return string
+function positioned_image_painter.build_output(screen_placements)
+  return synchronized_frame.wrap(build_images(screen_placements))
+end
+
+local function flush_redraw() vim.api.nvim__redraw { flush = true } end
+
+local function clear_and_redraw() vim.cmd(CLEAR_AND_REDRAW_COMMAND) end
+
+---@param entries string[]
+---@param signature string
+---@param screen_placements ScreenImagePlacementProps[]
+local function repaint_all(entries, signature, screen_placements)
+  local has_dropped = drops_painted_entry(entries)
+  painted_signature = signature
+  synchronized_frame.draw(
+    has_dropped and clear_and_redraw or flush_redraw,
+    function() return build_images(screen_placements) end
+  )
+  remember_painted(entries, screen_placements)
+  needs_repaint = false
+  needs_damage_check = false
+end
+
+---@return boolean is_changed
+---@return string[] entries
+---@return ScreenImagePlacementProps[] screen_placements
+local function paint_changed()
   if terminal_capability.protocol() ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
     positioned_image_painter.reset()
-    return
+    return true, {}, {}
   end
   local screen_placements = screen_image_geometry.collect()
   local entries = build_entries(screen_placements)
   local signature = table.concat(entries, SIGNATURE_SEPARATOR)
-  if signature == painted_signature and not needs_repaint then return end
-  if drops_painted_entry(entries) then
-    vim.cmd(CLEAR_AND_REDRAW_COMMAND)
-  else
-    vim.api.nvim__redraw { flush = true }
-  end
-  painted_signature = signature
-  remember_painted(entries)
-  needs_repaint = false
-  if #screen_placements == 0 then return end
-  vim.api.nvim_ui_send(positioned_image_painter.build_output(screen_placements))
+  local is_changed = signature ~= painted_signature or needs_repaint
+  if is_changed then repaint_all(entries, signature, screen_placements) end
+  return is_changed, entries, screen_placements
+end
+
+function positioned_image_painter.paint()
+  local is_changed, entries, screen_placements = paint_changed()
+  if is_changed or not needs_damage_check then return end
+  needs_damage_check = false
+  local damaged = collect_damaged(entries, screen_placements)
+  if #damaged == 0 then return end
+  vim.api.nvim_ui_send(positioned_image_painter.build_output(damaged))
+end
+
+function positioned_image_painter.redraw()
+  local is_changed, entries, screen_placements = paint_changed()
+  if is_changed or #screen_placements == 0 then return end
+  synchronized_frame.draw(flush_redraw, function()
+    needs_damage_check = false
+    return build_images(collect_damaged(entries, screen_placements))
+  end)
 end
 
 function positioned_image_painter.schedule()
@@ -127,10 +189,16 @@ function positioned_image_painter.request_repaint()
   positioned_image_painter.schedule()
 end
 
+function positioned_image_painter.request_damage_check()
+  needs_damage_check = true
+  positioned_image_painter.schedule()
+end
+
 function positioned_image_painter.reset()
   painted_signature = EMPTY_SIGNATURE
-  painted_entries = {}
+  painted_cells_by_entry = {}
   needs_repaint = false
+  needs_damage_check = false
 end
 
 return positioned_image_painter
