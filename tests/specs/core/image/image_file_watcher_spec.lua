@@ -86,6 +86,8 @@ spec.describe('image_file_watcher', function()
   spec.it('ignores the other files of the directory', function()
     write('cat.png', 'a')
     watch 'cat.png'
+    vim.wait(QUIET_WAIT_MS)
+    change_count = 0
     write('notes.txt', 'a')
     vim.wait(QUIET_WAIT_MS)
     expect.equal(change_count, 0, 'reports')

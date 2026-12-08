@@ -13,6 +13,7 @@ spec.describe('image_source', function()
   spec.before_each(function()
     directory = vim.fn.tempname()
     vim.fn.mkdir(directory .. '/images', 'p')
+    directory = vim.uv.fs_realpath(directory) or directory
     vim.fn.writefile({ 'png' }, directory .. '/images/' .. IMAGE_NAME)
     vim.cmd.edit(directory .. '/README.md')
     buf = vim.api.nvim_get_current_buf()
