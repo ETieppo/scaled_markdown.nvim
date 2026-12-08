@@ -5,6 +5,7 @@ local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
+local jpeg_frames = require 'scaled_markdown.core.image.jpeg_frames'
 local raw_frames = require 'scaled_markdown.core.image.raw_frames'
 
 local MAX_ENCODERS = 8
@@ -37,6 +38,7 @@ local encoder_queue = conversion_queue.new(
 ---@param directory string
 ---@return string[]
 local function build_extract_command(props, span, directory)
+  local format = props.is_jpeg and jpeg_frames or raw_frames
   ---@type string[]
   local command = {
     props.ffmpeg,
@@ -49,19 +51,16 @@ local function build_extract_command(props, span, directory)
   vim.list_extend(command, ffmpeg_input.arguments(props.reader, props.path))
   vim.list_extend(command, {
     '-vf',
-    ('fps=%.6f:start_time=0,scale=%d:%d,format=rgb24'):format(
+    ('fps=%.6f:start_time=0,scale=%d:%d%s'):format(
       span.frame_rate,
       props.width,
-      props.height
+      props.height,
+      format.SCALE_SUFFIX
     ),
     '-frames:v',
     tostring(span.frame_count),
-    '-f',
-    'rawvideo',
-    '-pix_fmt',
-    raw_frames.PIXEL_FORMAT,
-    raw_frames.source_path(directory),
   })
+  vim.list_extend(command, format.output_arguments(directory))
   return command
 end
 
@@ -148,8 +147,12 @@ function video_frames.convert(props)
       finish(nil, conversion_warning.describe(command, result))
       return
     end
-    local frame_count =
-      raw_frames.count(directory, props.encode.width, props.encode.height)
+    local width, height = props.encode.width, props.encode.height
+    if props.encode.is_jpeg then
+      finish(jpeg_frames.read(directory, width, height), nil)
+      return
+    end
+    local frame_count = raw_frames.count(directory, width, height)
     if frame_count == 0 then
       finish({}, nil)
       return

@@ -1,3 +1,4 @@
+local SCALE_SUFFIX = ',format=rgb24'
 local PIXEL_FORMAT = 'rgb565'
 local BYTES_PER_PIXEL = 2
 local SOURCE_FILE = 'frames.raw'
@@ -12,7 +13,7 @@ local script_directory =
 local module_root = vim.fn.fnamemodify(script_directory, MODULE_ROOT_MODIFIER)
 
 ---@class raw_frames
-local raw_frames = { PIXEL_FORMAT = PIXEL_FORMAT }
+local raw_frames = { SCALE_SUFFIX = SCALE_SUFFIX }
 
 ---@param width integer
 ---@param height integer
@@ -25,6 +26,18 @@ end
 ---@return string
 function raw_frames.source_path(directory)
   return vim.fs.joinpath(directory, SOURCE_FILE)
+end
+
+---@param directory string
+---@return string[]
+function raw_frames.output_arguments(directory)
+  return {
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    PIXEL_FORMAT,
+    raw_frames.source_path(directory),
+  }
 end
 
 ---@param directory string

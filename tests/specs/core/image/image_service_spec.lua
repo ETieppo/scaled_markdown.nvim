@@ -320,6 +320,32 @@ spec.describe('image_service', function()
     expect.equal(frame_rate, 24, 'frame rate')
   end)
 
+  spec.it('plays a video in jpeg where the terminal shows it', function()
+    stub.replace(process_runner, 'run_async', fake_run_async)
+    for _, shows_jpeg in ipairs { true, false } do
+      ---@type boolean?
+      local is_jpeg = nil
+      stub.replace(
+        terminal_capability,
+        'shows_jpeg',
+        function() return shows_jpeg end
+      )
+      stub.replace(
+        image_animator,
+        'start',
+        ---@param props ImageAnimatorProps
+        function(props) is_jpeg = props.encode.is_jpeg end
+      )
+      image_service.clear_cache()
+      local request = fake_request(MAX_COLUMNS)
+      request.source = { path = '/clip.mp4', reader = 'mov', version = '1' }
+      request.motion = { autoplay = true, loop = false }
+      convert(request)
+      expect.equal(is_jpeg, shows_jpeg, 'jpeg')
+    end
+    image_service.clear_cache()
+  end)
+
   spec.it('needs a sixel terminal', function()
     plugin_session.start { renderer = 'plain' }
     spec.skip_unless(

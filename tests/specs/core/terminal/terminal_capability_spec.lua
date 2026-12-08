@@ -118,6 +118,41 @@ spec.describe('terminal_capability', function()
     expect.equal(terminal_capability.protocol(), SIXEL, 'sixel instead')
   end)
 
+  spec.it('shows jpeg in wezterm only', function()
+    terminal_query.handle_response(SIXEL_ATTRIBUTES_RESPONSE)
+    report_version 'foot(1.28.0)'
+    expect.falsy(terminal_capability.shows_jpeg(), 'foot')
+    report_version 'iTerm2 3.6.6'
+    expect.falsy(terminal_capability.shows_jpeg(), 'iterm2')
+    report_version 'WezTerm 20260707-093716-fff02ca5'
+    expect.truthy(terminal_capability.shows_jpeg(), 'wezterm')
+  end)
+
+  spec.it('shows no jpeg in wezterm without sixel', function()
+    terminal_query.handle_response(PLAIN_ATTRIBUTES_RESPONSE)
+    report_version 'WezTerm 20260707-093716-fff02ca5'
+    expect.falsy(terminal_capability.shows_jpeg(), 'no pictures at all')
+  end)
+
+  spec.it('shows no jpeg in wezterm inside tmux', function()
+    set_environment(TMUX_ENVIRONMENT)
+    stub_tmux_client(FOOT_CLIENT)
+    terminal_query.handle_response(SIXEL_ATTRIBUTES_RESPONSE)
+    report_version 'WezTerm 20260707-093716-fff02ca5'
+    expect.equal(terminal_capability.protocol(), SIXEL, 'sixel')
+    expect.falsy(terminal_capability.shows_jpeg(), 'no jpeg')
+  end)
+
+  spec.it('shows no jpeg when the protocol is set to sixel', function()
+    plugin_session.start {
+      renderer = 'plain',
+      terminal = { graphics_protocol = SIXEL },
+    }
+    terminal_query.handle_response(SIXEL_ATTRIBUTES_RESPONSE)
+    report_version 'WezTerm 20260707-093716-fff02ca5'
+    expect.falsy(terminal_capability.shows_jpeg(), 'no jpeg')
+  end)
+
   spec.it('uses sixel when the terminal reports it', function()
     set_environment { TERM = 'foot' }
     terminal_query.handle_response(SIXEL_ATTRIBUTES_RESPONSE)

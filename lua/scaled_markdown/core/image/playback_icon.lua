@@ -1,3 +1,8 @@
+local iterm_image = require 'scaled_markdown.core.terminal.iterm_image'
+local playback_icon_overlay =
+  require 'scaled_markdown.core.image.playback_icon_overlay'
+local playback_icon_shape =
+  require 'scaled_markdown.core.image.playback_icon_shape'
 local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
 local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
 
@@ -11,10 +16,6 @@ local LAST_REGISTER_PATTERN = '.*(#%d+)'
 local BAND_END = '-'
 local BAND_HEIGHT = 6
 local LEFT_FORMAT = '!%d?'
-local SIZE_RATIO = 0.3
-local MIN_DIAMETER = 24
-local MAX_DIAMETER = 112
-local DISK_OPACITY = 0.65
 local THRESHOLD_SIZE = 4
 ---@type integer[][]
 local THRESHOLDS = {
@@ -25,51 +26,12 @@ local THRESHOLDS = {
 }
 local THRESHOLD_COUNT = 16
 
----@alias PlaybackIcon 'play'|'pause'
-
----@class IconPlacementProps
----@field left integer
----@field top integer
----@field diameter integer
-
 ---@class playback_icon
 local playback_icon = {
-  ---@type PlaybackIcon
-  PLAY = 'play',
-  ---@type PlaybackIcon
-  PAUSE = 'pause',
+  PLAY = playback_icon_shape.PLAY,
+  PAUSE = playback_icon_shape.PAUSE,
   FRAME_COLORS = FRAME_COLORS,
 }
-
----@type table<PlaybackIcon, fun(u: number, v: number): boolean>
-local IS_GLYPH_BY_ICON = {
-  play = function(u, v)
-    local half_height = 0.22
-    local distance = math.abs(v - 0.5)
-    return distance <= half_height
-      and u >= 0.38
-      and u <= 0.38 + 0.36 * (1 - distance / half_height)
-  end,
-  pause = function(u, v)
-    local distance = math.abs(u - 0.5)
-    return math.abs(v - 0.5) <= 0.2 and distance >= 0.05 and distance <= 0.16
-  end,
-}
-
----@param width integer
----@param height integer
----@return IconPlacementProps?
-local function place(width, height)
-  local shortest = math.min(width, height)
-  if shortest < MIN_DIAMETER then return nil end
-  local diameter = math.floor(shortest * SIZE_RATIO)
-  diameter = math.min(MAX_DIAMETER, math.max(MIN_DIAMETER, diameter))
-  return {
-    left = math.floor((width - diameter) / 2),
-    top = math.floor((height - diameter) / 2),
-    diameter = diameter,
-  }
-end
 
 ---@param icon PlaybackIcon
 ---@param opacity number
@@ -79,13 +41,14 @@ end
 ---@return boolean is_disk
 ---@return boolean is_glyph
 local function classify(icon, opacity, diameter, x, y)
-  local u, v = (x + 0.5) / diameter, (y + 0.5) / diameter
-  local du, dv = u - 0.5, v - 0.5
-  if du * du + dv * dv > 0.25 then return false, false end
+  local part = playback_icon_shape.part_at(icon, diameter, x, y)
+  if not part then return false, false end
   local threshold = THRESHOLDS[y % THRESHOLD_SIZE + 1][x % THRESHOLD_SIZE + 1]
     / THRESHOLD_COUNT
-  if IS_GLYPH_BY_ICON[icon](u, v) then return false, threshold < opacity end
-  return threshold < opacity * DISK_OPACITY, false
+  if part == playback_icon_shape.GLYPH then
+    return false, threshold < opacity
+  end
+  return threshold < opacity * playback_icon_shape.DISK_OPACITY, false
 end
 
 ---@param left integer
@@ -156,14 +119,28 @@ local function insert(payload, header_end, icon, opacity, placement)
 end
 
 ---@param payload string
+---@return IconPlacementProps?
+local function place(payload)
+  local width, height = sixel_header.read(payload)
+  if not width then
+    width, height = iterm_image.read_size(payload)
+  end
+  if not width or not height then return nil end
+  return playback_icon_shape.place(width, height)
+end
+
+---@param payload string
 ---@param icon PlaybackIcon?
 ---@param opacity number
 ---@return string
 function playback_icon.draw(payload, icon, opacity)
   if not icon then return payload end
-  local width, height, header_end = sixel_header.read(payload)
-  local placement = width and height and place(width, height)
+  local placement = place(payload)
   if not placement then return payload end
+  local _, _, header_end = sixel_header.read(payload)
+  if not header_end then
+    return payload .. playback_icon_overlay.build(icon, opacity, placement)
+  end
   return insert(payload, header_end, icon, opacity, placement)
 end
 
@@ -174,8 +151,7 @@ end
 ---@return string[]?
 function playback_icon.draw_strips(strips, whole, icon, opacity)
   if not strips or not icon then return strips end
-  local width, height = sixel_header.read(whole)
-  local placement = width and height and place(width, height)
+  local placement = place(whole)
   if not placement then return strips end
   ---@type string[]
   local drawn = {}
@@ -183,6 +159,7 @@ function playback_icon.draw_strips(strips, whole, icon, opacity)
   for index, strip in ipairs(strips) do
     local _, strip_height, header_end = sixel_header.read(strip)
     drawn[index] = strip_height
+        and header_end
         and insert(strip, header_end, icon, opacity, {
           left = placement.left,
           top = placement.top - top,

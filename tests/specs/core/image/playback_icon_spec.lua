@@ -1,4 +1,5 @@
 local expect = require 'harness.assertions'
+local iterm_image = require 'scaled_markdown.core.terminal.iterm_image'
 local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 local spec = require 'harness.spec'
 
@@ -78,6 +79,40 @@ spec.describe('playback_icon', function()
     local full = playback_icon.draw(payload, playback_icon.PAUSE, 1)
     local faded = playback_icon.draw(payload, playback_icon.PAUSE, 0.3)
     expect.truthy(full ~= faded, 'changes with the opacity')
+  end)
+
+  spec.it('lays the icon over a jpeg frame', function()
+    local payload = iterm_image.build('jpeg', WIDTH, HEIGHT)
+    expect.equal(playback_icon.draw(payload, nil, 1), payload, 'no icon')
+    local drawn = playback_icon.draw(payload, playback_icon.PLAY, 1)
+    expect.equal(drawn:sub(1, #payload), payload, 'frame kept')
+    expect.matches(drawn:sub(#payload + 1), '\27_Ga=T', 'icon after it')
+    local tiny = iterm_image.build('jpeg', WIDTH, 12)
+    expect.equal(
+      playback_icon.draw(tiny, playback_icon.PLAY, 1),
+      tiny,
+      'too small'
+    )
+  end)
+
+  spec.it('places the icon on strips by the size of a jpeg frame', function()
+    local strip = build_payload(WIDTH, 30, 5)
+    local strips = { strip, strip }
+    expect.deep_equal(
+      playback_icon.draw_strips(
+        strips,
+        iterm_image.build('jpeg', WIDTH, HEIGHT),
+        playback_icon.PLAY,
+        1
+      ),
+      playback_icon.draw_strips(
+        strips,
+        build_payload(WIDTH, HEIGHT, BAND_COUNT),
+        playback_icon.PLAY,
+        1
+      ),
+      'same strips'
+    )
   end)
 
   spec.it('continues across the strips of a clipped picture', function()

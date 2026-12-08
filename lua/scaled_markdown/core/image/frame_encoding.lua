@@ -4,6 +4,7 @@ local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 ---@field path string
 ---@field reader string
 ---@field is_video boolean
+---@field is_jpeg? boolean
 ---@field width integer
 ---@field height integer
 ---@field background string

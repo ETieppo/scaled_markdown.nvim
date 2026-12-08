@@ -13,6 +13,7 @@ local PLACEHOLDER_TERMINAL_PATTERNS = { 'kitty', 'ghostty' }
 ---@type integer[]
 local MINIMUM_KITTY_PLACEHOLDER_VERSION = { 0, 28, 0 }
 local KITTY_NAME = 'kitty'
+local WEZTERM_NAME = 'wezterm'
 local VERSION_NUMBER_PATTERN = '%d+'
 local TRUE_COLOR_FEATURE = 'RGB'
 local SIXEL_FEATURE = 'sixel'
@@ -203,6 +204,18 @@ end
 ---@return GraphicsProtocolEnum
 function terminal_capability.protocol()
   return terminal_capability.detect().protocol
+end
+
+---@return boolean
+function terminal_capability.shows_jpeg()
+  local terminal_config = config_store.get().terminal --[[@as TerminalProps]]
+  local configured_protocol = terminal_config.graphics_protocol
+    or GRAPHICS_PROTOCOL_ENUM.AUTO
+  local capability = terminal_capability.detect()
+  return configured_protocol == GRAPHICS_PROTOCOL_ENUM.AUTO
+    and capability.protocol == GRAPHICS_PROTOCOL_ENUM.SIXEL
+    and not capability.is_inside_tmux
+    and terminal_query.identity().name == WEZTERM_NAME
 end
 
 return terminal_capability

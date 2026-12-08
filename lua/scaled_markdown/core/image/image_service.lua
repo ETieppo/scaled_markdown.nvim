@@ -103,6 +103,7 @@ local function animate(key, request, art)
       path = request.source.path,
       reader = request.source.reader,
       is_video = image_source.is_video(request.source.path),
+      is_jpeg = terminal_capability.shows_jpeg(),
       width = art.width,
       height = art.height,
       background = terminal_image_background.resolve(),

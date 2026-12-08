@@ -158,6 +158,8 @@ With sixel, keep these limits in mind:
 - inside tmux, sixel needs a tmux built with sixel support (`tmux display -p '#{sixel_support}'` prints `1`) and a client terminal that tmux knows has the `sixel` feature
 - xterm needs sixel turned on and enough color registers, for example `xterm -ti vt340 -xrm 'XTerm*numColorRegisters: 256'`
 
+WezTerm draws headings and pictures with sixel and plays videos as JPEG, through the iTerm2 image protocol, because it draws JPEG several times faster. The icon on such a video uses the Kitty graphics protocol. Inside tmux, or with `terminal.graphics_protocol = 'sixel'`, videos play in sixel there too.
+
 If detection gets it wrong, set `terminal.graphics_protocol` to `kitty_placeholder`, `sixel` or `none`. Sixel cannot scale images, so headings only line up with the text when the cell size is right. `:checkhealth scaled_markdown` shows the protocol in use and whether the cell size was measured.
 
 ### Pictures
