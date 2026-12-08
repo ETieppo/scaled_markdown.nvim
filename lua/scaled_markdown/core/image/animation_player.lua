@@ -1,3 +1,4 @@
+local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local frame_window = require 'scaled_markdown.core.image.frame_window'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
@@ -21,6 +22,7 @@ local OVERDRAWING_MODE_PREFIXES = { c = true, r = true }
 ---@field still string
 ---@field due_ms number
 ---@field is_paused boolean
+---@field is_unsent? boolean
 ---@field path? string
 ---@field on_chunk? fun()
 ---@field load? fun()
@@ -146,6 +148,7 @@ end
 
 local function tick()
   local now = vim.uv.now()
+  local is_terminal_busy = frame_pacer.is_waiting()
   local has_running = false
   ---@type ScreenImagePlacementProps[]
   local due_placements = {}
@@ -153,7 +156,11 @@ local function tick()
     local animation = animations_by_image_id[placement.image_id]
     if animation and not is_stopped(animation) then
       has_running = true
-      if is_frame_due(animation, now) or is_flash_due(animation, now) then
+      if
+        is_frame_due(animation, now)
+        or is_flash_due(animation, now)
+        or (animation.is_unsent and not is_terminal_busy)
+      then
         due_placements[#due_placements + 1] = placement
       end
     end
@@ -177,12 +184,11 @@ local function tick()
   for image_id in pairs(is_shown_by_image_id) do
     local animation = animations_by_image_id[image_id]
     advance(animation, now)
-    show_frame(image_id, animation, now)
+    animation.is_unsent = is_terminal_busy
+    if not is_terminal_busy then show_frame(image_id, animation, now) end
   end
-  if #shown_placements > 0 then
-    vim.api.nvim_ui_send(
-      positioned_image_painter.build_output(shown_placements)
-    )
+  if #shown_placements > 0 and not is_terminal_busy then
+    frame_pacer.send(positioned_image_painter.build_output(shown_placements))
   end
 end
 

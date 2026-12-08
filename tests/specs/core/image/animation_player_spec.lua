@@ -1,5 +1,6 @@
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local expect = require 'harness.assertions'
+local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local frame_window = require 'scaled_markdown.core.image.frame_window'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
@@ -186,6 +187,39 @@ spec.describe('animation_player', function()
     paint { { screen_row = 3, screen_col = 5, image_id = image_id } }
     vim.wait(FRAME_DELAY_MS * 3, function() return #sent > 0 end)
     expect.equal(#sent, 0, 'nothing sent')
+  end)
+
+  spec.it('skips frames while the terminal is busy', function()
+    local sent = capture_sent()
+    local is_busy = true
+    stub.replace(frame_pacer, 'is_waiting', function() return is_busy end)
+    local image_id, window = register_first_chunk(true)
+    window.put(2, chunk_of { 'three', 'four' })
+    paint { { screen_row = 1, screen_col = 1, image_id = image_id } }
+    vim.wait(
+      WAIT_MS,
+      function() return animation_player.chunk_index(image_id) == 2 end
+    )
+    expect.equal(#sent, 0, 'nothing sent')
+    is_busy = false
+    vim.wait(WAIT_MS, function() return #sent > 0 end)
+    expect.falsy((sent[1] or ''):find 'two', 'not the frame it missed')
+  end)
+
+  spec.it('sends a frame it held back once the terminal is free', function()
+    local sent = capture_sent()
+    local is_busy = true
+    stub.replace(frame_pacer, 'is_waiting', function() return is_busy end)
+    local image_id = register_frames(true, { 'one', 'two' }, FRAME_DELAY_MS)
+    local placement = { screen_row = 1, screen_col = 1, image_id = image_id }
+    local clock = vim.uv.now() + FRAME_DELAY_MS
+    stub.replace(vim.uv, 'now', function() return clock end)
+    paint { placement }
+    vim.wait(FRAME_DELAY_MS * 3, function() return #sent > 0 end)
+    expect.equal(#sent, 0, 'held back')
+    is_busy = false
+    vim.wait(WAIT_MS, function() return #sent > 0 end)
+    expect.matches(sent[1] or '', 'two', 'sent before the next one is due')
   end)
 
   spec.it('stops on the last frame without loop', function()

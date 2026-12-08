@@ -4,6 +4,7 @@ local autocmd_registry = require 'scaled_markdown.core.autocmd.autocmd_registry'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local highlight_setup = require 'scaled_markdown.core.setup.highlight_setup'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local image_file_watcher =
@@ -91,6 +92,7 @@ function plugin_setup.run(user_config, mod_props_list)
     on_terminal_changed = refresh_on_terminal_change,
     on_layout_changed = positioned_image_painter.request_repaint,
   }
+  frame_pacer.start()
   terminal_query.start(rerender_all_art)
   autocmd_registry.attach_existing_buffers()
 end

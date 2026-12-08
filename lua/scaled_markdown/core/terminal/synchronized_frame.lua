@@ -1,3 +1,4 @@
+local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
 
 local START = '\27[?2026h'
@@ -42,6 +43,7 @@ end
 function synchronized_frame.wait_until_shown()
   if not has_drawn then return end
   has_drawn = false
+  frame_pacer.settle()
   local is_answered = false
   local autocmd_id = vim.api.nvim_create_autocmd('TermResponse', {
     callback = function(event)
