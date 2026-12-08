@@ -435,4 +435,37 @@ spec.describe('positioned image painter', function()
       'both sides'
     )
   end)
+
+  spec.it('sends an image whose row changed past the cell beside it', function()
+    local sent = capture_terminal_output()
+    stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)
+    local padding_width = IMAGE_COLUMNS + 3
+    vim.wo.relativenumber = true
+    vim.wo.cursorline = true
+    vim.api.nvim_buf_set_extmark(
+      0,
+      vim.api.nvim_create_namespace 'painter_spec',
+      2,
+      0,
+      {
+        virt_text = { { (' '):rep(padding_width), 'Normal' } },
+        virt_text_pos = 'overlay',
+        hl_mode = 'replace',
+      }
+    )
+    place_image(2)
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 1, 'first paint')
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    vim.cmd.redraw()
+    positioned_image_painter.request_damage_check()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 2, 'sent when the cursor enters its row')
+    vim.api.nvim_win_set_cursor(0, { 4, 0 })
+    vim.cmd.redraw()
+    positioned_image_painter.request_damage_check()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 3, 'sent when the cursor leaves its row')
+  end)
 end)

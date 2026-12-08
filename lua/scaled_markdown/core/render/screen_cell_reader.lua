@@ -44,7 +44,7 @@ function screen_cell_reader.read(screen_placement)
     inside[index] = index == 1 and read_cells(row, first_col, last_col)
       or read_cells(row, first_col, first_col)
     cells.left[index] = read_cells(row, 1, first_col - 1)
-    cells.right[index] = read_cells(row, last_col + 1, last_col + 1)
+    cells.right[index] = read_cells(row, last_col + 1, vim.o.columns)
   end
   cells.inside = table.concat(inside, ROW_SEPARATOR)
   return cells
