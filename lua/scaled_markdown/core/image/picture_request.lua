@@ -6,9 +6,15 @@ local image_source = require 'scaled_markdown.core.image.image_source'
 
 ---@class PictureRequestProps
 ---@field src? string
+---@field source? ImageSourceProps
 ---@field width? string
 ---@field height? string
+---@field slice? ImageSliceProps
+---@field pan? ImagePanProps
 ---@field video? MotionProps
+---@field enlarge? PictureEnlargeFn
+---@field is_drawing? boolean
+---@field is_transparent? boolean
 
 ---@class picture_request
 local picture_request = {}
@@ -29,29 +35,74 @@ end
 
 ---@param buf integer
 ---@param props PictureRequestProps
+---@param picture PlacedPictureProps
 ---@param max_columns integer
 ---@param max_rows integer
----@return ImageArtProps? art
----@return PlacedPictureProps? picture
-function picture_request.load(buf, props, max_columns, max_rows)
-  image_file_watcher.add(buf, image_source.locate(buf, props.src))
-  local source = image_source.resolve(buf, props.src)
-  if not source or not image_service.can_draw(source.path) then return nil end
-  ---@type PlacedPictureProps
-  local picture =
-    { source = source, motion = resolve_motion(props, source.path) }
+---@return ImageRequestProps
+local function build_request(buf, props, picture, max_columns, max_rows)
   local width_columns = image_size.parse_width(props.width, max_columns)
-  local art = image_service.request {
+  return {
     buf = buf,
-    source = source,
+    source = picture.source,
     max_columns = max_columns,
     max_rows = max_rows,
     width_columns = width_columns,
     height_pixels = not width_columns and image_size.parse_height(props.height)
       or nil,
+    slice = props.slice,
+    pan = props.pan,
     motion = picture.motion,
+    is_drawing = picture.is_drawing,
+    is_transparent = props.is_transparent,
   }
-  if art == nil then return image_service.last_drawn(source.path), picture end
+end
+
+---@param props PictureRequestProps
+---@param source ImageSourceProps
+---@return PlacedPictureProps
+local function build_picture(props, source)
+  return {
+    source = source,
+    motion = resolve_motion(props, source.path),
+    enlarge = props.enlarge,
+    is_drawing = props.is_drawing,
+  }
+end
+
+---@param buf integer
+---@param props PictureRequestProps
+---@param max_columns integer
+---@param max_rows integer
+---@return boolean is_ready
+function picture_request.prepare(buf, props, max_columns, max_rows)
+  local source = props.source
+  if not source or not image_service.can_draw(source.path) then return true end
+  local picture = build_picture(props, source)
+  return image_service.prepare(
+    build_request(buf, props, picture, max_columns, max_rows)
+  )
+end
+
+---@param buf integer
+---@param props PictureRequestProps
+---@param max_columns integer
+---@param max_rows integer
+---@return ImageArtProps? art
+---@return PlacedPictureProps? picture
+function picture_request.load(buf, props, max_columns, max_rows)
+  local source = props.source
+  if not source then
+    image_file_watcher.add(buf, image_source.locate(buf, props.src))
+    source = image_source.resolve(buf, props.src)
+  end
+  if not source or not image_service.can_draw(source.path) then return nil end
+  local picture = build_picture(props, source)
+  local art = image_service.request(
+    build_request(buf, props, picture, max_columns, max_rows)
+  )
+  if art == nil then
+    return image_service.last_drawn(source.path, props.slice), picture
+  end
   return art or nil, picture
 end
 

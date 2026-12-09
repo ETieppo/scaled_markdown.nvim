@@ -1,20 +1,19 @@
-local config_store = require 'scaled_markdown.core.config.config_store'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
-local magick_limits = require 'scaled_markdown.core.image.magick_limits'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
 
-local VECTOR_DENSITY = '288'
----@type table<string, boolean>
-local VECTOR_READERS = { rsvg = true, svgz = true }
-local FIRST_FRAME_SUFFIX = '[0]'
 local WHOLE_IMAGE_FILE = 'whole.six'
 local STRIP_FILES = 'strip-%04d.six'
 local STRIP_FILE_PATTERN = '^strip%-%d+%.six$'
 local STILL_COLORS = '256'
+local HEX_COLOR_PATTERN = '^#%x%x%x%x%x%x$'
+local CLEAR_ALPHA = '00'
+local SOLID_ALPHA = 'ff'
+local QUARTER_TURN_LEFT = '-90'
 
 ---@class ImageArtProps
 ---@field positioned_image_id integer
@@ -27,6 +26,55 @@ local STILL_COLORS = '256'
 
 ---@class sixel_converter
 local sixel_converter = {}
+
+---@param command string[]
+---@param box ImageBoxProps
+---@param background string
+---@param width integer
+---@param is_left boolean
+local function add_fade(command, box, background, width, is_left)
+  local near_alpha = is_left and SOLID_ALPHA or CLEAR_ALPHA
+  local far_alpha = is_left and CLEAR_ALPHA or SOLID_ALPHA
+  vim.list_extend(command, {
+    '(',
+    '-size',
+    ('%dx%d'):format(box.height, width),
+    ('gradient:%s%s-%s%s'):format(
+      background,
+      near_alpha,
+      background,
+      far_alpha
+    ),
+    '-rotate',
+    QUARTER_TURN_LEFT,
+    ')',
+    '-geometry',
+    ('+%d+0'):format(is_left and 0 or box.width - width),
+    '-composite',
+  })
+end
+
+---@param command string[]
+---@param box ImageBoxProps
+---@param background string
+local function add_fades(command, box, background)
+  if not background:match(HEX_COLOR_PATTERN) then return end
+  if box.fade_left then
+    add_fade(command, box, background, box.fade_left, true)
+  end
+  if box.fade_right then
+    add_fade(command, box, background, box.fade_right, false)
+  end
+end
+
+---@param box ImageBoxProps
+---@return boolean
+local function has_few_colors(box)
+  return box.is_drawing == true
+    and box.is_sized == true
+    and not box.fade_left
+    and not box.fade_right
+end
 
 ---@param source ImageSourceProps
 ---@param box ImageBoxProps
@@ -41,29 +89,40 @@ function sixel_converter.build_command(
   directory,
   colors
 )
-  local images = config_store.get().images --[[@as ImagesProps]]
-  local geometry = ('%dx%d'):format(box.width, box.height)
-  if not box.is_filled then geometry = geometry .. '>' end
-  ---@type string[]
-  local command = { images.command }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
-  if box.is_filled and VECTOR_READERS[source.reader] then
-    vim.list_extend(command, { '-density', VECTOR_DENSITY })
+  local background = terminal_image_background.resolve()
+  local command = magick_source.read_at_shown_size(source, box, background)
+  if box.slice_top or box.pan_left then
+    vim.list_extend(command, {
+      '-crop',
+      ('%dx%d+%d+%d'):format(
+        box.width,
+        box.height,
+        box.pan_left or 0,
+        box.slice_top or 0
+      ),
+      '+repage',
+    })
+    add_fades(command, box, background)
+  end
+  if box.stretch_width then
+    vim.list_extend(command, {
+      '-sample',
+      ('%dx%d!'):format(box.stretch_width, box.stretch_height),
+    })
+  end
+  if not has_few_colors(box) then
+    vim.list_extend(command, { '-colors', colors or STILL_COLORS })
+  end
+  local whole = 'sixel:' .. vim.fs.joinpath(directory, WHOLE_IMAGE_FILE)
+  if box.roam_height then
+    command[#command + 1] = whole
+    return command
   end
   vim.list_extend(command, {
-    '-background',
-    terminal_image_background.resolve(),
-    source.reader .. ':' .. source.path .. FIRST_FRAME_SUFFIX,
-    '-auto-orient',
-    '-flatten',
-    '-resize',
-    geometry,
-    '-colors',
-    colors or STILL_COLORS,
     '-write',
-    'sixel:' .. vim.fs.joinpath(directory, WHOLE_IMAGE_FILE),
+    whole,
     '-crop',
-    ('%dx%d'):format(box.width, cell_size.height),
+    ('%dx%d'):format(box.stretch_width or box.width, cell_size.height),
     '+repage',
     '+adjoin',
     'sixel:' .. vim.fs.joinpath(directory, STRIP_FILES),

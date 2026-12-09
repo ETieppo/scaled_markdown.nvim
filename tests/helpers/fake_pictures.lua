@@ -4,7 +4,9 @@ local stub = require 'harness.stub'
 
 ---@class fake_pictures
 ---@field ART ImageArtProps
+---@field is_prepared boolean
 local fake_pictures = {
+  is_prepared = true,
   ART = {
     positioned_image_id = 7,
     columns = 10,
@@ -15,10 +17,14 @@ local fake_pictures = {
   },
 }
 
----@return ImageRequestProps[]
+---@return ImageRequestProps[] requests
+---@return ImageRequestProps[] prepared_requests
 function fake_pictures.install()
+  fake_pictures.is_prepared = true
   ---@type ImageRequestProps[]
   local requests = {}
+  ---@type ImageRequestProps[]
+  local prepared_requests = {}
   stub.replace(image_service, 'is_available', function() return true end)
   stub.replace(
     image_source,
@@ -35,7 +41,16 @@ function fake_pictures.install()
       return fake_pictures.ART
     end
   )
-  return requests
+  stub.replace(
+    image_service,
+    'prepare',
+    ---@param request ImageRequestProps
+    function(request)
+      prepared_requests[#prepared_requests + 1] = request
+      return fake_pictures.is_prepared
+    end
+  )
+  return requests, prepared_requests
 end
 
 return fake_pictures
