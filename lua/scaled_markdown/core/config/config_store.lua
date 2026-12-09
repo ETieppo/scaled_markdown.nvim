@@ -86,7 +86,14 @@ local function validate_config(config)
   )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
   vim.validate('images.keys', config.images.keys, 'table')
-  for _, name in ipairs { 'play', 'fullscreen' } do
+  for _, name in ipairs {
+    'play',
+    'fullscreen',
+    'pan_left',
+    'pan_right',
+    'zoom_in',
+    'zoom_out',
+  } do
     vim.validate(
       'images.keys.' .. name,
       config.images.keys[name],

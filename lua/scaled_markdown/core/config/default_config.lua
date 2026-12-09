@@ -34,6 +34,10 @@ local DEFAULT_CONFIG = {
     keys = {
       play = '<CR>',
       fullscreen = 'f',
+      pan_left = 'h',
+      pan_right = 'l',
+      zoom_in = '+',
+      zoom_out = '-',
     },
   },
   mods = {},

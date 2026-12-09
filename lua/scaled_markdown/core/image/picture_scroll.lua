@@ -86,6 +86,18 @@ function picture_scroll.on_cursor_moved(buf)
   end
 end
 
+---@param win integer
+---@param line integer
+function picture_scroll.move_cursor(win, line)
+  local lowered = lowered_by_window[win]
+  local local_value = lowered and lowered.local_value or own_scrolloff(win)
+  local view = vim.fn.winsaveview()
+  view.lnum = line
+  vim.fn.winrestview { lnum = line }
+  if settled_view().lnum == line then return end
+  hold_without_scrolloff(win, view, local_value)
+end
+
 ---@param buf integer
 ---@return boolean
 local function has_picture_nearby(buf)
