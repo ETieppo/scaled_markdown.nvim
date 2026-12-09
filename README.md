@@ -51,6 +51,14 @@ A formula wider than the text moves with `h` and `l`, and `-` shrinks it to fit.
 
 <img src="./assets/latex_wide.gif">
 
+#### Mermaid
+
+<img src="./assets/mermaid.png">
+
+A diagram taller than the window comes in slices, and `j` and `k` move through it a row at a time:
+
+<img src="./assets/mermaid_tall.gif">
+
 #### Don't you like the colors?
 
 No worries! you can customize so many items
@@ -65,6 +73,7 @@ No worries! you can customize so many items
 - A Nerd Font for the default heading icons (optional)
 - ImageMagick, to draw pictures on sixel terminals (optional)
 - ffmpeg, to show and play videos (optional)
+- mermaid-cli (`mmdc`), to draw Mermaid diagrams (optional, see [Diagrams](#diagrams))
 
 ## Installation
 
@@ -132,6 +141,12 @@ require('scaled_markdown').setup({
       zoom_out = '-',
     },
   },
+  diagrams = {
+    mermaid = {
+      enabled = true,
+      command = 'mmdc',
+    },
+  },
   mods = {},
 })
 ```
@@ -148,6 +163,7 @@ Optional keys:
 - `images.animate` / `images.ffmpeg`: play animated GIFs and videos; see [Pictures](#pictures).
 - `images.video_frame_rate`: how many frames of a video play each second, from 1 to 50; see [Pictures](#pictures).
 - `images.smooth_scroll`: scroll past pictures a row at a time; see [Pictures](#pictures).
+- `diagrams.mermaid.enabled` / `diagrams.mermaid.command` / `diagrams.mermaid.puppeteer_config`: draw Mermaid diagrams; see [Diagrams](#diagrams).
 
 ## Renderers
 
@@ -208,6 +224,20 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too. Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name. A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate. Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
 - On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
 - A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing. Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays. Playing sends one frame at a time, only while the whole picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed. A picture that is scrolled partly off, covered by a window or the popup menu, or under the command line or a long message pauses. Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do. A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. `images.animate = false` keeps every picture still.
+
+### Diagrams
+
+Where pictures are drawn (see [Pictures](#pictures)), a closed ` ```mermaid ` block shows its diagram instead of its source. [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) draws it (`diagrams.mermaid.command`, `mmdc` by default); without it, or with `diagrams.mermaid.enabled = false`, the block stays a code block. `:checkhealth scaled_markdown` says whether `mmdc` was found.
+
+- mermaid-cli needs Node.js 22.13 or newer and a Chromium-family browser. `npm install -g @mermaid-js/mermaid-cli` installs about 460 MB of packages, and Puppeteer downloads its own Chrome into `~/.cache/puppeteer` unless `PUPPETEER_SKIP_DOWNLOAD` is set. To use a browser you already have, write a Puppeteer config such as `{ "executablePath": "/usr/bin/chromium" }` and set `diagrams.mermaid.puppeteer_config` to its path.
+- A diagram follows the colorscheme, dark or light: its background is the one pictures are blended with (`Normal`'s, or the terminal's), its text is `Normal`'s, node fills are blends of the two, borders take the color of `Function` and lines that of `Comment`. Changing the colorscheme draws the diagrams again; going back finds the pictures drawn before, which are kept in `stdpath('cache')/scaled_markdown/generated/mermaid`, up to 64 MB.
+- mermaid-cli draws in a headless browser, and a node label can hold HTML such as `<img src="https://...">`, which that browser fetched even at Mermaid's default `securityLevel`. So that opening a document never reaches the network, the browser resolves no host names: the plugin adds `--host-resolver-rules=MAP * ~NOTFOUND` to the `args` of the Puppeteer config, after any of your own. Images from the web do not show in a diagram. mermaid-cli also runs in the plugin's cache folder, not in the folder of the document, because Puppeteer loads a `.puppeteerrc.cjs` it finds from where it runs upward, and that file is code: one in a project you opened is not read. Name the browser to use with `diagrams.mermaid.puppeteer_config`.
+- A diagram is drawn at its own size, ten CSS pixels to a column, so its text is the size of the text around it. mermaid-cli fits a diagram into a page 800 pixels wide, which shrank the text of a wide flowchart to a third; the plugin turns that off (`useMaxWidth`) for flowcharts and sequence, state, class and entity diagrams. A diagram wider than the text width (or `max_width`) starts fitted to it, so all of it shows. One that would have to shrink below two fifths of its size, where its text stops being readable, keeps its size instead and shows its left part. On its line `+` shows it a quarter larger, up to its own size, and `-` a quarter smaller, down to the fitted size; a count takes several steps (`3+`). Once it is wider than its room, `l` and `h` move it, as they do a wide formula, and `j` and `k` go through its slices. To move around it freely, zoom in full screen (`f`). The size shown stays until the next one is drawn, and the zoom keeps the middle of the view and the cursor on its part of the diagram. `images.keys = { zoom_in = ..., zoom_out = ... }` changes the keys, and `false` turns one off. `max_width` applies to diagrams as to everything else; `mods = { code_block = { max_width = ... } }` gives code blocks and diagrams more room than the text. One that is taller than the window is cut into slices of about 16 rows, one below the other, each on a row of its block: Neovim cannot scroll through a picture taller than its window, and fitting the height would shrink a tall flowchart until it cannot be read. The cursor stops on each slice, and `f` shows the whole diagram on one screen. A block with too few rows for its slices is fitted to the window instead.
+- The picture hangs off the last rows of the diagram's source, not off its closing fence: Neovim's Markdown highlighting hides fence lines, and a picture on a hidden line gets no rows of its own and is painted over the text below. The fence after the picture has one cost: once the first row of a diagram has scrolled off the top, `<C-e>` and the mouse wheel take its other rows away in one step. `j`, `k` and scrolling up still move it a row at a time.
+- Each run starts the browser, which takes one to two seconds. Diagrams that change within a third of a second of each other are drawn in one run, and a diagram is drawn once: its picture is kept on disk and found again for the same text and colors, in later sessions too. When one diagram in a run does not parse, mermaid-cli draws none of them, so the plugin draws each alone, three at a time.
+- A diagram is drawn at twice its size and shown at its own size, so it stays sharp. Resizing the window or changing the font does not draw it again.
+- A diagram that cannot be drawn keeps its code block, with an error diagnostic on its opening fence that holds mermaid-cli's message, such as `Parse error on line 2` and the place in the line. It is tried again when its text changes, or after `:ScaledMarkdown refresh`.
+- In normal mode the cursor steps over a diagram as over a picture. In insert and replace mode the block shows its source, and the new diagram is drawn once you leave.
 
 ### Inside tmux
 
@@ -361,7 +391,7 @@ scaled_markdown.toggle()
 scaled_markdown.set_renderer('typeface')
 ```
 
-Run `:checkhealth scaled_markdown` to see which renderers your setup supports, whether the terminal cell size could be measured, and whether pictures can be drawn.
+Run `:checkhealth scaled_markdown` to see which renderers your setup supports, whether the terminal cell size could be measured, whether pictures can be drawn, and whether `mmdc` was found for diagrams.
 
 ## Architecture
 

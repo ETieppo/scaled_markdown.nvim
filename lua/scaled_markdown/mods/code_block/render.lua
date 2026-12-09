@@ -4,6 +4,8 @@ local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
+local code_block_diagram =
+  require 'scaled_markdown.mods.code_block.code_block_diagram'
 local code_block_dto_builder =
   require 'scaled_markdown.mods.code_block.code_block_dto_builder'
 local fenced_block_dto_builder =
@@ -249,7 +251,13 @@ function code_block_render.render(capture_dto, mod_context_dto)
     render_context_builder.with_mod_config(mod_context_dto, language_props)
   local fenced_block_dto =
     fenced_block_dto_builder.build(code_block_dto, context_dto.line_at)
-  if fenced_block_dto and context_dto.render_fenced_block(fenced_block_dto) then
+  if
+    fenced_block_dto
+    and (
+      code_block_diagram.render(fenced_block_dto, context_dto)
+      or context_dto.render_fenced_block(fenced_block_dto)
+    )
+  then
     return
   end
   local box_width = resolve_box_width(code_block_dto, context_dto)
