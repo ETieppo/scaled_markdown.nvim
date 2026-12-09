@@ -135,6 +135,7 @@ function table_pictures.place(buf, plan_dto, pictures_by_line)
         row = anchor_row,
         col = 0,
         col_offset = line_picture.col_offset,
+        is_window_anchored = true,
         row_offset = row_offset,
         image_id = line_picture.picture.image_id,
         hides_source = line_picture.hides_source or nil,

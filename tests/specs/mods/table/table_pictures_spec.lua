@@ -65,6 +65,7 @@ spec.describe('table pictures', function()
     expect.equal(#placements, 1, 'placements')
     expect.equal(placements[1].row, PICTURE_ROW, 'row')
     expect.equal(placements[1].row_offset, 0, 'on its line')
+    expect.truthy(placements[1].is_window_anchored, 'stays with its table')
     local text =
       extmark_reader.virt_text_string(overlay_details(buf, PICTURE_ROW))
     local _, first_cell_end = text:find '│.-│'

@@ -162,7 +162,10 @@ end
 ---@param window_rect ScreenRectProps
 ---@return integer
 local function offset_col(win, placement, window_rect)
-  local left = window_rect.left - vim.fn.getwininfo(win)[1].leftcol
+  local left = window_rect.left
+  if not placement.is_window_anchored then
+    left = left - vim.fn.getwininfo(win)[1].leftcol
+  end
   if placement.col_offset then return left + placement.col_offset end
   local buf = vim.api.nvim_win_get_buf(win)
   local line = vim.api.nvim_buf_get_lines(

@@ -198,6 +198,30 @@ spec.describe('positioned image painter', function()
     )
   end)
 
+  spec.it('keeps a placement of the window when scrolled sideways', function()
+    local buf = vim.api.nvim_get_current_buf()
+    local image_id = graphics_image_registry.register_positioned(
+      PAYLOAD,
+      IMAGE_COLUMNS,
+      IMAGE_ROWS
+    )
+    vim.api.nvim_buf_set_lines(buf, 2, 3, false, { string.rep('x', 200) })
+    image_placement_registry.add(buf, {
+      row = 2,
+      col = 0,
+      col_offset = 30,
+      is_window_anchored = true,
+      image_id = image_id,
+    })
+    vim.wo.wrap = false
+    vim.fn.winrestview { leftcol = 10 }
+    expect.deep_equal(
+      screen_image_geometry.collect(),
+      { { screen_row = 3, screen_col = 31, image_id = image_id } },
+      'where it was'
+    )
+  end)
+
   spec.it(
     'moves a placement scrolled off the top with horizontal scrolling',
     function()
