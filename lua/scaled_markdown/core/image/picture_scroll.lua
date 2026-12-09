@@ -10,6 +10,7 @@ local STEP_COMMAND_FORMAT =
   "<Cmd>lua require('scaled_markdown.core.image.picture_scroll').step('%s')<CR>"
 local NEARBY_LINES = 10
 local MAX_ROWS_PER_MOVE = 3
+local NO_SCROLLOFF = 0
 local MAX_ROWS_PER_RENDER = 8
 ---@type table<string, 'j'|'k'>
 local MOTION_BY_KEY = { j = 'j', k = 'k', ['<Down>'] = 'j', ['<Up>'] = 'k' }
@@ -56,13 +57,32 @@ function picture_scroll.restore_scrolloff(win)
   end
 end
 
+---@return vim.fn.winsaveview.ret
+local function settled_view()
+  vim.fn.line 'w$'
+  vim.fn.line 'w0'
+  return vim.fn.winsaveview()
+end
+
+---@param win integer
+---@param view vim.fn.winsaveview.ret
+---@param local_value integer
+local function hold_without_scrolloff(win, view, local_value)
+  set_scrolloff(win, NO_SCROLLOFF)
+  vim.fn.winrestview(view)
+  lowered_by_window[win] = { local_value = local_value, line = view.lnum }
+end
+
 ---@param buf integer
 function picture_scroll.on_cursor_moved(buf)
   local win = vim.api.nvim_get_current_win()
   local lowered = lowered_by_window[win]
   if not lowered or vim.api.nvim_win_get_buf(win) ~= buf then return end
-  if vim.fn.line '.' ~= lowered.line then
-    picture_scroll.restore_scrolloff(win)
+  local view = vim.fn.winsaveview()
+  if view.lnum == lowered.line then return end
+  picture_scroll.restore_scrolloff(win)
+  if settled_view().lnum ~= view.lnum then
+    hold_without_scrolloff(win, view, lowered.local_value)
   end
 end
 
@@ -85,9 +105,8 @@ end
 ---@return boolean
 local function try_view(view, top)
   vim.fn.winrestview(vim.tbl_extend('force', view, top))
-  local applied_line = vim.fn.line 'w0'
-  local applied = vim.fn.winsaveview()
-  return applied_line == top.topline
+  local applied = settled_view()
+  return applied.topline == top.topline
     and applied.topfill == top.topfill
     and applied.lnum == view.lnum
 end
@@ -124,30 +143,40 @@ local function highest_distinct_scrolloff(win)
   return math.ceil(vim.api.nvim_win_get_height(win) / 2) + 1
 end
 
+---@param win integer
+---@param motion 'j'|'k'
+---@return vim.fn.winsaveview.ret
+local function move_without_scrolloff(win, motion)
+  set_scrolloff(win, NO_SCROLLOFF)
+  vim.cmd.normal { motion, bang = true }
+  return vim.fn.winsaveview()
+end
+
 ---@param motion 'j'|'k'
 function picture_scroll.step(motion)
   local win = vim.api.nvim_get_current_win()
+  local from = vim.fn.winsaveview()
   picture_scroll.restore_scrolloff(win)
   local local_value = own_scrolloff(win)
-  local from = vim.fn.winsaveview()
-  local tops = collect_tops(from, STEP_BY_MOTION[motion], MAX_ROWS_PER_MOVE)
-  vim.cmd.normal { motion, bang = true }
-  local to = vim.fn.winsaveview()
   local wanted = vim.wo[win].scrolloff
+  local tops = collect_tops(from, STEP_BY_MOTION[motion], MAX_ROWS_PER_MOVE)
+  local to = move_without_scrolloff(win, motion)
   local highest = math.min(wanted, highest_distinct_scrolloff(win))
   for lowered = highest, 0, -1 do
-    local scrolloff = lowered == highest and wanted or lowered
-    if scrolloff < wanted then set_scrolloff(win, scrolloff) end
+    local is_wanted = lowered == highest
+    set_scrolloff(win, is_wanted and local_value or lowered)
     if try_tops(from, to, tops) then
-      if scrolloff < wanted then
+      if not is_wanted and lowered < wanted then
         lowered_by_window[win] =
           { local_value = local_value, line = vim.fn.line '.' }
+      else
+        set_scrolloff(win, local_value)
       end
       return
     end
   end
-  set_scrolloff(win, local_value)
   vim.fn.winrestview(to)
+  lowered_by_window[win] = { local_value = local_value, line = vim.fn.line '.' }
 end
 
 ---@param buf integer

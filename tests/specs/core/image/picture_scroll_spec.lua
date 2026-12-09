@@ -86,7 +86,7 @@ spec.describe('picture_scroll', function()
 
   spec.after_each(function() vim.o.scrolloff = 0 end)
 
-  for _, scrolloff in ipairs { 0, 5 } do
+  for _, scrolloff in ipairs { 0, 5, 10 } do
     spec.it(
       ('scrolls past a tall picture with scrolloff %d'):format(scrolloff),
       function()
@@ -112,6 +112,36 @@ spec.describe('picture_scroll', function()
       'views tried'
     )
   end)
+
+  spec.it(
+    'keeps scrolloff off while giving it back moves the cursor',
+    function()
+      vim.o.scrolloff = 10
+      local buf = show_picture()
+      local win = vim.api.nvim_get_current_win()
+      for _ = 1, LINE_COUNT do
+        if vim.wo[win].scrolloff < 10 then break end
+        press 'j'
+      end
+      expect.at_least(9, vim.wo[win].scrolloff, 'scrolloff lowered for a line')
+      local target = vim.fn.line '.' - 1
+      local real_line = vim.fn.line
+      stub.replace(vim.fn, 'line', function(expression)
+        if expression == 'w$' and vim.wo[win].scrolloff > 0 then
+          vim.api.nvim_win_set_cursor(win, { LINE_COUNT, 0 })
+        end
+        return real_line(expression)
+      end)
+      vim.api.nvim_win_set_cursor(win, { target, 0 })
+      picture_scroll.on_cursor_moved(buf)
+      expect.equal(real_line '.', target, 'line')
+      expect.equal(vim.wo[win].scrolloff, 0, 'scrolloff off while it stays')
+      stub.restore_all()
+      vim.api.nvim_win_set_cursor(win, { 1, 0 })
+      picture_scroll.on_cursor_moved(buf)
+      expect.equal(vim.wo[win].scrolloff, 10, 'scrolloff back after leaving')
+    end
+  )
 
   spec.it('gives scrolloff back once another motion moves', function()
     vim.o.scrolloff = 5
