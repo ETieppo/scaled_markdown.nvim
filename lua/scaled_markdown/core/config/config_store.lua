@@ -6,6 +6,7 @@ local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 
 local MIN_VIDEO_FRAME_RATE = 1
 local MAX_VIDEO_FRAME_RATE = 50
+local DIAGRAM_NAME_FORMAT = 'diagrams.%s'
 ---@type ModConfigSchemaProps
 local FLAT_CONFIG_SCHEMA = { axes = {} }
 
@@ -52,6 +53,23 @@ local function is_key(value)
   return value == false or (type(value) == 'string' and value ~= '')
 end
 
+---@param diagrams table<string, DiagramProps>
+local function validate_diagrams(diagrams)
+  vim.validate('diagrams', diagrams, 'table')
+  for language, diagram in pairs(diagrams) do
+    local name = DIAGRAM_NAME_FORMAT:format(tostring(language))
+    vim.validate(name, diagram, 'table')
+    vim.validate(name .. '.enabled', diagram.enabled, 'boolean', true)
+    vim.validate(name .. '.command', diagram.command, 'string', true)
+    vim.validate(
+      name .. '.puppeteer_config',
+      diagram.puppeteer_config,
+      'string',
+      true
+    )
+  end
+end
+
 ---@param config ConfigProps
 local function validate_config(config)
   vim.validate('enabled', config.enabled, 'boolean')
@@ -96,6 +114,7 @@ local function validate_config(config)
       'a key or false'
     )
   end
+  validate_diagrams(config.diagrams --[[@as table<string, DiagramProps>]])
   vim.validate('mods', config.mods, 'table')
   vim.validate(
     'terminal.graphics_protocol',

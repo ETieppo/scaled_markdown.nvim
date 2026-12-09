@@ -153,6 +153,41 @@ spec.describe('config_store', function()
     )
   end)
 
+  spec.it('draws mermaid diagrams with mmdc by default', function()
+    local mermaid = config_store.setup(nil, {}).diagrams.mermaid
+    expect.equal(mermaid.enabled, true, 'enabled')
+    expect.equal(mermaid.command, 'mmdc', 'command')
+    expect.is_nil(mermaid.puppeteer_config, 'puppeteer config')
+  end)
+
+  spec.it('keeps the diagram defaults the user leaves out', function()
+    local mermaid = config_store.setup({
+      diagrams = { mermaid = { puppeteer_config = '~/puppeteer.json' } },
+    }, {}).diagrams.mermaid
+    expect.equal(mermaid.command, 'mmdc', 'command')
+    expect.equal(mermaid.puppeteer_config, '~/puppeteer.json', 'puppeteer')
+  end)
+
+  spec.it('rejects diagram settings of the wrong type', function()
+    ---@type [table<string, any>, string][]
+    local cases = {
+      { { mermaid = true }, 'diagrams.mermaid' },
+      { { mermaid = { enabled = 'yes' } }, 'diagrams.mermaid.enabled' },
+      { { mermaid = { command = 1 } }, 'diagrams.mermaid.command' },
+      {
+        { mermaid = { puppeteer_config = false } },
+        'diagrams.mermaid.puppeteer_config',
+      },
+    }
+    for _, case in ipairs(cases) do
+      expect.fails(
+        function() config_store.setup(invalid_config { diagrams = case[1] }, {}) end,
+        vim.pesc(case[2]),
+        case[2]
+      )
+    end
+  end)
+
   spec.it('keeps the previous config when validation fails', function()
     local valid_config = config_store.setup(
       { renderer = RENDERER_ENUM.TOILET },
