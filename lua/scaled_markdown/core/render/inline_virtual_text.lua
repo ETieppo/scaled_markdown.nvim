@@ -8,10 +8,19 @@ local inline_virtual_text = {}
 ---@param col integer
 ---@param text string
 ---@param highlight_group string
-function inline_virtual_text.add(writer, row, col, text, highlight_group)
+---@param priority? integer
+function inline_virtual_text.add(
+  writer,
+  row,
+  col,
+  text,
+  highlight_group,
+  priority
+)
   writer.set_extmark(row, col, {
     virt_text = { { text, highlight_group } },
     virt_text_pos = INLINE_POSITION,
+    priority = priority,
   })
 end
 

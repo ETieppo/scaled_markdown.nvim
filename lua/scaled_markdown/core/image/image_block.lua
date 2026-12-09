@@ -122,6 +122,12 @@ function image_block.render(context_dto, block)
   end
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   writer.drop_inline_text(block.row, wrapper.start_col, wrapper.end_col)
+  image_placement_registry.drop_inline(
+    context_dto.buf,
+    block.row,
+    wrapper.start_col,
+    wrapper.end_col
+  )
   if wraps then
     writer.set_extmark(
       block.row,

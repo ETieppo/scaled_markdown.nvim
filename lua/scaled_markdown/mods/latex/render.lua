@@ -6,6 +6,8 @@ local latex_block_dto_builder =
 local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
 local latex_failed_source =
   require 'scaled_markdown.mods.latex.latex_failed_source'
+local latex_inline_picture =
+  require 'scaled_markdown.mods.latex.latex_inline_picture'
 local latex_picture = require 'scaled_markdown.mods.latex.latex_picture'
 local latex_text_chunks = require 'scaled_markdown.mods.latex.latex_text_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
@@ -59,7 +61,14 @@ end
 ---@param latex_block_dto LatexBlockProps
 ---@param context_dto LatexContextProps
 local function render_linear(latex_block_dto, context_dto)
-  if is_any_row_revealed(latex_block_dto, context_dto.writer) then return end
+  local writer = context_dto.writer
+  if
+    is_any_row_revealed(latex_block_dto, writer)
+    or is_any_row_revealed(latex_block_dto, writer.until_edited or writer)
+  then
+    return
+  end
+  if latex_inline_picture.render(latex_block_dto, context_dto) then return end
   conceal_source_rows(latex_block_dto, context_dto.writer)
   write_inline_chunks(
     latex_block_dto.anchor_row,

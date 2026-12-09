@@ -1,6 +1,8 @@
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
+local inline_picture_wrap =
+  require 'scaled_markdown.core.image.inline_picture_wrap'
 local picture_block_cursor =
   require 'scaled_markdown.core.window.picture_block_cursor'
 local picture_keys = require 'scaled_markdown.core.image.picture_keys'
@@ -62,6 +64,7 @@ function picture_lifecycle.release(buf)
     picture_block_cursor.release(win)
   end
   picture_keys.release(buf)
+  inline_picture_wrap.release(buf)
   picture_pan.release(buf)
   picture_zoom.release(buf)
   picture_scroll.release(buf)

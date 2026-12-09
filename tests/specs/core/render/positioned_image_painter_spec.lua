@@ -420,6 +420,108 @@ spec.describe('positioned image painter', function()
     expect.equal(#clears, 1, 'cleared once')
   end)
 
+  spec.it('places an inline image left of the text it hides', function()
+    local buf = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, { 'a **b** $x$ c' })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    vim.wo.conceallevel = 2
+    local namespace_id = vim.api.nvim_create_namespace 'inline_image'
+    for _, start_col in ipairs { 2, 5 } do
+      vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, start_col, {
+        end_col = start_col + 2,
+        conceal = '',
+      })
+    end
+    vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, 8, {
+      virt_text = { { '#' } },
+      virt_text_pos = 'inline',
+    })
+    image_placement_registry.add(buf, {
+      row = 0,
+      col = 8,
+      is_inline = true,
+      image_id = graphics_image_registry.register_positioned(PAYLOAD, 1, 1),
+    })
+    local placements = screen_image_geometry.collect()
+    expect.equal(#placements, 1, 'placements')
+    expect.equal(placements[1].screen_col, 5, 'column')
+  end)
+
+  spec.it('places an inline image after other text on its column', function()
+    local buf = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, { 'ab$x$ c' })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    vim.wo.conceallevel = 2
+    vim.treesitter.stop(buf)
+    local namespace_id = vim.api.nvim_create_namespace 'inline_image'
+    vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, 2, {
+      virt_text = { { '###' } },
+      virt_text_pos = 'inline',
+      priority = 65535,
+    })
+    vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, 2, {
+      virt_text = { { '.....' } },
+      virt_text_pos = 'inline',
+    })
+    vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, 2, {
+      end_col = 5,
+      conceal = '',
+    })
+    image_placement_registry.add(buf, {
+      row = 0,
+      col = 2,
+      is_inline = true,
+      image_id = graphics_image_registry.register_positioned(PAYLOAD, 3, 1),
+    })
+    vim.cmd.redraw()
+    local placement = screen_image_geometry.collect()[1]
+    ---@type string[]
+    local cells = {}
+    for col = placement.screen_col - 1, placement.screen_col + 3 do
+      cells[#cells + 1] = vim.fn.screenstring(placement.screen_row, col)
+    end
+    expect.equal(table.concat(cells), '.### ', 'cells under the image')
+  end)
+
+  spec.it('counts hidden text on the screen row it wraps to', function()
+    local buf = vim.api.nvim_get_current_buf()
+    local width = vim.api.nvim_win_get_width(0)
+    local first_col = width - 3
+    local second_col = first_col + #'$x$ and '
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, {
+      ('a'):rep(first_col) .. '$x$ and $y$ end',
+    })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    vim.wo.wrap = true
+    vim.wo.conceallevel = 2
+    vim.treesitter.stop(buf)
+    local namespace_id = vim.api.nvim_create_namespace 'inline_image'
+    for _, col in ipairs { first_col, second_col } do
+      vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, col, {
+        end_col = col + 3,
+        conceal = '',
+      })
+      vim.api.nvim_buf_set_extmark(buf, namespace_id, 0, col, {
+        virt_text = { { '###' } },
+        virt_text_pos = 'inline',
+      })
+    end
+    image_placement_registry.add(buf, {
+      row = 0,
+      col = second_col,
+      is_inline = true,
+      image_id = graphics_image_registry.register_positioned(PAYLOAD, 3, 1),
+    })
+    vim.cmd.redraw()
+    local placement = screen_image_geometry.collect()[1]
+    ---@type string[]
+    local cells = {}
+    for col = placement.screen_col - 1, placement.screen_col + 3 do
+      cells[#cells + 1] = vim.fn.screenstring(placement.screen_row, col)
+    end
+    expect.equal(table.concat(cells), ' ### ', 'cells under the image')
+  end)
+
   spec.it('sends only the images whose cells were overwritten', function()
     local sent = capture_terminal_output()
     stub.replace(terminal_capability, 'protocol', function() return 'sixel' end)

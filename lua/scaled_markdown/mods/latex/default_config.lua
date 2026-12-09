@@ -19,6 +19,7 @@ local LATEX_SPACING_SYMBOLS =
 local DEFAULT_LATEX_CONFIG = {
   renderer = LATEX_RENDERER_ENUM.AUTO,
   command = 'ratex-render',
+  baseline = 0.25,
   center_display_math = false,
   highlight_symbols = true,
   command_symbols = vim.tbl_extend(

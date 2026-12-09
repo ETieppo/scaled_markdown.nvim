@@ -6,3 +6,4 @@
 ---@field command_symbols table<string, string>
 ---@field renderer LatexRendererEnum
 ---@field command string
+---@field baseline number

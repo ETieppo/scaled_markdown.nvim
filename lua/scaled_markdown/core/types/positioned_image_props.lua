@@ -26,6 +26,7 @@
 ---@field is_window_anchored? boolean
 ---@field image_id integer
 ---@field row_offset? integer
+---@field is_inline? boolean
 ---@field hides_source? boolean
 ---@field hidden_from_row? integer
 ---@field hidden_until_row? integer
