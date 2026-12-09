@@ -10,6 +10,8 @@ local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local fenced_block_renderer =
   require 'scaled_markdown.core.render.fenced_block_renderer'
+local inline_span_reader =
+  require 'scaled_markdown.core.render.inline_span_reader'
 local line_prefix_decorator =
   require 'scaled_markdown.core.render.line_prefix_decorator'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
@@ -139,6 +141,8 @@ function render_pipeline.render(buf)
     base_context_dto.line_at,
     build_mod_context
   )
+  base_context_dto.inline_spans =
+    inline_span_reader.new(mod_registry.list(), build_mod_context)
   base_context_dto.render_fenced_block =
     fenced_block_renderer.new(mod_registry.list(), build_mod_context)
   for _, registered_mod in ipairs(mod_registry.list()) do
