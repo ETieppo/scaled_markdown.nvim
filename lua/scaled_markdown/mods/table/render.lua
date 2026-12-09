@@ -3,6 +3,8 @@ local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
+local table_cell_builder =
+  require 'scaled_markdown.mods.table.table_cell_builder'
 local table_column_fitter =
   require 'scaled_markdown.mods.table.table_column_fitter'
 local TABLE_ROW_KIND_ENUM =
@@ -176,11 +178,13 @@ function table_render.render(capture_dto, mod_context_dto)
     context_dto.text_area_width,
     mod_config
   ) - capture_dto.start_col
+  local resolve_limits = table_pictures.limits(context_dto, capture_dto)
   local table_dto = table_dto_builder.build(
     capture_dto,
     context_dto.buf,
     mod_config.min_column_width,
-    table_pictures.loader(context_dto, capture_dto)
+    table_pictures.loader(context_dto, resolve_limits),
+    table_cell_builder.new(context_dto, resolve_limits)
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
   local column_widths = table_column_fitter.fit(

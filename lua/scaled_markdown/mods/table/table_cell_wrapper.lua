@@ -15,8 +15,11 @@ local function flatten_characters(cell_dto)
   local characters = {}
   for _, segment in ipairs(cell_dto.segments) do
     for _, character in ipairs(utf8_text.split_characters(segment.text)) do
-      characters[#characters + 1] =
-        { text = character, is_code = segment.is_code }
+      characters[#characters + 1] = {
+        text = character,
+        is_code = segment.is_code,
+        highlight = segment.highlight,
+      }
     end
   end
   return characters
@@ -25,12 +28,18 @@ end
 ---@param segments TableCellSegmentProps[]
 ---@param text string
 ---@param is_code boolean
-local function append_character(segments, text, is_code)
+---@param highlight? string
+local function append_character(segments, text, is_code, highlight)
   local last_segment = segments[#segments]
-  if last_segment and last_segment.is_code == is_code then
+  if
+    last_segment
+    and last_segment.is_code == is_code
+    and last_segment.highlight == highlight
+  then
     last_segment.text = last_segment.text .. text
   else
-    segments[#segments + 1] = { text = text, is_code = is_code }
+    segments[#segments + 1] =
+      { text = text, is_code = is_code, highlight = highlight }
   end
 end
 
@@ -56,8 +65,13 @@ local function rebuild_line(line, characters, position)
   local segments = {}
   for _, character in ipairs(utf8_text.split_characters(line)) do
     if character == WORD_SEPARATOR then
-      local is_code = characters[position] and characters[position].is_code
-      append_character(segments, character, is_code == true)
+      local separator = characters[position]
+      append_character(
+        segments,
+        character,
+        separator ~= nil and separator.is_code,
+        separator and separator.highlight
+      )
       position = skip_whitespace(characters, position)
     else
       position = skip_whitespace(characters, position)
@@ -65,7 +79,8 @@ local function rebuild_line(line, characters, position)
       append_character(
         segments,
         character,
-        source_character and source_character.is_code or false
+        source_character and source_character.is_code or false,
+        source_character and source_character.highlight
       )
       position = position + 1
     end

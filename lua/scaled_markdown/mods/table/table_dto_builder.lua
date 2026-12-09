@@ -41,8 +41,9 @@ end
 ---@param row_kind TableRowKindEnum
 ---@param buf integer
 ---@param load_picture TablePictureLoaderProps
+---@param build_cell TableCellBuilderProps
 ---@return TableRowProps
-local function collect_row(row_node, row_kind, buf, load_picture)
+local function collect_row(row_node, row_kind, buf, load_picture, build_cell)
   ---@type TableRowProps
   local row_dto =
     { row = (row_node:range()), kind = row_kind, cells = {}, alignments = {} }
@@ -50,11 +51,16 @@ local function collect_row(row_node, row_kind, buf, load_picture)
     if child:type() == CELL_NODE_TYPE then
       local text = utf8_text.trim(vim.treesitter.get_node_text(child, buf))
       local picture, is_hidden = load_picture(text)
+      ---@type TableCellProps
+      local cell_dto
       if picture or is_hidden then
-        text = PICTURE_FILL:rep(picture and picture.columns or 0)
+        cell_dto = table_cell_parser.parse(
+          PICTURE_FILL:rep(picture and picture.columns or 0)
+        )
+        cell_dto.picture = picture
+      else
+        cell_dto = build_cell(text)
       end
-      local cell_dto = table_cell_parser.parse(text)
-      cell_dto.picture = picture
       local _, start_col, _, end_col = child:range()
       cell_dto.start_col, cell_dto.end_col = start_col, end_col
       row_dto.cells[#row_dto.cells + 1] = cell_dto
@@ -107,12 +113,14 @@ end
 ---@param buf integer
 ---@param min_column_width integer
 ---@param load_picture? TablePictureLoaderProps
+---@param build_cell? TableCellBuilderProps
 ---@return TableProps
 function table_dto_builder.build(
   capture_dto,
   buf,
   min_column_width,
-  load_picture
+  load_picture,
+  build_cell
 )
   ---@type TableRowProps[]
   local row_dtos = {}
@@ -122,8 +130,13 @@ function table_dto_builder.build(
   for child in capture_dto.node:iter_children() do
     local row_kind = ROW_KIND_BY_NODE_TYPE[child:type()]
     if row_kind then
-      local row_dto =
-        collect_row(child, row_kind, buf, load_picture or load_no_picture)
+      local row_dto = collect_row(
+        child,
+        row_kind,
+        buf,
+        load_picture or load_no_picture,
+        build_cell or table_cell_parser.parse
+      )
       row_dtos[#row_dtos + 1] = row_dto
       if row_kind == TABLE_ROW_KIND_ENUM.DELIMITER then
         alignments = row_dto.alignments
