@@ -4,6 +4,7 @@ local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
 local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
+local inline_text = require 'scaled_markdown.mods.heading.inline_text'
 local icon_column = require 'scaled_markdown.mods.heading.icon_column'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local level_config = require 'scaled_markdown.mods.heading.level_config'
@@ -211,11 +212,22 @@ end
 ---@param heading_dto HeadingProps
 ---@param head_props HeadProps
 ---@param available_width integer
+---@param context_dto HeadingContextProps
 ---@return TextArtProps?
-local function request_art(heading_dto, head_props, available_width)
+local function request_art(
+  heading_dto,
+  head_props,
+  available_width,
+  context_dto
+)
+  local style_by_renderer = style_resolver.resolve(head_props)
+  local source_text = heading_dto.text
+  local spans = context_dto.inline_spans(source_text)
+  heading_dto.text = inline_text.to_plain(source_text, spans)
+  inline_text.add_pictures(source_text, spans, style_by_renderer)
   return text_art_service.request(
     heading_dto.text,
-    style_resolver.resolve(head_props),
+    style_by_renderer,
     available_width
   )
 end
@@ -237,7 +249,7 @@ function heading_render.render(capture_dto, mod_context_dto)
       - icon_column.measure(style_props)
   )
   local text_art_dto = recall_revealed_art(heading_dto, context_dto)
-    or request_art(heading_dto, head_props, available_width)
+    or request_art(heading_dto, head_props, available_width, context_dto)
   if text_art_dto then
     art_store.remember(context_dto.buf, heading_dto.row, text_art_dto)
     render_text_art(heading_dto, text_art_dto, head_props, context_dto)
