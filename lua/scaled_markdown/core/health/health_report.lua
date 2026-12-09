@@ -4,6 +4,7 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -145,6 +146,16 @@ local function report_pictures()
   )
 end
 
+local function report_mods()
+  for _, registered_mod in ipairs(mod_registry.list()) do
+    local mod_props = registered_mod.props
+    local mod_config = config_store.get_mod_config(mod_props.name)
+    if mod_props.check_health and mod_config.enabled ~= false then
+      mod_props.check_health(mod_config)
+    end
+  end
+end
+
 function health_report.run()
   vim.health.start 'scaled_markdown'
   report_neovim_version()
@@ -152,6 +163,7 @@ function health_report.run()
   report_renderers()
   report_terminal()
   report_pictures()
+  report_mods()
 end
 
 return health_report

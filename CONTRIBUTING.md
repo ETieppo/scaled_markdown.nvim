@@ -78,6 +78,7 @@ Each mod exports a `ModProps` table from its `init.lua`:
 ---@field highlights? HighlightDefinitionsProps|(fun(): HighlightDefinitionsProps)
 ---@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
+---@field check_health? fun(mod_config: ModConfigProps)
 ```
 
 The kernel registers the mod, runs its tree-sitter `query` against the buffer, and calls `render` once per capture with a `RenderContextProps` that carries the buffer, window, extmark writer, text area width and the mod's own resolved config (`mod_config`). The user configures a mod under a key equal to its `name`, and `enabled = false` turns it off.

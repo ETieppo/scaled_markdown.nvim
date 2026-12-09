@@ -48,6 +48,12 @@ local function validate_mod_props(mod_props)
     'function',
     true
   )
+  vim.validate(
+    'mod_props.check_health',
+    mod_props.check_health,
+    'function',
+    true
+  )
 end
 
 ---@param mod_props ModProps
