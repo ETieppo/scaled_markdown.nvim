@@ -4,6 +4,8 @@ local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local diagram_languages =
+  require 'scaled_markdown.core.diagram.diagram_languages'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
@@ -28,6 +30,15 @@ local VIDEO_READER_FOUND_FORMAT = "video reader '%s' found"
 local VIDEO_READER_MISSING_FORMAT =
   "video reader '%s' not found: videos show their label"
 local VIDEO_READER_ADVICE = 'Install ffmpeg, or set images.ffmpeg'
+local DIAGRAMS_OFF_FORMAT =
+  '%s diagrams turned off (diagrams.%s.enabled = false)'
+local DIAGRAM_RENDERER_FOUND_FORMAT = "%s diagram renderer '%%s' found"
+local DIAGRAM_RENDERER_MISSING_FORMAT =
+  "%s diagram renderer '%%s' not found: %s blocks show their source"
+---@type table<string, string>
+local DIAGRAM_RENDERER_ADVICE_BY_LANGUAGE = {
+  mermaid = 'Install mermaid-cli (npm install -g @mermaid-js/mermaid-cli), or set diagrams.mermaid.command',
+}
 
 ---@type string[]
 local REQUIRED_PARSERS = { 'markdown', 'markdown_inline' }
@@ -146,6 +157,23 @@ local function report_mods()
   end
 end
 
+local function report_diagrams()
+  local diagrams = config_store.get().diagrams or {}
+  for _, language in ipairs(diagram_languages.names()) do
+    local diagram = diagrams[language] or {}
+    if diagram.enabled == false then
+      vim.health.info(DIAGRAMS_OFF_FORMAT:format(language, language))
+    elseif diagram.command then
+      executable_health.report(
+        diagram.command,
+        DIAGRAM_RENDERER_FOUND_FORMAT:format(language),
+        DIAGRAM_RENDERER_MISSING_FORMAT:format(language, language),
+        DIAGRAM_RENDERER_ADVICE_BY_LANGUAGE[language]
+      )
+    end
+  end
+end
+
 function health_report.run()
   vim.health.start 'scaled_markdown'
   report_neovim_version()
@@ -153,6 +181,7 @@ function health_report.run()
   report_renderers()
   report_terminal()
   report_pictures()
+  report_diagrams()
   report_mods()
 end
 

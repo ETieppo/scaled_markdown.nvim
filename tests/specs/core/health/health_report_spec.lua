@@ -147,4 +147,36 @@ spec.describe('health_report', function()
     expect.matches(run_health(), MOD_HEALTH_MESSAGE, 'mod section')
     expect.equal(#checked_configs, 1, 'only the enabled mod')
   end)
+
+  spec.it('says whether the mermaid renderer was found', function()
+    plugin_session.start {
+      renderer = 'plain',
+      diagrams = { mermaid = { command = vim.v.progpath } },
+    }
+    expect.matches(
+      run_health(),
+      ("mermaid diagram renderer '%s' found"):format(vim.pesc(vim.v.progpath)),
+      'renderer found'
+    )
+    vim.cmd 'tabclose'
+    plugin_session.start {
+      renderer = 'plain',
+      diagrams = { mermaid = { command = MISSING_COMMAND } },
+    }
+    local report = run_health()
+    expect.matches(
+      report,
+      ("mermaid diagram renderer '%s' not found"):format(
+        vim.pesc(MISSING_COMMAND)
+      ),
+      'renderer missing'
+    )
+    expect.matches(report, 'mermaid%-cli', 'advice')
+    vim.cmd 'tabclose'
+    plugin_session.start {
+      renderer = 'plain',
+      diagrams = { mermaid = { enabled = false } },
+    }
+    expect.matches(run_health(), 'mermaid diagrams turned off', 'turned off')
+  end)
 end)
