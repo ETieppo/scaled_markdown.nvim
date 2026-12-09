@@ -1,3 +1,4 @@
+local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local DELIMITER_NODE_TYPE = 'latex_span_delimiter'
@@ -8,6 +9,7 @@ local EDGE_WHITESPACE_PATTERN = '^%s'
 local TRAILING_WHITESPACE_PATTERN = '%s$'
 local DIGIT_PATTERN = '^%d$'
 local LINE_PREFIX_ONLY_PATTERN = '^[%s>]*$'
+local CODE_MATH_PATTERN = '^`(.*)`$'
 
 ---@class latex_block_dto_builder
 local latex_block_dto_builder = {}
@@ -102,13 +104,20 @@ end
 
 ---@param capture_dto CaptureProps
 ---@param line_at fun(row: integer): string
----@return boolean
-local function is_standalone(capture_dto, line_at)
+---@return boolean is_standalone
+---@return string? marker_prefix
+local function resolve_standalone(capture_dto, line_at)
   local text_before =
     line_at(capture_dto.start_row):sub(1, capture_dto.start_col)
   local text_after = line_at(capture_dto.end_row):sub(capture_dto.end_col + 1)
-  return text_before:match(LINE_PREFIX_ONLY_PATTERN) ~= nil
-    and utf8_text.is_blank(text_after)
+  if
+    image_prefix.measure(text_before) ~= #text_before
+    or not utf8_text.is_blank(text_after)
+  then
+    return false, nil
+  end
+  if text_before:match(LINE_PREFIX_ONLY_PATTERN) then return true, nil end
+  return true, text_before
 end
 
 ---@param capture_dto CaptureProps
@@ -124,14 +133,17 @@ function latex_block_dto_builder.build(capture_dto, line_at)
   local joined_text = join_row_slices(row_slices, line_at)
   local source =
     joined_text:sub(opening_width + 1, #joined_text - closing_width)
+  if not is_display then source = source:match(CODE_MATH_PATTERN) or source end
   if not is_display and not is_inline_math(source, capture_dto, line_at) then
     return nil
   end
   local anchor_row, anchor_col =
     resolve_anchor(row_slices, opening_width, line_at)
+  local is_standalone, marker_prefix = resolve_standalone(capture_dto, line_at)
   return {
     is_display = is_display,
-    is_standalone = is_standalone(capture_dto, line_at),
+    is_standalone = is_standalone,
+    marker_prefix = marker_prefix,
     source = source,
     row_slices = row_slices,
     anchor_row = anchor_row,

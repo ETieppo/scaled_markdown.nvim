@@ -3,6 +3,7 @@ local LATEX_SYMBOL_CLASS_ENUM =
 
 ---@class LatexHighlightGroupsProps
 ---@field MATH string
+---@field ERROR string
 ---@field BY_SYMBOL_CLASS table<LatexSymbolClassEnum, string>
 
 ---@class LatexHighlightProps
@@ -52,12 +53,14 @@ local SYMBOL_HIGHLIGHTS = {
 ---@type LatexHighlightGroupsProps
 local LATEX_HIGHLIGHT_GROUPS = {
   MATH = 'ScaledMarkdownLatex',
+  ERROR = 'ScaledMarkdownLatexError',
   BY_SYMBOL_CLASS = {},
 }
 
 ---@type HighlightDefinitionsProps
 local LATEX_HIGHLIGHT_DEFINITIONS = {
   [LATEX_HIGHLIGHT_GROUPS.MATH] = { link = '@markup.math' },
+  [LATEX_HIGHLIGHT_GROUPS.ERROR] = { link = 'DiagnosticError' },
 }
 
 for symbol_class, symbol_highlight in pairs(SYMBOL_HIGHLIGHTS) do

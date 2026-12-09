@@ -1,8 +1,10 @@
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
+local latex_picture = require 'scaled_markdown.mods.latex.latex_picture'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
+local stub = require 'harness.stub'
 
 local MOD_NAME = 'latex'
 local QUOTE_MOD_NAME = 'quote'
@@ -23,6 +25,7 @@ local DISPLAY_CONCEALED_ROWS = { 0, 1, 2 }
 local QUOTED_DISPLAY_LINES = { '> [!NOTE]', '> $$', '> x^2', '> $$' }
 local QUOTED_TEXT = 'x²'
 local QUOTE_PREFIX_WIDTH = 2
+local ERROR_GROUP = 'ScaledMarkdownLatexError'
 
 ---@param buf integer
 ---@return ExtmarkEntryProps
@@ -238,5 +241,96 @@ spec.describe('latex render', function()
   spec.it('ignores unclosed math', function()
     local buf = plugin_session.render_only(MOD_NAME, { 'cost $5 only' })
     expect.deep_equal(extmark_reader.list(buf), {}, 'no extmarks')
+  end)
+
+  spec.it('reads math written between backticks without them', function()
+    local buf = plugin_session.render_only(MOD_NAME, { 'so $`x^2`$ holds' })
+    local math_text = find_math_text(buf) --[[@as ExtmarkEntryProps]]
+    expect.equal(
+      extmark_reader.virt_text_string(math_text.details),
+      'x²',
+      'text'
+    )
+  end)
+
+  spec.describe('with pictures', function()
+    ---@param outcome GeneratedBlockOutcomeEnum?
+    ---@return CallArgumentsProps[]
+    local function answer(outcome)
+      local calls = {}
+      stub.replace(latex_picture, 'render', function(...)
+        calls[#calls + 1] = { ... }
+        return outcome
+      end)
+      return calls
+    end
+
+    spec.it('renders nothing else for a block drawn as a picture', function()
+      answer 'drawn'
+      local buf = plugin_session.render_only(MOD_NAME, DISPLAY_LINES)
+      expect.deep_equal(extmark_reader.list(buf), {}, 'no extmarks')
+    end)
+
+    spec.it('shows the source of a failed block in the error color', function()
+      answer 'failed'
+      local buf = plugin_session.render_only(MOD_NAME, DISPLAY_LINES)
+      expect.deep_equal(concealed_rows(buf), {}, 'nothing concealed')
+      local errors = extmark_reader.find_all(
+        buf,
+        extmark_predicates.with_highlight(ERROR_GROUP)
+      )
+      expect.equal(#errors, #DISPLAY_LINES, 'error rows')
+      for index, entry in ipairs(errors) do
+        expect.equal(entry.row, index - 1, 'row')
+        expect.equal(entry.col, 0, 'start')
+        expect.equal(
+          entry.details.end_col,
+          #DISPLAY_LINES[index],
+          'end of the row'
+        )
+      end
+    end)
+
+    spec.it('draws text while a picture is not ready', function()
+      for _, outcome in ipairs { 'pending', 'unavailable', 'edited' } do
+        answer(outcome)
+        local buf = plugin_session.render_only(MOD_NAME, DISPLAY_LINES)
+        expect.deep_equal(math_lines_by_row(buf), DISPLAY_BOX_LINES, outcome)
+      end
+    end)
+
+    spec.it('draws a formula that is all of a list item', function()
+      for _, line in ipairs { '- $$x = 1$$', '1. $x = 1$', '- [ ] $x$' } do
+        local calls = answer 'drawn'
+        plugin_session.render_only(MOD_NAME, { line })
+        expect.at_least(#calls, 1, line)
+        ---@type LatexBlockProps
+        local block = calls[#calls][1]
+        expect.equal(block.marker_prefix, line:match '^[^$]*', 'marker')
+      end
+    end)
+
+    spec.it('names no marker for a formula with only a quote before', function()
+      local calls = answer 'drawn'
+      plugin_session.render_only(MOD_NAME, { '> $$x$$' })
+      ---@type LatexBlockProps
+      local block = calls[1][1]
+      expect.is_nil(block.marker_prefix, 'marker')
+    end)
+
+    spec.it('keeps a formula after other text in its line as text', function()
+      local calls = answer 'drawn'
+      plugin_session.render_only(MOD_NAME, { '## $E = mc^2$' })
+      plugin_session.render_only(MOD_NAME, { '| $x$ |' })
+      expect.equal(#calls, 0, 'picture requests')
+    end)
+
+    spec.it('keeps math inside a sentence as text', function()
+      local calls = answer 'drawn'
+      local math_text =
+        find_math_text(plugin_session.render_only(MOD_NAME, { INLINE_LINE }))
+      expect.truthy(math_text, 'text')
+      expect.equal(#calls, 0, 'picture requests')
+    end)
   end)
 end)
