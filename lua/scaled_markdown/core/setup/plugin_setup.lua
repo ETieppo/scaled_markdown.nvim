@@ -13,6 +13,7 @@ local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
+local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local synchronized_frame =
   require 'scaled_markdown.core.terminal.synchronized_frame'
 local terminal_capability =
@@ -45,7 +46,8 @@ local function refresh_on_terminal_change()
   end
 end
 
-local function release_terminal_resources()
+local function release_resources()
+  process_runner.stop_all()
   synchronized_frame.wait_until_shown()
   art_cache.clear()
   image_file_watcher.reset()
@@ -83,7 +85,7 @@ function plugin_setup.run(user_config, mod_props_list)
       art_cache.clear()
       highlight_setup.apply()
     end,
-    on_exit = release_terminal_resources,
+    on_exit = release_resources,
     on_terminal_changed = refresh_on_terminal_change,
     on_layout_changed = positioned_image_painter.request_repaint,
   }
