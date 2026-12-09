@@ -3,6 +3,8 @@ local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local code_block_dto_builder =
   require 'scaled_markdown.mods.code_block.code_block_dto_builder'
+local fenced_block_dto_builder =
+  require 'scaled_markdown.mods.code_block.fenced_block_dto_builder'
 local language_config =
   require 'scaled_markdown.mods.code_block.language_config'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
@@ -233,6 +235,11 @@ function code_block_render.render(capture_dto, mod_context_dto)
   ---@type CodeBlockContextProps
   local context_dto =
     vim.tbl_extend('force', mod_context_dto, { mod_config = language_props })
+  local fenced_block_dto =
+    fenced_block_dto_builder.build(code_block_dto, context_dto.line_at)
+  if fenced_block_dto and context_dto.render_fenced_block(fenced_block_dto) then
+    return
+  end
   local box_width = resolve_box_width(code_block_dto, context_dto)
   local first_row = code_block_dto.opening_fence_row
     or code_block_dto.first_content_row

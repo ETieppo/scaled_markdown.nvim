@@ -8,6 +8,8 @@ local html_centered_text =
   require 'scaled_markdown.core.html.html_centered_text'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local fenced_block_renderer =
+  require 'scaled_markdown.core.render.fenced_block_renderer'
 local line_prefix_decorator =
   require 'scaled_markdown.core.render.line_prefix_decorator'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
@@ -127,16 +129,18 @@ function render_pipeline.render(buf)
     reveal_range.collect_edited_rows(win)
   )
   local base_context_dto = render_context_builder.build(buf, win, writer)
+  ---@param mod_config ModConfigProps
+  ---@return RenderContextProps<ModConfigProps>
+  local function build_mod_context(mod_config)
+    return render_context_builder.with_mod_config(base_context_dto, mod_config)
+  end
   base_context_dto.decorate_line_prefix = line_prefix_decorator.new(
     mod_registry.list(),
     base_context_dto.line_at,
-    function(mod_config)
-      return render_context_builder.with_mod_config(
-        base_context_dto,
-        mod_config
-      )
-    end
+    build_mod_context
   )
+  base_context_dto.render_fenced_block =
+    fenced_block_renderer.new(mod_registry.list(), build_mod_context)
   for _, registered_mod in ipairs(mod_registry.list()) do
     render_mod(
       registered_mod,

@@ -1,0 +1,11 @@
+---@meta
+
+---@class FencedBlockProps
+---@field language? string
+---@field first_row integer
+---@field last_row integer
+---@field first_content_row integer
+---@field last_content_row integer
+---@field prefix string
+---@field content_col fun(row: integer): integer
+---@field read_text fun(): string

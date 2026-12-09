@@ -78,6 +78,7 @@ Each mod exports a `ModProps` table from its `init.lua`:
 ---@field highlights? HighlightDefinitionsProps|(fun(): HighlightDefinitionsProps)
 ---@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
+---@field render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean
 ---@field check_health? fun(mod_config: ModConfigProps)
 ```
 

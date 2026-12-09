@@ -17,6 +17,7 @@ function render_context_builder.build(buf, win, writer)
       return vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''
     end,
     decorate_line_prefix = function() return {} end,
+    render_fenced_block = function() return false end,
   }
 end
 
@@ -34,6 +35,7 @@ function render_context_builder.with_mod_config(
     text_area_width = base_context_dto.text_area_width,
     line_at = base_context_dto.line_at,
     decorate_line_prefix = base_context_dto.decorate_line_prefix,
+    render_fenced_block = base_context_dto.render_fenced_block,
     mod_config = mod_config,
   }
 end
