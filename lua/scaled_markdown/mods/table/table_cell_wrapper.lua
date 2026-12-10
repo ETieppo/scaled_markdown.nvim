@@ -1,3 +1,5 @@
+local table_cell_segments =
+  require 'scaled_markdown.mods.table.table_cell_segments'
 local text_word_wrapper =
   require 'scaled_markdown.core.layout.text_word_wrapper'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -25,24 +27,6 @@ local function flatten_characters(cell_dto)
   return characters
 end
 
----@param segments TableCellSegmentProps[]
----@param text string
----@param is_code boolean
----@param highlight? string
-local function append_character(segments, text, is_code, highlight)
-  local last_segment = segments[#segments]
-  if
-    last_segment
-    and last_segment.is_code == is_code
-    and last_segment.highlight == highlight
-  then
-    last_segment.text = last_segment.text .. text
-  else
-    segments[#segments + 1] =
-      { text = text, is_code = is_code, highlight = highlight }
-  end
-end
-
 ---@param characters TableCellSegmentProps[]
 ---@param position integer
 ---@return integer
@@ -66,7 +50,7 @@ local function rebuild_line(line, characters, position)
   for _, character in ipairs(utf8_text.split_characters(line)) do
     if character == WORD_SEPARATOR then
       local separator = characters[position]
-      append_character(
+      table_cell_segments.append(
         segments,
         character,
         separator ~= nil and separator.is_code,
@@ -76,7 +60,7 @@ local function rebuild_line(line, characters, position)
     else
       position = skip_whitespace(characters, position)
       local source_character = characters[position]
-      append_character(
+      table_cell_segments.append(
         segments,
         character,
         source_character and source_character.is_code or false,

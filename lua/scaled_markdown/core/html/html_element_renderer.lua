@@ -1,3 +1,5 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local HTML_TAG_KIND_ENUM =
@@ -24,7 +26,6 @@ local inline_virtual_text =
 ---@type string[]
 local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
 local IMAGE_SOURCE_ATTRIBUTE = 'src'
-local NORMAL_HIGHLIGHT = 'Normal'
 
 ---@class html_element_renderer
 local html_element_renderer = {}
@@ -54,13 +55,7 @@ end
 ---@param tag HtmlTagProps
 local function hide_tag(state, tag)
   state.hidden_tags[#state.hidden_tags + 1] = tag
-  concealed_range.hide(
-    state.writer,
-    tag.start_row,
-    tag.start_col,
-    tag.end_row,
-    tag.end_col
-  )
+  concealed_range.hide_range(state.writer, tag)
 end
 
 ---@param state HtmlRenderStateProps
@@ -99,12 +94,9 @@ local function render_comment(state, tag)
     hide_tag(state, tag)
     return
   end
-  highlighted_range.apply(
+  highlighted_range.apply_range(
     state.writer,
-    tag.start_row,
-    tag.start_col,
-    tag.end_row,
-    tag.end_col,
+    tag,
     highlight_override.group(html_highlight.GROUPS.COMMENT, state.mod_config)
   )
 end
@@ -121,16 +113,14 @@ local function render_tag(state, tag)
   end
   if html_picture_tag.is_picture(tag) then
     if draw_picture(state, tag) then return end
-    local image_style = html_element_config.resolve(
-      state.mod_config,
-      html_element_config.IMAGE_ELEMENT
-    )
+    local picture_style =
+      html_element_config.resolve(state.mod_config, tag.name)
     add_anchored_text(
       state,
       tag.start_row,
       tag.start_col,
-      (image_style.icon or '') .. resolve_image_label(tag),
-      highlight_override.group(html_highlight.GROUPS.ICON, image_style)
+      (picture_style.icon or '') .. resolve_image_label(tag),
+      highlight_override.group(html_highlight.GROUPS.ICON, picture_style)
     )
   end
   hide_tag(state, tag)
@@ -152,7 +142,7 @@ local function resolve_content_group(style)
     return highlight_override.group(style.highlight, style)
   end
   if style.fg or style.bg then
-    return highlight_override.group(NORMAL_HIGHLIGHT, style)
+    return highlight_override.group(CORE_CONSTANTS.NORMAL_HIGHLIGHT, style)
   end
   return nil
 end
@@ -199,7 +189,7 @@ end
 local function render_element(state, element)
   if not has_content(element) then return end
   local style = html_element_config.resolve(state.mod_config, element.name)
-  if style.enabled == false then return end
+  if not config_toggle.is_enabled(style) then return end
   if style.icon and style.icon ~= '' then
     add_anchored_text(
       state,

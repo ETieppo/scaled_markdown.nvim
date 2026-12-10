@@ -3,19 +3,26 @@ local playback_icon_overlay =
   require 'scaled_markdown.core.image.playback_icon_overlay'
 local playback_icon_shape =
   require 'scaled_markdown.core.image.playback_icon_shape'
+local sixel_band_writer =
+  require 'scaled_markdown.core.terminal.sixel_band_writer'
 local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
 local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
 
 local FRAME_COLORS = 254
 local DISK_COLOR = FRAME_COLORS
 local GLYPH_COLOR = FRAME_COLORS + 1
-local PALETTE = ('#%d;2;6;7;9#%d;2;100;100;100'):format(DISK_COLOR, GLYPH_COLOR)
-local DISK_REGISTER = ('$#%d'):format(DISK_COLOR)
-local GLYPH_REGISTER = ('$#%d'):format(GLYPH_COLOR)
-local LAST_REGISTER_PATTERN = '.*(#%d+)'
-local BAND_END = '-'
-local BAND_HEIGHT = 6
-local LEFT_FORMAT = '!%d?'
+local PALETTE = sixel_encoder.define_color(
+  DISK_COLOR,
+  playback_icon_shape.DISK_RGB
+) .. sixel_encoder.define_color(GLYPH_COLOR, playback_icon_shape.GLYPH_RGB)
+local DISK_REGISTER = sixel_band_writer.CARRIAGE_RETURN
+  .. sixel_encoder.select_color(DISK_COLOR)
+local GLYPH_REGISTER = sixel_band_writer.CARRIAGE_RETURN
+  .. sixel_encoder.select_color(GLYPH_COLOR)
+local LAST_REGISTER_PATTERN = '.*('
+  .. vim.pesc(sixel_band_writer.COLOR_INTRODUCER)
+  .. '%d+)'
+local BAND_HEIGHT = sixel_band_writer.BAND_HEIGHT
 local THRESHOLD_SIZE = 4
 ---@type integer[][]
 local THRESHOLDS = {
@@ -51,16 +58,6 @@ local function classify(icon, opacity, diameter, x, y)
   return threshold < opacity * playback_icon_shape.DISK_OPACITY, false
 end
 
----@param left integer
----@param values integer[]
----@return string
-local function encode_run(left, values)
-  ---@type string[]
-  local parts = { LEFT_FORMAT:format(left) }
-  sixel_encoder.append_row(parts, values, #values)
-  return table.concat(parts)
-end
-
 ---@param icon PlaybackIcon
 ---@param opacity number
 ---@param placement IconPlacementProps
@@ -85,9 +82,9 @@ local function build_band(icon, opacity, placement, band)
     disk[x + 1], glyph[x + 1] = disk_bits, glyph_bits
   end
   return DISK_REGISTER
-    .. encode_run(placement.left, disk)
+    .. sixel_band_writer.encode_row(placement.left, disk)
     .. GLYPH_REGISTER
-    .. encode_run(placement.left, glyph)
+    .. sixel_band_writer.encode_row(placement.left, glyph)
 end
 
 ---@param payload string
@@ -103,14 +100,14 @@ local function insert(payload, header_end, icon, opacity, placement)
   local band = 0
   local register = ''
   while true do
-    local band_end = payload:find(BAND_END, position, true)
+    local band_end = payload:find(sixel_band_writer.NEXT_BAND, position, true)
     if not band_end then break end
     local content = payload:sub(position, band_end - 1)
     register = content:match(LAST_REGISTER_PATTERN) or register
     local drawn = build_band(icon, opacity, placement, band)
     parts[#parts + 1] = content
     parts[#parts + 1] = drawn and drawn .. register
-    parts[#parts + 1] = BAND_END
+    parts[#parts + 1] = sixel_band_writer.NEXT_BAND
     position = band_end + 1
     band = band + 1
   end

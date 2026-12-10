@@ -1,4 +1,5 @@
-local INLINE_POSITION = 'inline'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 
 ---@class VisibleLineProps
 ---@field text string
@@ -40,7 +41,7 @@ local function collect_changes(line, row, entries)
     if entry.row == row then
       if options.conceal_lines then return nil, {} end
       local position = options.virt_text_pos
-      if position == INLINE_POSITION then
+      if position == VIRTUAL_TEXT_POSITION_ENUM.INLINE then
         inserted_by_col[entry.col] = (inserted_by_col[entry.col] or '')
           .. join_text(entry)
       elseif options.virt_text then

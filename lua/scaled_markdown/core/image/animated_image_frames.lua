@@ -5,13 +5,14 @@ local conversion_warning =
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
 local MAX_FRAMES = 300
 local MAX_ANIMATION_PIXELS = 48 * 1000 * 1000
 local DEFAULT_DELAY_MS = 100
 local MIN_DECLARED_DELAY_CENTISECONDS = 2
-local FRAME_FILES = 'frame-%04d.six'
-local FRAME_FILE_PATTERN = '^frame%-%d+%.six$'
 local DELAYS_FILE = 'delays.txt'
 
 ---@class animated_image_frames
@@ -43,7 +44,9 @@ local function collect_animation(directory)
   ---@type string[]
   local frames = {}
   local total_bytes = 0
-  for _, path in ipairs(file_reader.list_sorted(directory, FRAME_FILE_PATTERN)) do
+  for _, path in
+    ipairs(numbered_files.list(frame_encoding.SIXEL_FRAME_FILES, directory))
+  do
     local frame = file_reader.read(path)
     if not frame then return nil end
     total_bytes = total_bytes + #frame
@@ -63,9 +66,7 @@ end
 ---@param props MotionEncodeProps
 ---@return string[]
 local function build_measure_command(props)
-  ---@type string[]
-  local command = { props.magick, 'identify' }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
+  local command = magick_limits.limited_command(props.magick, 'identify')
   vim.list_extend(
     command,
     { '-ping', '-format', '%W %H\n', animation_input(props) }
@@ -77,9 +78,7 @@ end
 ---@param directory string
 ---@return string[]
 local function build_animation_command(props, directory)
-  ---@type string[]
-  local command = { props.magick }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
+  local command = magick_limits.limited_command(props.magick)
   vim.list_extend(command, {
     '-background',
     props.background,
@@ -93,7 +92,10 @@ local function build_animation_command(props, directory)
     '-write',
     'info:' .. vim.fs.joinpath(directory, DELAYS_FILE),
     '+adjoin',
-    'sixel:' .. vim.fs.joinpath(directory, FRAME_FILES),
+    'sixel:' .. numbered_files.template_path(
+      frame_encoding.SIXEL_FRAME_FILES,
+      directory
+    ),
   })
   return command
 end
@@ -125,15 +127,14 @@ function animated_image_frames.encode(props, on_done)
       on_done(nil, nil)
       return
     end
-    local directory = vim.fn.tempname()
-    vim.fn.mkdir(directory, 'p')
+    local directory = temporary_directory.create()
     local command = build_animation_command(props, directory)
     conversion_process.run(command, function(result)
       local chunk = result.code == 0 and collect_animation(directory) or nil
       local failure = result.code ~= 0
           and conversion_warning.describe(command, result)
         or nil
-      vim.fn.delete(directory, 'rf')
+      temporary_directory.remove(directory)
       on_done(chunk, failure)
     end)
   end)

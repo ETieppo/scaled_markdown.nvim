@@ -1,5 +1,7 @@
 local GENERATED_BLOCK_OUTCOME_ENUM =
   require 'scaled_markdown.core.enums.generated_block_outcome_enum'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local latex_block_dto_builder =
   require 'scaled_markdown.mods.latex.latex_block_dto_builder'
@@ -11,9 +13,9 @@ local latex_inline_picture =
 local latex_picture = require 'scaled_markdown.mods.latex.latex_picture'
 local latex_text_chunks = require 'scaled_markdown.mods.latex.latex_text_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
-local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
-local INLINE_POSITION = 'inline'
 local TRAILING_WHITESPACE_PATTERN = '%s+$'
 
 ---@alias LatexContextProps RenderContextProps<LatexConfigProps>
@@ -54,7 +56,7 @@ end
 local function write_inline_chunks(row, col, chunks, writer)
   writer.set_extmark(row, col, {
     virt_text = chunks,
-    virt_text_pos = INLINE_POSITION,
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
   })
 end
 
@@ -99,10 +101,10 @@ end
 ---@param context_dto LatexContextProps
 ---@return integer
 local function resolve_left_width(latex_block_dto, box_width, context_dto)
-  local anchor_prefix = context_dto
-    .line_at(latex_block_dto.anchor_row)
-    :sub(1, latex_block_dto.anchor_col)
-  local left_width = utf8_text.display_width(anchor_prefix)
+  local left_width = node_width.measure_prefix_width(
+    context_dto.line_at(latex_block_dto.anchor_row),
+    latex_block_dto.anchor_col
+  )
   if
     not latex_block_dto.is_display
     or not context_dto.mod_config.center_display_math
@@ -111,24 +113,28 @@ local function resolve_left_width(latex_block_dto, box_width, context_dto)
   end
   return math.max(
     left_width,
-    math.floor(
-      (
-        node_width.resolve(context_dto.text_area_width, context_dto.mod_config)
-        - box_width
-      ) / 2
+    node_width.center(
+      node_width.resolve(context_dto.text_area_width, context_dto.mod_config),
+      box_width
     )
   )
 end
 
----@param line_count integer
----@return [string, string][][]
-local function build_blank_lines(line_count)
-  ---@type [string, string][][]
-  local blank_lines = {}
-  for line_index = 1, line_count do
-    blank_lines[line_index] = {}
-  end
-  return blank_lines
+---@param row_slice LatexRowSliceProps
+---@param left_width integer
+---@param text string
+---@param context_dto LatexContextProps
+---@return [string, string][]
+local function build_slice_chunks(row_slice, left_width, text, context_dto)
+  local prefix_width = node_width.measure_prefix_width(
+    context_dto.line_at(row_slice.row),
+    row_slice.start_col
+  )
+  return latex_text_chunks.build(
+    math.max(0, left_width - prefix_width),
+    text,
+    context_dto.mod_config
+  )
 end
 
 ---@param reference_slice LatexRowSliceProps
@@ -142,19 +148,12 @@ local function build_overflow_chunks(
   text,
   context_dto
 )
-  local prefix_width = utf8_text.display_width(
-    context_dto.line_at(reference_slice.row):sub(1, reference_slice.start_col)
-  )
   return vim.list_extend(
     context_dto.decorate_line_prefix(
       reference_slice.row,
       reference_slice.start_col
     ),
-    latex_text_chunks.build(
-      math.max(0, left_width - prefix_width),
-      text,
-      context_dto.mod_config
-    )
+    build_slice_chunks(reference_slice, left_width, text, context_dto)
   )
 end
 
@@ -189,13 +188,19 @@ local function render_display_box(latex_block_dto, context_dto)
   if is_any_row_revealed(latex_block_dto, writer) then
     write_virtual_lines(
       first_row,
-      build_blank_lines(lines_above_count),
+      virtual_text_chunks.repeat_line(
+        virtual_text_chunks.BLANK_LINE,
+        lines_above_count
+      ),
       true,
       writer
     )
     write_virtual_lines(
       last_row,
-      build_blank_lines(lines_below_count),
+      virtual_text_chunks.repeat_line(
+        virtual_text_chunks.BLANK_LINE,
+        lines_below_count
+      ),
       false,
       writer
     )
@@ -212,17 +217,10 @@ local function render_display_box(latex_block_dto, context_dto)
     local slice_index = first_line_slice_index + line_index - 1
     local row_slice = row_slices[slice_index]
     if row_slice then
-      local prefix_width = utf8_text.display_width(
-        context_dto.line_at(row_slice.row):sub(1, row_slice.start_col)
-      )
       write_inline_chunks(
         row_slice.row,
         row_slice.start_col,
-        latex_text_chunks.build(
-          math.max(0, left_width - prefix_width),
-          trimmed_line,
-          context_dto.mod_config
-        ),
+        build_slice_chunks(row_slice, left_width, trimmed_line, context_dto),
         writer
       )
     else

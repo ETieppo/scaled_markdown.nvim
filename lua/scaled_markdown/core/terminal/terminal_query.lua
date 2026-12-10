@@ -1,3 +1,4 @@
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local color_math = require 'scaled_markdown.core.highlight.color_math'
 
@@ -8,7 +9,6 @@ local PRIMARY_ATTRIBUTES_PATTERN = '^\27%[%?([%d;]*)c$'
 local VERSION_PATTERN = '^\27P>|(.-)\27?\\?$'
 local BACKGROUND_PATTERN = '^\27%]11;rgba?:(%x+)/(%x+)/(%x+)'
 local MAX_CHANNEL_DIGITS = 4
-local MAX_CHANNEL_VALUE = 255
 local HEX_BASE = 16
 ---@type string[]
 local NAME_AND_VERSION_PATTERNS =
@@ -16,6 +16,7 @@ local NAME_AND_VERSION_PATTERNS =
 local SIXEL_ATTRIBUTE = '4'
 local ATTRIBUTE_SEPARATOR = ';'
 local AUGROUP_NAME = CORE_CONSTANTS.AUGROUP_NAME .. 'TerminalQuery'
+local TERM_RESPONSE_EVENT = 'TermResponse'
 
 ---@class terminal_query
 local terminal_query = { PRIMARY_ATTRIBUTES_QUERY = PRIMARY_ATTRIBUTES_QUERY }
@@ -52,7 +53,9 @@ local function parse_channel(channel_text)
   if #channel_text > MAX_CHANNEL_DIGITS then return nil end
   local channel_value = tonumber(channel_text, HEX_BASE) --[[@as number]]
   local channel_max = HEX_BASE ^ #channel_text - 1
-  return math.floor(channel_value / channel_max * MAX_CHANNEL_VALUE + 0.5)
+  return number_rounding.round(
+    channel_value / channel_max * color_math.MAX_CHANNEL_VALUE
+  )
 end
 
 ---@param sequence string
@@ -65,6 +68,13 @@ local function parse_background_color(sequence)
   local blue = parse_channel(blue_text)
   if not (red and green and blue) then return nil end
   return color_math.rgb_to_hex { red, green, blue }
+end
+
+---@param event vim.api.keyset.create_autocmd.callback_args
+---@return string?
+local function read_sequence(event)
+  local sequence = event.data and event.data.sequence
+  return type(sequence) == 'string' and sequence or nil
 end
 
 ---@param sequence any
@@ -102,6 +112,20 @@ function terminal_query.handle_response(sequence)
   return false
 end
 
+---@param on_answer fun()
+---@param group? integer
+---@return integer
+function terminal_query.on_attributes_answer(on_answer, group)
+  return vim.api.nvim_create_autocmd(TERM_RESPONSE_EVENT, {
+    group = group,
+    callback = function(event)
+      if terminal_query.is_attributes_response(read_sequence(event)) then
+        on_answer()
+      end
+    end,
+  })
+end
+
 ---@return TerminalIdentityProps
 function terminal_query.identity() return vim.deepcopy(identity) end
 
@@ -109,12 +133,12 @@ function terminal_query.identity() return vim.deepcopy(identity) end
 function terminal_query.start(on_change)
   change_listener = on_change
   local augroup_id = vim.api.nvim_create_augroup(AUGROUP_NAME, { clear = true })
-  vim.api.nvim_create_autocmd('TermResponse', {
+  vim.api.nvim_create_autocmd(TERM_RESPONSE_EVENT, {
     group = augroup_id,
     callback = function(event)
-      local sequence = event.data and event.data.sequence
+      local sequence = read_sequence(event)
       if
-        type(sequence) == 'string'
+        sequence
         and terminal_query.handle_response(sequence)
         and change_listener
       then

@@ -4,6 +4,7 @@ local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
+local node_range = require 'scaled_markdown.core.parser.node_range'
 local link_reference_highlight =
   require 'scaled_markdown.mods.link_reference.highlight'
 
@@ -38,13 +39,9 @@ function link_reference_render.render(capture_dto, mod_context_dto)
   for child in capture_dto.node:iter_children() do
     local highlight_group = HIGHLIGHT_GROUP_BY_NODE_TYPE[child:type()]
     if highlight_group then
-      local start_row, start_col, end_row, end_col = child:range()
-      highlighted_range.apply(
+      highlighted_range.apply_range(
         writer,
-        start_row,
-        start_col,
-        end_row,
-        end_col,
+        node_range.of(child),
         highlight_override.group(highlight_group, context_dto.mod_config)
       )
     end

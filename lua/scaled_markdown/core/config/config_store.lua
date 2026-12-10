@@ -6,6 +6,8 @@ local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 
 local MIN_VIDEO_FRAME_RATE = 1
 local MAX_VIDEO_FRAME_RATE = 50
+---@type ModConfigSchemaProps
+local FLAT_CONFIG_SCHEMA = { axes = {} }
 
 ---@class config_store
 local config_store = {}
@@ -15,7 +17,7 @@ local current_config = vim.deepcopy(DEFAULT_CONFIG)
 
 ---@param renderer any
 ---@return boolean
-local function is_valid_renderer(renderer)
+function config_store.is_valid_renderer(renderer)
   return vim.tbl_contains(vim.tbl_values(RENDERER_ENUM), renderer)
 end
 
@@ -57,7 +59,7 @@ local function validate_config(config)
   vim.validate(
     'renderer',
     config.renderer,
-    is_valid_renderer,
+    config_store.is_valid_renderer,
     'a RendererEnum value'
   )
   vim.validate(
@@ -86,14 +88,7 @@ local function validate_config(config)
   )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
   vim.validate('images.keys', config.images.keys, 'table')
-  for _, name in ipairs {
-    'play',
-    'fullscreen',
-    'pan_left',
-    'pan_right',
-    'zoom_in',
-    'zoom_out',
-  } do
+  for name in pairs(DEFAULT_CONFIG.images.keys) do
     vim.validate(
       'images.keys.' .. name,
       config.images.keys[name],
@@ -109,9 +104,6 @@ local function validate_config(config)
     'a GraphicsProtocolEnum value'
   )
 end
-
----@type ModConfigSchemaProps
-local FLAT_CONFIG_SCHEMA = { axes = {} }
 
 ---@param default_config ModConfigProps
 ---@param user_config ModConfigProps
@@ -168,15 +160,14 @@ function config_store.get_mod_config(mod_name)
   return current_config.mods[mod_name] or { enabled = true }
 end
 
----@param renderer any
----@return boolean
-function config_store.is_valid_renderer(renderer)
-  return is_valid_renderer(renderer)
-end
-
 ---@param renderer RendererEnum
 function config_store.set_renderer(renderer)
-  vim.validate('renderer', renderer, is_valid_renderer, 'a RendererEnum value')
+  vim.validate(
+    'renderer',
+    renderer,
+    config_store.is_valid_renderer,
+    'a RendererEnum value'
+  )
   current_config.renderer = renderer
 end
 

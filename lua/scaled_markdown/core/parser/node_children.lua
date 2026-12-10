@@ -23,4 +23,16 @@ function node_children.find_by_type(node, child_type)
   )
 end
 
+---@param node TSNode
+---@param child_type string
+---@return TSNode[]
+function node_children.filter_by_type(node, child_type)
+  ---@type TSNode[]
+  local children = {}
+  for child in node:iter_children() do
+    if child:type() == child_type then children[#children + 1] = child end
+  end
+  return children
+end
+
 return node_children

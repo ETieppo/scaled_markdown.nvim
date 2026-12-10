@@ -1,3 +1,4 @@
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local compact_font_outline_reader =
   require 'scaled_markdown.core.font.compact_font_outline_reader'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
@@ -20,7 +21,6 @@ local UNITS_PER_EM_OFFSET = 18
 local LOCATION_FORMAT_OFFSET = 50
 local GLYPH_COUNT_OFFSET = 4
 local COMPACT_FONT_TABLE_TAG = 'CFF '
-local KEY_SEPARATOR = '\31'
 local UNLOADED_FACE_MARKER = false
 ---@type GlyphOutlineProps
 local EMPTY_OUTLINE = { commands = {} }
@@ -120,7 +120,7 @@ end
 ---@param font_file FontFileProps
 ---@return FontFaceProps?
 function font_face_loader.load(font_file)
-  local key = font_file.path .. KEY_SEPARATOR .. font_file.face_index
+  local key = cache_key.join { font_file.path, font_file.face_index }
   if face_by_key[key] == nil then
     face_by_key[key] = load_face(font_file) or UNLOADED_FACE_MARKER
   end

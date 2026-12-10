@@ -1,3 +1,4 @@
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local frame_window = require 'scaled_markdown.core.image.frame_window'
@@ -61,7 +62,8 @@ local function plan_span(stream, index)
     }
     stream.spans[index] = planned
   end
-  local wanted_frames = math.floor(planned.seconds * stream.frame_rate + 0.5)
+  local wanted_frames =
+    number_rounding.round(planned.seconds * stream.frame_rate)
   local frame_count = math.max(1, math.min(CHUNK_FRAMES, wanted_frames))
   return {
     start_seconds = planned.start_seconds,

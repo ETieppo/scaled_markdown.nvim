@@ -1,4 +1,5 @@
-local INLINE_POSITION = 'inline'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 
 ---@class inline_virtual_text
 local inline_virtual_text = {}
@@ -19,7 +20,7 @@ function inline_virtual_text.add(
 )
   writer.set_extmark(row, col, {
     virt_text = { { text, highlight_group } },
-    virt_text_pos = INLINE_POSITION,
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
     priority = priority,
   })
 end

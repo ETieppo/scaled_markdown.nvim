@@ -1,4 +1,5 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local config_store = require 'scaled_markdown.core.config.config_store'
 
 ---@class mod_registry
 local mod_registry = {}
@@ -42,6 +43,7 @@ local function validate_mod_props(mod_props)
     { 'table', 'function' },
     true
   )
+  vim.validate('mod_props.release', mod_props.release, 'function', true)
   vim.validate(
     'mod_props.decorate_line_prefix',
     mod_props.decorate_line_prefix,
@@ -98,10 +100,13 @@ function mod_registry.collect_config_schemas()
   return config_schemas
 end
 
----@param highlights HighlightDefinitionsProps|(fun(): HighlightDefinitionsProps)
+---@param mod_props ModProps
 ---@return HighlightDefinitionsProps
-local function resolve_highlights(highlights)
-  if type(highlights) == 'function' then return highlights() end
+local function resolve_highlights(mod_props)
+  local highlights = mod_props.highlights
+  if type(highlights) == 'function' then
+    return highlights(config_store.get_mod_config(mod_props.name))
+  end
   return highlights or {}
 end
 
@@ -110,7 +115,7 @@ function mod_registry.collect_highlights()
   ---@type HighlightDefinitionsProps
   local highlights = {}
   for _, registered_mod in ipairs(registered_mods) do
-    local mod_highlights = resolve_highlights(registered_mod.props.highlights)
+    local mod_highlights = resolve_highlights(registered_mod.props)
     for group_name, group_props in pairs(mod_highlights) do
       highlights[group_name] = group_props
     end

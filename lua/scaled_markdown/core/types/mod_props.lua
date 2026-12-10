@@ -6,8 +6,9 @@
 ---@field query string
 ---@field default_config ModConfigProps
 ---@field config_schema? ModConfigSchemaProps
----@field highlights? HighlightDefinitionsProps|(fun(): HighlightDefinitionsProps)
+---@field highlights? HighlightDefinitionsProps|(fun(mod_config: ModConfigProps): HighlightDefinitionsProps)
 ---@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
+---@field release? fun(buf: integer)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
 ---@field read_inline_spans? fun(text: string, context_dto: RenderContextProps<ModConfigProps>): InlineSpanProps[]
 ---@field render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean

@@ -1,0 +1,3 @@
+---@class NumberedFilesProps
+---@field name_template string
+---@field name_pattern string

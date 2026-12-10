@@ -1,3 +1,5 @@
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
@@ -115,7 +117,7 @@ end
 ---@param missing_format string
 ---@param advice string|string[]
 local function report_executable(command, found_format, missing_format, advice)
-  if vim.fn.executable(command) == 1 then
+  if executable_lookup.exists(command) then
     vim.health.ok(found_format:format(command))
   else
     vim.health.warn(missing_format:format(command), advice)

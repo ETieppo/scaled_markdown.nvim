@@ -4,7 +4,6 @@ local html_element_config =
   require 'scaled_markdown.core.html.html_element_config'
 
 local BLANK = ' '
-local VIDEO_ELEMENT = 'video'
 
 ---@class html_picture_tag
 local html_picture_tag = {}
@@ -13,7 +12,10 @@ local html_picture_tag = {}
 ---@return boolean
 function html_picture_tag.is_picture(tag)
   return tag.name == html_element_config.IMAGE_ELEMENT
-    or (tag.name == VIDEO_ELEMENT and tag.kind ~= HTML_TAG_KIND_ENUM.CLOSING)
+    or (
+      tag.name == html_element_config.VIDEO_ELEMENT
+      and tag.kind ~= HTML_TAG_KIND_ENUM.CLOSING
+    )
 end
 
 ---@param text string
@@ -25,6 +27,17 @@ function html_picture_tag.blank_out(text, tag)
     .. text:sub(tag.end_col + 1)
 end
 
+---@param text string
+---@param tags HtmlTagProps[]
+---@return string
+function html_picture_tag.blank_out_all(text, tags)
+  local visible_text = text
+  for _, tag in ipairs(tags) do
+    visible_text = html_picture_tag.blank_out(visible_text, tag)
+  end
+  return visible_text
+end
+
 ---@param tag HtmlTagProps
 ---@param source_by_image_tag table<HtmlTagProps, string>
 ---@return PictureRequestProps
@@ -34,7 +47,7 @@ function html_picture_tag.to_request(tag, source_by_image_tag)
     src = source_by_image_tag[tag] or attributes.src,
     width = attributes.width,
     height = attributes.height,
-    video = tag.name == VIDEO_ELEMENT and {
+    video = tag.name == html_element_config.VIDEO_ELEMENT and {
       autoplay = attributes.autoplay ~= nil,
       loop = attributes.loop ~= nil,
     } or nil,

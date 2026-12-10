@@ -1,4 +1,5 @@
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
+local node_children = require 'scaled_markdown.core.parser.node_children'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local DELIMITER_NODE_TYPE = 'latex_span_delimiter'
@@ -13,19 +14,6 @@ local CODE_MATH_PATTERN = '^`(.*)`$'
 
 ---@class latex_block_dto_builder
 local latex_block_dto_builder = {}
-
----@param node TSNode
----@return TSNode[]
-local function collect_delimiters(node)
-  ---@type TSNode[]
-  local delimiters = {}
-  for child in node:iter_children() do
-    if child:type() == DELIMITER_NODE_TYPE then
-      delimiters[#delimiters + 1] = child
-    end
-  end
-  return delimiters
-end
 
 ---@param node TSNode
 ---@return integer
@@ -124,7 +112,8 @@ end
 ---@param line_at fun(row: integer): string
 ---@return LatexBlockProps?
 function latex_block_dto_builder.build(capture_dto, line_at)
-  local delimiters = collect_delimiters(capture_dto.node)
+  local delimiters =
+    node_children.filter_by_type(capture_dto.node, DELIMITER_NODE_TYPE)
   if #delimiters < 2 then return nil end
   local opening_width = measure_width(delimiters[1])
   local closing_width = measure_width(delimiters[#delimiters])

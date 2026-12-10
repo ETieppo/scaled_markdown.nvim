@@ -2,6 +2,10 @@ local node_children = require 'scaled_markdown.core.parser.node_children'
 
 local LINK_TEXT_NODE_TYPE = 'link_text'
 local LINK_DESTINATION_NODE_TYPE = 'link_destination'
+local IMAGE_NODE_TYPE = 'image'
+local INLINE_LANGUAGE = 'markdown_inline'
+local IMAGE_MARKER = '!['
+local LAST_VISIBLE_PATTERN = '^.*%S'
 
 ---@class image_link
 local image_link = {}
@@ -37,13 +41,48 @@ function image_link.find_wrapper(image_node)
 end
 
 ---@param image_node TSNode
----@param buf integer
+---@param source integer|string
 ---@return string?
-function image_link.read_source(image_node, buf)
+function image_link.read_source(image_node, source)
   local destination_node =
     node_children.find_by_type(image_node, LINK_DESTINATION_NODE_TYPE)
   return destination_node
-    and vim.treesitter.get_node_text(destination_node, buf)
+    and vim.treesitter.get_node_text(destination_node, source)
+end
+
+---@param node TSNode
+---@param images TSNode[]
+local function collect_images(node, images)
+  if node:type() == IMAGE_NODE_TYPE then
+    images[#images + 1] = node
+    return
+  end
+  for child in node:iter_children() do
+    collect_images(child, images)
+  end
+end
+
+---@param text string
+---@return string?
+function image_link.read_standalone_source(text)
+  if not text:find(IMAGE_MARKER, 1, true) then return nil end
+  local tree =
+    vim.treesitter.get_string_parser(text, INLINE_LANGUAGE):parse()[1]
+  ---@type TSNode[]
+  local images = {}
+  collect_images(tree:root(), images)
+  if #images ~= 1 then return nil end
+  local _, start_col, _, end_col = images[1]:range()
+  local wrapper = image_link.find_wrapper(images[1])
+  if wrapper then
+    start_col, end_col = wrapper.start_col, wrapper.end_col
+  end
+  local first_visible_col = text:find '%S' - 1
+  local visible_end_col = #text:match(LAST_VISIBLE_PATTERN)
+  if start_col ~= first_visible_col or end_col ~= visible_end_col then
+    return nil
+  end
+  return image_link.read_source(images[1], text)
 end
 
 return image_link

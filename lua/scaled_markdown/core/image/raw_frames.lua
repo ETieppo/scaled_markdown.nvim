@@ -1,8 +1,10 @@
+local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
+
 local SCALE_SUFFIX = ',format=rgb24'
 local PIXEL_FORMAT = 'rgb565'
 local BYTES_PER_PIXEL = 2
 local SOURCE_FILE = 'frames.raw'
-local ENCODED_FILE_FORMAT = 'frame-%04d.six'
 local SCRIPT_FILE = 'frame_encoder_script.lua'
 local MODULE_ROOT_MODIFIER = ':h:h:h'
 local MODULE_PATTERN = '/?.lua;'
@@ -44,7 +46,7 @@ end
 ---@param index integer
 ---@return string
 function raw_frames.encoded_path(directory, index)
-  return vim.fs.joinpath(directory, ENCODED_FILE_FORMAT:format(index))
+  return numbered_files.path(frame_encoding.SIXEL_FRAME_FILES, directory, index)
 end
 
 ---@param directory string

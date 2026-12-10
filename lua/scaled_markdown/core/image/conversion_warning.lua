@@ -1,6 +1,7 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local plugin_notifier =
+  require 'scaled_markdown.core.notification.plugin_notifier'
 
-local MESSAGE_FORMAT = '[%s] %s %s: %s'
+local MESSAGE_FORMAT = '%s %s: %s'
 local TIMED_OUT_FORMAT = '%s timed out'
 local EXIT_CODE_FORMAT = '%s exited with code %d'
 local TIMEOUT_EXIT_CODE = 124
@@ -37,13 +38,8 @@ end
 function conversion_warning.report(path, outcome, reason)
   if reported_paths[path] then return end
   reported_paths[path] = true
-  vim.notify(
-    MESSAGE_FORMAT:format(
-      CORE_CONSTANTS.PLUGIN_NAME,
-      vim.fs.basename(path),
-      outcome,
-      reason
-    ),
+  plugin_notifier.notify(
+    MESSAGE_FORMAT:format(vim.fs.basename(path), outcome, reason),
     vim.log.levels.WARN
   )
 end

@@ -1,11 +1,8 @@
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
-local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local decorated_label = require 'scaled_markdown.core.render.decorated_label'
 local node_children = require 'scaled_markdown.core.parser.node_children'
-local highlighted_range =
-  require 'scaled_markdown.core.render.highlighted_range'
-local inline_virtual_text =
-  require 'scaled_markdown.core.render.inline_virtual_text'
+local node_range = require 'scaled_markdown.core.parser.node_range'
 local image_block = require 'scaled_markdown.core.image.image_block'
 local image_link = require 'scaled_markdown.core.image.image_link'
 local image_highlight = require 'scaled_markdown.mods.image.highlight'
@@ -42,43 +39,19 @@ function image_render.render(capture_dto, mod_context_dto)
   local description_node =
     node_children.find_by_type(capture_dto.node, IMAGE_DESCRIPTION_NODE_TYPE)
   if not description_node then return end
-  local writer = context_dto.writer
-  local description_start_row, description_start_col, description_end_row, description_end_col =
-    description_node:range()
-  inline_virtual_text.add(
-    writer,
-    capture_dto.start_row,
-    capture_dto.start_col,
+  decorated_label.render(
+    context_dto.writer,
+    capture_dto,
+    node_range.of(description_node),
     context_dto.mod_config.icon,
     highlight_override.group(
       image_highlight.GROUPS.ICON,
       context_dto.mod_config
-    )
-  )
-  concealed_range.hide(
-    writer,
-    capture_dto.start_row,
-    capture_dto.start_col,
-    description_start_row,
-    description_start_col
-  )
-  highlighted_range.apply(
-    writer,
-    description_start_row,
-    description_start_col,
-    description_end_row,
-    description_end_col,
+    ),
     highlight_override.group(
       image_highlight.GROUPS.DESCRIPTION,
       context_dto.mod_config
     )
-  )
-  concealed_range.hide(
-    writer,
-    description_end_row,
-    description_end_col,
-    capture_dto.end_row,
-    capture_dto.end_col
   )
 end
 

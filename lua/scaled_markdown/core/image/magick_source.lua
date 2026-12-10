@@ -46,10 +46,7 @@ end
 ---@return string[]
 function magick_source.start_command()
   local images = config_store.get().images --[[@as ImagesProps]]
-  ---@type string[]
-  local command = { images.command }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
-  return command
+  return magick_limits.limited_command(images.command)
 end
 
 ---@param source ImageSourceProps

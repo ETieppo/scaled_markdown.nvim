@@ -27,6 +27,14 @@ Most markdown plugins can only change colors and add icons, because a terminal c
 
 <img src="./assets/tables.png">
 
+#### Pictures and video
+
+<img src="./assets/pictures.png">
+
+An animated GIF or a local video plays in place, and `<CR>` plays and pauses it:
+
+<img src="./assets/pictures_video.gif">
+
 #### Callouts
 
 <img src="./assets/callouts.png">
@@ -44,6 +52,7 @@ A formula wider than the text moves with `h` and `l`, and `-` shrinks it to fit.
 <img src="./assets/latex_wide.gif">
 
 #### Don't you like the colors?
+
 No worries! you can customize so many items
 
 <img src="./assets/colors.png">
@@ -192,12 +201,12 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - Near a picture, `j`, `k`, `<Down>` and `<Up>` scroll it into and out of view a row at a time, where Neovim would jump by its whole height: the cursor waits on its line until the next one fits. `'scrolloff'` is lowered for the window while a picture leaves no room for it. A count, a macro and a key you have mapped yourself work as usual. `images.smooth_scroll = false` turns it off.
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - While the cursor is on a picture, the cursor line band runs down all of its rows beside it, not only the first, so the band shows where the picture's keys work. It needs `'cursorline'` with the line shown (`'cursorlineopt'` other than `number`), and a picture as wide as the window leaves it no room.
-- On the line of a picture, `f` shows it full screen, where `f`, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
+- On the line of a picture, `f` shows it full screen, where the same key, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
 - In full screen a still picture starts fitted to the screen. `+` shows it a quarter larger and `-` a quarter smaller, back down to the fitted size; `h`, `j`, `k` and `l` move around a picture larger than the screen, eight columns or four rows a step, and a count takes several steps (`3+`, `5j`). It grows to four times the fitted size, or to one screen pixel for each of its own when that is more. A size shown for the first time takes a second or more to make, so until it is ready the same part of the size already on screen is shown stretched, which looks blocky for that moment. While a key repeats, the newest view that is ready is shown, and the views around the current one are made ahead. The keys are `images.keys.zoom_in`, `zoom_out`, `pan_left` and `pan_right`; `j` and `k` are fixed. A video keeps the size of the screen.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.
 - When ImageMagick or ffmpeg fails on a file, for example when the temporary directory is full, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
-- An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too. Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the image icon and its file name. A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate. Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
-- On the line of a video or an animated image, `<CR>` plays and pauses it, and so does `<Space>` or `<CR>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
+- An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too. Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name. A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate. Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
+- On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
 - A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing. Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays. Playing sends one frame at a time, only while the whole picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed. A picture that is scrolled partly off, covered by a window or the popup menu, or under the command line or a long message pauses. Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do. A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. `images.animate = false` keeps every picture still.
 
 ### Inside tmux
@@ -283,6 +292,7 @@ mods = {
       kbd = { highlight = 'ScaledMarkdownHtmlKeyboard', padding = ' ' },
       a = { icon = '🔗' },
       img = { icon = '󰋫 ' },
+      video = { icon = '󰕧 ' },
     },
     conceal_comments = false,
   },
@@ -326,7 +336,7 @@ When `symbols` is not set, the plugin picks `octant+solid+half+quad+eighth`, `se
 
 `table` takes `fg` for its borders and cell text (one hex color or a list for a gradient along the borders; `gradient.colors` when not set) and `bg` for its background, and can separate body rows without adding lines: `row_underline` draws a thin colored underline at the bottom of every body row but the last, and `row_stripes` gives every second body row a slightly lighter background. Both are off by default and take `fg` and `bg`, each one hex color or a list of them for a gradient across the row: in `row_underline`, `fg` is the color of the underline and `bg` the background of the underlined line; in `row_stripes`, `bg` is the stripe and `fg` the text on it. Without colors, they blend the `Normal` background toward its text color (an underline color needs a terminal that supports colored underlines, such as Kitty, iTerm2 or WezTerm), and `ScaledMarkdownTableRowUnderline` and `ScaledMarkdownTableRowStripe` can also be overridden with `vim.api.nvim_set_hl`.
 
-`html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with its icon. `img` becomes its icon followed by its `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding, icon, enabled }`, is merged with the built-in table, and lets you style any tag; the same keys at the top apply to every element. Tags inside code spans stay untouched, and no HTML parser is needed.
+`html_tag` renders HTML inside paragraphs (`<kbd>Ctrl</kbd>`, `<b>…</b>`, `<br>`) and `html_block` renders HTML blocks (`<div align="center">…</div>`, `<details>`). Both hide the tag markup and style the content by element: `b`, `strong`, `summary` and `h1`–`h6` are bold, `i`, `em`, `cite`, `var` and `dfn` italic, `u` and `ins` underlined, `s`, `del` and `strike` struck through, `mark` highlighted, `kbd` drawn as a padded key, `code`, `samp` and `tt` as code, `sub` and `sup` with `ScaledMarkdownHtmlScript`, `small` dimmed and `a` as a link with its icon. `img` and `video` become their icon followed by the `alt` text, `title` or file name, void elements such as `br` and `hr` are hidden, and comments are dimmed unless `conceal_comments` is set. Other elements (`div`, `span`, `p`, …) only lose their tags. `elements` maps a lower-case tag name to `{ highlight, padding, icon, enabled }`, is merged with the built-in table, and lets you style any tag; the same keys at the top apply to every element. Tags inside code spans stay untouched, and no HTML parser is needed.
 
 Available mods: `heading`, `text`, `inline_code`, `latex`, `link`, `link_reference`, `image`, `list`, `checkbox`, `quote`, `code_block`, `table`, `thematic_break`, `html_tag`, `html_block`.
 
@@ -395,7 +405,7 @@ Thanks to everyone who has contributed to this project! 💙
 
 <!-- contributors:start - generated by the README workflow, do not edit -->
 <p align="center">
-<a href="https://github.com/ETieppo" title="ETieppo · 95 commits"><img src="assets/contributors/ETieppo.svg" width="168" alt="Tieppo"/></a><a href="https://github.com/roest1" title="roest1 · 3 commits"><img src="assets/contributors/roest1.svg" width="168" alt="Riley Oest"/></a><a href="https://github.com/robertnabbe" title="robertnabbe · 2 commits"><img src="assets/contributors/robertnabbe.svg" width="168" alt="Robert Nabbe"/></a>
+<a href="https://github.com/ETieppo" title="ETieppo · 96 commits"><img src="assets/contributors/ETieppo.svg" width="168" alt="Tieppo"/></a><a href="https://github.com/roest1" title="roest1 · 43 commits"><img src="assets/contributors/roest1.svg" width="168" alt="Riley Oest"/></a><a href="https://github.com/robertnabbe" title="robertnabbe · 2 commits"><img src="assets/contributors/robertnabbe.svg" width="168" alt="Robert Nabbe"/></a>
 </p>
 <!-- contributors:end -->
 

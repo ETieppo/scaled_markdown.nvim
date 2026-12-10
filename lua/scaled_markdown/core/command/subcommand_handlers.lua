@@ -3,6 +3,7 @@ local art_cache = require 'scaled_markdown.core.render.art_cache'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local renderer_switch = require 'scaled_markdown.core.command.renderer_switch'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
 ---@type table<string, SubcommandHandlerProps>
@@ -35,9 +36,7 @@ subcommand_handlers.renderer = {
       error(('unknown renderer: %s'):format(tostring(renderer)))
     end
 
-    config_store.set_renderer(renderer)
-    art_cache.clear()
-    buffer_attachment.refresh_all()
+    renderer_switch.apply(renderer)
   end,
 
   complete = function() return vim.tbl_values(RENDERER_ENUM) end,

@@ -8,6 +8,8 @@ local conversion_queue = require 'scaled_markdown.core.image.conversion_queue'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
 local cut_source = require 'scaled_markdown.core.image.cut_source'
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local image_animator = require 'scaled_markdown.core.image.image_animator'
@@ -22,6 +24,8 @@ local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
 local POSTER_FILE = 'poster.png'
 local POSTER_READER = 'png'
@@ -59,8 +63,6 @@ local image_service = {}
 local pending_keys = {}
 ---@type table<string, string>
 local drawn_key_by_id = {}
----@type table<string, boolean>
-local is_executable_by_command = {}
 ---@type (fun())?
 local ready_listener = nil
 
@@ -76,20 +78,11 @@ local function images_config()
   return config_store.get().images --[[@as ImagesProps]]
 end
 
----@param command string
----@return boolean
-local function is_executable(command)
-  if is_executable_by_command[command] == nil then
-    is_executable_by_command[command] = vim.fn.executable(command) == 1
-  end
-  return is_executable_by_command[command]
-end
-
 ---@param path string
 ---@return boolean
 function image_service.can_draw(path)
   return not image_source.is_video(path)
-    or is_executable(images_config().ffmpeg)
+    or executable_lookup.exists_cached(images_config().ffmpeg)
 end
 
 ---@return boolean
@@ -97,7 +90,7 @@ function image_service.is_available()
   local images = images_config()
   return images.enabled == true
     and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
-    and is_executable(images.command)
+    and executable_lookup.exists_cached(images.command)
 end
 
 ---@param source ImageSourceProps
@@ -141,8 +134,7 @@ end
 ---@param poster string
 ---@return string[]
 local function build_poster_command(source, poster)
-  ---@type string[]
-  local command = { images_config().ffmpeg, '-v', 'error' }
+  local command = ffmpeg_input.quiet_command(images_config().ffmpeg)
   vim.list_extend(command, ffmpeg_input.arguments(source.reader, source.path))
   vim.list_extend(command, { '-frames:v', '1', poster })
   return command
@@ -206,15 +198,14 @@ local function finish(conversion, directory, command, result)
       conversion_warning.describe(command, result)
     )
   end
-  vim.fn.delete(directory, 'rf')
+  temporary_directory.remove(directory)
 end
 
 ---@param conversion ImageConversionProps
 ---@param on_done fun()
 local function convert(conversion, on_done)
   local request, cell_size = conversion.request, conversion.cell_size
-  local directory = vim.fn.tempname()
-  vim.fn.mkdir(directory, 'p')
+  local directory = temporary_directory.create()
   resolve_source(conversion, function(source, box)
     local commands = build_commands(request, source, box, cell_size, directory)
     conversion_process.run_all(commands, function(command, result)
@@ -310,7 +301,7 @@ function image_service.set_ready_listener(listener) ready_listener = listener en
 function image_service.clear_cache()
   image_cache.clear()
   drawn_key_by_id = {}
-  is_executable_by_command = {}
+  executable_lookup.clear_cache()
   animation_player.reset()
   conversion_warning.reset()
 end

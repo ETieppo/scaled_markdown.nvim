@@ -4,6 +4,8 @@ local image_service = require 'scaled_markdown.core.image.image_service'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
 
+local WINDOW_ROW_MARGIN = 2
+
 ---@class PictureRequestProps
 ---@field src? string
 ---@field source? ImageSourceProps
@@ -31,6 +33,13 @@ local function resolve_motion(props, path)
     return { autoplay = true, loop = true }
   end
   return nil
+end
+
+---@param area SharedTextAreaProps
+---@param surrounding_rows? integer
+---@return integer
+function picture_request.max_rows(area, surrounding_rows)
+  return math.max(1, area.height - WINDOW_ROW_MARGIN - (surrounding_rows or 0))
 end
 
 ---@param buf integer
@@ -90,6 +99,7 @@ end
 ---@return ImageArtProps? art
 ---@return PlacedPictureProps? picture
 function picture_request.load(buf, props, max_columns, max_rows)
+  if not image_service.is_available() then return nil end
   local source = props.source
   if not source then
     image_file_watcher.add(buf, image_source.locate(buf, props.src))
@@ -100,10 +110,9 @@ function picture_request.load(buf, props, max_columns, max_rows)
   local art = image_service.request(
     build_request(buf, props, picture, max_columns, max_rows)
   )
-  if art == nil then
-    return image_service.last_drawn(source.path, props.slice), picture
-  end
-  return art or nil, picture
+  if art then return art, picture end
+  if art == false then return nil, picture end
+  return image_service.last_drawn(source.path, props.slice), picture
 end
 
 return picture_request

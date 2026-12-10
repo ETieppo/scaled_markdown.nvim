@@ -1,7 +1,5 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
-
----@type [string, string][]
-local BLANK_VIRTUAL_LINE = {}
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@class extmark_writer
 local extmark_writer = {}
@@ -12,13 +10,11 @@ local function build_height_placeholder(extmark_options)
   if not extmark_options.virt_lines or #extmark_options.virt_lines == 0 then
     return nil
   end
-  ---@type [string, string][][]
-  local blank_lines = {}
-  for line_index = 1, #extmark_options.virt_lines do
-    blank_lines[line_index] = BLANK_VIRTUAL_LINE
-  end
   return {
-    virt_lines = blank_lines,
+    virt_lines = virtual_text_chunks.repeat_line(
+      virtual_text_chunks.BLANK_LINE,
+      #extmark_options.virt_lines
+    ),
     virt_lines_above = extmark_options.virt_lines_above,
   }
 end
@@ -28,16 +24,11 @@ end
 ---@return vim.api.keyset.set_extmark
 local function anchor_virtual_lines_to_left_column(extmark_options, text_offset)
   if not extmark_options.virt_lines then return extmark_options end
-  ---@type [string, string]
-  local gutter_chunk =
-    { string.rep(' ', text_offset), CORE_CONSTANTS.PADDING_HIGHLIGHT }
-  ---@type [string, string][][]
-  local anchored_lines = {}
-  for line_index, line_chunks in ipairs(extmark_options.virt_lines) do
-    anchored_lines[line_index] = { gutter_chunk, unpack(line_chunks) }
-  end
   return vim.tbl_extend('force', extmark_options, {
-    virt_lines = anchored_lines,
+    virt_lines = virtual_text_chunks.indent_lines(
+      extmark_options.virt_lines,
+      text_offset
+    ),
     virt_lines_leftcol = true,
   })
 end

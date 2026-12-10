@@ -1,18 +1,17 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local color_math = require 'scaled_markdown.core.highlight.color_math'
-local config_store = require 'scaled_markdown.core.config.config_store'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
+local gradient_position =
+  require 'scaled_markdown.core.highlight.gradient_position'
 local theme_color_resolver =
   require 'scaled_markdown.core.highlight.theme_color_resolver'
 
-local MOD_NAME = 'table'
 local UNDERLINE_BLEND_RATIO = 0.3
 local STRIPE_BLEND_RATIO = 0.06
 ---@type string[]
 local UNDERLINE_FALLBACK_SOURCES = { 'Comment' }
 local STRIPE_FALLBACK_GROUP = 'CursorLine'
-local GRADIENT_STEPS = 16
 
 ---@class TableHighlightGroupsProps
 ---@field HEADER_CELL string
@@ -23,7 +22,7 @@ local GRADIENT_STEPS = 16
 
 ---@class TableHighlightProps
 ---@field GROUPS TableHighlightGroupsProps
----@field build_definitions fun(): HighlightDefinitionsProps
+---@field build_definitions fun(mod_config: TableConfigProps): HighlightDefinitionsProps
 ---@field group_at fun(base_group: string, decoration_props?: TableRowDecorationProps, column: integer, width: integer): string
 
 ---@type TableHighlightGroupsProps
@@ -39,32 +38,20 @@ local TABLE_HIGHLIGHT_GROUPS = {
 ---@return string?
 local function blend_theme_colors(ratio)
   local background =
-    theme_color_resolver.resolve_background(CORE_CONSTANTS.PADDING_HIGHLIGHT)
+    theme_color_resolver.resolve_background(CORE_CONSTANTS.NORMAL_HIGHLIGHT)
   local foreground = theme_color_resolver.resolve_foreground {
-    CORE_CONSTANTS.PADDING_HIGHLIGHT,
+    CORE_CONSTANTS.NORMAL_HIGHLIGHT,
   }
   if not background or not foreground then return nil end
   return color_math.interpolate_hex({ background, foreground }, ratio)
-end
-
----@return TableConfigProps
-local function resolve_mod_config()
-  local config = config_store.get()
-  return (config and config.mods[MOD_NAME] or {}) --[[@as TableConfigProps]]
-end
-
----@param colors? string|string[]
----@return string[]?
-local function normalize_colors(colors)
-  return colors and gradient_palette.colors(colors) or nil
 end
 
 ---@param decoration_props? TableRowDecorationProps
 ---@return boolean
 local function is_gradient(decoration_props)
   local props = decoration_props or {}
-  local fg_colors = normalize_colors(props.fg)
-  local bg_colors = normalize_colors(props.bg)
+  local fg_colors = gradient_palette.normalize_colors(props.fg)
+  local bg_colors = gradient_palette.normalize_colors(props.bg)
   return (fg_colors ~= nil and #fg_colors > 1)
     or (bg_colors ~= nil and #bg_colors > 1)
 end
@@ -76,8 +63,11 @@ end
 ---@return string
 local function group_at(base_group, decoration_props, column, width)
   if not is_gradient(decoration_props) then return base_group end
-  local ratio = width > 1 and column / (width - 1) or 0
-  return base_group .. (math.floor(ratio * (GRADIENT_STEPS - 1) + 0.5) + 1)
+  return base_group
+    .. gradient_position.step(
+      gradient_position.ratio(column, width),
+      gradient_palette.step_count()
+    )
 end
 
 ---@param colors? string[]
@@ -100,8 +90,8 @@ local function add_decoration_definitions(
   build_definition
 )
   local props = decoration_props or {}
-  local fg_colors = normalize_colors(props.fg)
-  local bg_colors = normalize_colors(props.bg)
+  local fg_colors = gradient_palette.normalize_colors(props.fg)
+  local bg_colors = gradient_palette.normalize_colors(props.bg)
   if not fg_colors and not bg_colors then
     definitions[base_group] = build_definition()
     return
@@ -117,9 +107,10 @@ local function add_decoration_definitions(
   end
   definitions[base_group] = build_step_definition(0)
   if not is_gradient(decoration_props) then return end
-  for step = 1, GRADIENT_STEPS do
+  local step_count = gradient_palette.step_count()
+  for step = 1, step_count do
     definitions[base_group .. step] =
-      build_step_definition((step - 1) / (GRADIENT_STEPS - 1))
+      build_step_definition(gradient_position.ratio(step - 1, step_count))
   end
 end
 
@@ -145,13 +136,15 @@ local function build_stripe_definition(fg, bg)
   return { fg = fg, bg = background }
 end
 
+---@param mod_config TableConfigProps
 ---@return HighlightDefinitionsProps
-local function build_definitions()
-  local mod_config = resolve_mod_config()
+local function build_definitions(mod_config)
   ---@type HighlightDefinitionsProps
   local definitions = {
     [TABLE_HIGHLIGHT_GROUPS.HEADER_CELL] = { link = '@markup.heading.markdown' },
-    [TABLE_HIGHLIGHT_GROUPS.BODY_CELL] = { link = 'Normal' },
+    [TABLE_HIGHLIGHT_GROUPS.BODY_CELL] = {
+      link = CORE_CONSTANTS.NORMAL_HIGHLIGHT,
+    },
     [TABLE_HIGHLIGHT_GROUPS.INLINE_CODE] = {
       link = '@markup.raw.markdown_inline',
     },

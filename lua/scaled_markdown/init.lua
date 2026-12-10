@@ -1,8 +1,7 @@
-local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
-local config_store = require 'scaled_markdown.core.config.config_store'
 local plugin_setup = require 'scaled_markdown.core.setup.plugin_setup'
+local renderer_switch = require 'scaled_markdown.core.command.renderer_switch'
 
 ---@class scaled_markdown
 local scaled_markdown = {}
@@ -39,9 +38,6 @@ function scaled_markdown.disable(buf) buffer_attachment.detach(buf) end
 function scaled_markdown.toggle(buf) buffer_attachment.toggle(buf) end
 
 ---@param renderer RendererEnum
-function scaled_markdown.set_renderer(renderer)
-  config_store.set_renderer(renderer)
-  buffer_attachment.refresh_all()
-end
+function scaled_markdown.set_renderer(renderer) renderer_switch.apply(renderer) end
 
 return scaled_markdown
