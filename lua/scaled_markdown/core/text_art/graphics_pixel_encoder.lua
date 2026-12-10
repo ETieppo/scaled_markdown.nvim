@@ -1,7 +1,7 @@
 local color_math = require 'scaled_markdown.core.highlight.color_math'
-
-local MAX_CHANNEL_VALUE = 255
-local TRANSPARENT_PIXEL = '\0\0\0\0'
+local gradient_position =
+  require 'scaled_markdown.core.highlight.gradient_position'
+local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 
 ---@class graphics_pixel_encoder
 local graphics_pixel_encoder = {}
@@ -13,9 +13,12 @@ local function build_column_colors(gradient_colors, ink_width)
   ---@type integer[][]
   local column_colors = {}
   for column = 1, ink_width do
-    local ratio = ink_width > 1 and (column - 1) / (ink_width - 1) or 0
-    column_colors[column] =
-      color_math.hex_to_rgb(color_math.interpolate_hex(gradient_colors, ratio))
+    column_colors[column] = color_math.hex_to_rgb(
+      color_math.interpolate_hex(
+        gradient_colors,
+        gradient_position.ratio(column - 1, ink_width)
+      )
+    )
   end
   return column_colors
 end
@@ -34,7 +37,7 @@ function graphics_pixel_encoder.encode_rgba(
   gradient_colors
 )
   local column_colors = build_column_colors(gradient_colors, ink_width)
-  local transparent_row = TRANSPARENT_PIXEL:rep(image_width)
+  local transparent_row = rgba_pixel.TRANSPARENT:rep(image_width)
   ---@type string[]
   local rows = {}
   for row = 0, image_height - 1 do
@@ -48,12 +51,11 @@ function graphics_pixel_encoder.encode_rgba(
         local coverage = column <= ink_width
             and bitmap.values[row_base + column]
           or 0
-        local alpha = math.floor(coverage * MAX_CHANNEL_VALUE + 0.5)
+        local alpha = rgba_pixel.alpha(coverage)
         if alpha > 0 then
-          local rgb = column_colors[column]
-          pixels[column] = string.char(rgb[1], rgb[2], rgb[3], alpha)
+          pixels[column] = rgba_pixel.encode(column_colors[column], alpha)
         else
-          pixels[column] = TRANSPARENT_PIXEL
+          pixels[column] = rgba_pixel.TRANSPARENT
         end
       end
       rows[row + 1] = table.concat(pixels)

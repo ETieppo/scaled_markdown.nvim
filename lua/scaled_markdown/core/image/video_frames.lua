@@ -7,6 +7,8 @@ local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local jpeg_frames = require 'scaled_markdown.core.image.jpeg_frames'
 local raw_frames = require 'scaled_markdown.core.image.raw_frames'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
 local MAX_ENCODERS = 8
 local BATCH_FRAMES = 2
@@ -39,15 +41,12 @@ local encoder_queue = conversion_queue.new(
 ---@return string[]
 local function build_extract_command(props, span, directory)
   local format = props.is_jpeg and jpeg_frames or raw_frames
-  ---@type string[]
-  local command = {
-    props.ffmpeg,
-    '-v',
-    'error',
+  local command = ffmpeg_input.quiet_command(props.ffmpeg)
+  vim.list_extend(command, {
     '-noaccurate_seek',
     '-ss',
     ('%.6f'):format(span.start_seconds),
-  }
+  })
   vim.list_extend(command, ffmpeg_input.arguments(props.reader, props.path))
   vim.list_extend(command, {
     '-vf',
@@ -131,13 +130,12 @@ end
 
 ---@param props VideoFramesProps
 function video_frames.convert(props)
-  local directory = vim.fn.tempname()
-  vim.fn.mkdir(directory, 'p')
+  local directory = temporary_directory.create()
 
   ---@param frames string[]?
   ---@param failure string?
   local function finish(frames, failure)
-    vim.fn.delete(directory, 'rf')
+    temporary_directory.remove(directory)
     props.on_done(frames, failure)
   end
 

@@ -1,22 +1,12 @@
+local table_cell_segments =
+  require 'scaled_markdown.mods.table.table_cell_segments'
+
 local BACKTICK_RUN_PATTERN = '`+'
 local SURROUNDING_SPACE = ' '
 local ONLY_SPACES_PATTERN = '^ *$'
 
 ---@class table_cell_parser
 local table_cell_parser = {}
-
----@param segments TableCellSegmentProps[]
----@param text string
----@param is_code boolean
-local function append_segment(segments, text, is_code)
-  if text == '' then return end
-  local last_segment = segments[#segments]
-  if last_segment and last_segment.is_code == is_code then
-    last_segment.text = last_segment.text .. text
-  else
-    segments[#segments + 1] = { text = text, is_code = is_code }
-  end
-end
 
 ---@param text string
 ---@param init integer
@@ -65,12 +55,12 @@ function table_cell_parser.parse(source_text)
     local closing_start, closing_end =
       find_closing_run(source_text, run_end + 1, run_end - run_start + 1)
     if closing_start and closing_end then
-      append_segment(
+      table_cell_segments.append(
         segments,
         source_text:sub(plain_start, run_start - 1),
         false
       )
-      append_segment(
+      table_cell_segments.append(
         segments,
         strip_surrounding_space(source_text:sub(run_end + 1, closing_start - 1)),
         true
@@ -81,7 +71,7 @@ function table_cell_parser.parse(source_text)
       run_start, run_end = source_text:find(BACKTICK_RUN_PATTERN, run_end + 1)
     end
   end
-  append_segment(segments, source_text:sub(plain_start), false)
+  table_cell_segments.append(segments, source_text:sub(plain_start), false)
   return { text = join_segments(segments), segments = segments }
 end
 

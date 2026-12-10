@@ -1,6 +1,8 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local art_lines_parser =
   require 'scaled_markdown.core.text_art.art_lines_parser'
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local END_OF_OPTIONS = '--'
@@ -42,7 +44,7 @@ function figure_font_renderer.new(command_props)
   ---@type TextArtRendererProps
   local renderer = {
     is_available = function()
-      return vim.fn.executable(command_props.executable) == 1
+      return executable_lookup.exists(command_props.executable)
     end,
     render_async = function(text, style_props, width, on_done)
       process_runner.run_async(

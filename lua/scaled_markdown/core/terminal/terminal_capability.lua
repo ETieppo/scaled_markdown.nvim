@@ -1,6 +1,8 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local TERM_PROGRAM_ENUM = require 'scaled_markdown.core.enums.term_program_enum'
+local TERMINAL_NAME_ENUM =
+  require 'scaled_markdown.core.enums.terminal_name_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
@@ -9,11 +11,10 @@ local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 local PLACEHOLDER_TERM_PROGRAMS =
   { [TERM_PROGRAM_ENUM.GHOSTTY] = true, [TERM_PROGRAM_ENUM.KITTY] = true }
 ---@type string[]
-local PLACEHOLDER_TERMINAL_PATTERNS = { 'kitty', 'ghostty' }
+local PLACEHOLDER_TERMINAL_PATTERNS =
+  { TERMINAL_NAME_ENUM.KITTY, TERMINAL_NAME_ENUM.GHOSTTY }
 ---@type integer[]
 local MINIMUM_KITTY_PLACEHOLDER_VERSION = { 0, 28, 0 }
-local KITTY_NAME = 'kitty'
-local WEZTERM_NAME = 'wezterm'
 local VERSION_NUMBER_PATTERN = '%d+'
 local TRUE_COLOR_FEATURE = 'RGB'
 local SIXEL_FEATURE = 'sixel'
@@ -35,6 +36,16 @@ local TMUX_NO_PASSTHROUGH_REASON =
 
 ---@class terminal_capability
 local terminal_capability = {}
+
+---@return TerminalProps
+local function read_terminal_config()
+  return config_store.get().terminal --[[@as TerminalProps]]
+end
+
+---@return GraphicsProtocolEnum
+local function read_configured_protocol()
+  return read_terminal_config().graphics_protocol or GRAPHICS_PROTOCOL_ENUM.AUTO
+end
 
 ---@param text string
 ---@return boolean
@@ -101,10 +112,9 @@ local function detect_tmux_placeholder_protocol(client_props)
   if not client_props.features[TRUE_COLOR_FEATURE] then
     return GRAPHICS_PROTOCOL_ENUM.NONE, TMUX_NO_RGB_REASON
   end
-  local terminal_config = config_store.get().terminal --[[@as TerminalProps]]
   if
     not tmux_client.ensure_passthrough(
-      terminal_config.allow_tmux_passthrough == true
+      read_terminal_config().allow_tmux_passthrough == true
     )
   then
     return GRAPHICS_PROTOCOL_ENUM.NONE, TMUX_NO_PASSTHROUGH_REASON
@@ -139,7 +149,7 @@ end
 local function detect_direct_protocol()
   local identity = terminal_query.identity()
   if identity.name then
-    if identity.name == KITTY_NAME and identity.version then
+    if identity.name == TERMINAL_NAME_ENUM.KITTY and identity.version then
       if not is_kitty_version_supported(identity.version) then
         if identity.has_sixel then return GRAPHICS_PROTOCOL_ENUM.SIXEL end
         return GRAPHICS_PROTOCOL_ENUM.NONE,
@@ -171,9 +181,7 @@ end
 ---@return TerminalCapabilityProps
 function terminal_capability.detect()
   local is_inside_tmux = tmux_client.is_inside()
-  local terminal_config = config_store.get().terminal --[[@as TerminalProps]]
-  local configured_protocol = terminal_config.graphics_protocol
-    or GRAPHICS_PROTOCOL_ENUM.AUTO
+  local configured_protocol = read_configured_protocol()
   if configured_protocol == GRAPHICS_PROTOCOL_ENUM.NONE then
     return build_capability(
       GRAPHICS_PROTOCOL_ENUM.NONE,
@@ -208,14 +216,11 @@ end
 
 ---@return boolean
 function terminal_capability.shows_jpeg()
-  local terminal_config = config_store.get().terminal --[[@as TerminalProps]]
-  local configured_protocol = terminal_config.graphics_protocol
-    or GRAPHICS_PROTOCOL_ENUM.AUTO
   local capability = terminal_capability.detect()
-  return configured_protocol == GRAPHICS_PROTOCOL_ENUM.AUTO
+  return read_configured_protocol() == GRAPHICS_PROTOCOL_ENUM.AUTO
     and capability.protocol == GRAPHICS_PROTOCOL_ENUM.SIXEL
     and not capability.is_inside_tmux
-    and terminal_query.identity().name == WEZTERM_NAME
+    and terminal_query.identity().name == TERMINAL_NAME_ENUM.WEZTERM
 end
 
 return terminal_capability

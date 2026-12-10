@@ -1,9 +1,9 @@
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
+local terminal_escape = require 'scaled_markdown.core.terminal.terminal_escape'
 local tmux_passthrough =
   require 'scaled_markdown.core.terminal.tmux_passthrough'
 
 local ESCAPE_START = '\27_G'
-local ESCAPE_END = '\27\\'
 local CHUNK_SIZE = 4096
 local MORE_CHUNKS_FLAG = 1
 local LAST_CHUNK_FLAG = 0
@@ -20,7 +20,7 @@ local kitty_graphics_protocol = {}
 ---@param control_payload string
 ---@return string
 local function wrap(control_payload)
-  return ESCAPE_START .. control_payload .. ESCAPE_END
+  return ESCAPE_START .. control_payload .. terminal_escape.STRING_TERMINATOR
 end
 
 ---@param control_payloads string[]
@@ -64,30 +64,18 @@ local function build_chunk_payloads(control, rgba_pixels)
   return control_payloads
 end
 
----@param image_id integer
----@param rgba_pixels string
----@param pixel_width integer
----@param pixel_height integer
----@param columns integer
----@param rows integer
+---@param transmit KittyTransmitProps
 ---@return string[]
-function kitty_graphics_protocol.build_transmit_payloads(
-  image_id,
-  rgba_pixels,
-  pixel_width,
-  pixel_height,
-  columns,
-  rows
-)
+function kitty_graphics_protocol.build_transmit_payloads(transmit)
   return build_chunk_payloads(
     PLACEHOLDER_CONTROL_FORMAT:format(
-      pixel_width,
-      pixel_height,
-      image_id,
-      columns,
-      rows
+      transmit.pixel_width,
+      transmit.pixel_height,
+      transmit.image_id,
+      transmit.columns,
+      transmit.rows
     ),
-    rgba_pixels
+    transmit.rgba_pixels
   )
 end
 
@@ -106,30 +94,9 @@ function kitty_graphics_protocol.build_overlay(
   )
 end
 
----@param image_id integer
----@param rgba_pixels string
----@param pixel_width integer
----@param pixel_height integer
----@param columns integer
----@param rows integer
-function kitty_graphics_protocol.transmit_pixels(
-  image_id,
-  rgba_pixels,
-  pixel_width,
-  pixel_height,
-  columns,
-  rows
-)
-  send(
-    kitty_graphics_protocol.build_transmit_payloads(
-      image_id,
-      rgba_pixels,
-      pixel_width,
-      pixel_height,
-      columns,
-      rows
-    )
-  )
+---@param transmit KittyTransmitProps
+function kitty_graphics_protocol.transmit_pixels(transmit)
+  send(kitty_graphics_protocol.build_transmit_payloads(transmit))
 end
 
 ---@param image_id integer

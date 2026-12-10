@@ -1,9 +1,10 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local ICON_POSITION_ENUM =
   require 'scaled_markdown.mods.heading.icon_position_enum'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@class heading_icon_column
 local icon_column = {}
@@ -34,17 +35,11 @@ function icon_column.build(head_props, is_icon_row)
   local icon = renderer_style.icon(head_props)
   if not icon then return {} end
   if not is_icon_row then
-    return {
-      {
-        string.rep(' ', icon_column.measure(head_props)),
-        CORE_CONSTANTS.PADDING_HIGHLIGHT,
-      },
-    }
+    return { virtual_text_chunks.padding(icon_column.measure(head_props)) }
   end
   local chunks = gradient_chunks.from_text(icon, nil, head_props)
   if head_props.icon_gap and head_props.icon_gap ~= '' then
-    chunks[#chunks + 1] =
-      { head_props.icon_gap, CORE_CONSTANTS.PADDING_HIGHLIGHT }
+    chunks[#chunks + 1] = virtual_text_chunks.padding_text(head_props.icon_gap)
   end
   return chunks
 end

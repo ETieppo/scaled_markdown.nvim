@@ -1,4 +1,5 @@
 local HIDDEN_TEXT = ''
+local HIDDEN_LINE = ''
 
 ---@class concealed_range
 local concealed_range = {}
@@ -20,6 +21,24 @@ function concealed_range.hide(
     end_col = end_col,
     conceal = HIDDEN_TEXT,
   })
+end
+
+---@param writer ExtmarkWriterProps
+---@param range TextRangeProps
+function concealed_range.hide_range(writer, range)
+  concealed_range.hide(
+    writer,
+    range.start_row,
+    range.start_col,
+    range.end_row,
+    range.end_col
+  )
+end
+
+---@param writer ExtmarkWriterProps
+---@param row integer
+function concealed_range.hide_line(writer, row)
+  writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
 end
 
 return concealed_range

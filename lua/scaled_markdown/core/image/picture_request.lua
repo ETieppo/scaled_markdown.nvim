@@ -4,6 +4,8 @@ local image_service = require 'scaled_markdown.core.image.image_service'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
 
+local WINDOW_ROW_MARGIN = 2
+
 ---@class PictureRequestProps
 ---@field src? string
 ---@field width? string
@@ -29,11 +31,13 @@ end
 
 ---@param buf integer
 ---@param props PictureRequestProps
+---@param area SharedTextAreaProps
 ---@param max_columns integer
----@param max_rows integer
+---@param surrounding_rows? integer
 ---@return ImageArtProps? art
 ---@return PlacedPictureProps? picture
-function picture_request.load(buf, props, max_columns, max_rows)
+function picture_request.load(buf, props, area, max_columns, surrounding_rows)
+  if not image_service.is_available() then return nil end
   image_file_watcher.add(buf, image_source.locate(buf, props.src))
   local source = image_source.resolve(buf, props.src)
   if not source or not image_service.can_draw(source.path) then return nil end
@@ -45,14 +49,18 @@ function picture_request.load(buf, props, max_columns, max_rows)
     buf = buf,
     source = source,
     max_columns = max_columns,
-    max_rows = max_rows,
+    max_rows = math.max(
+      1,
+      area.height - WINDOW_ROW_MARGIN - (surrounding_rows or 0)
+    ),
     width_columns = width_columns,
     height_pixels = not width_columns and image_size.parse_height(props.height)
       or nil,
     motion = picture.motion,
   }
-  if art == nil then return image_service.last_drawn(source.path), picture end
-  return art or nil, picture
+  if art then return art, picture end
+  if art == false then return nil, picture end
+  return image_service.last_drawn(source.path), picture
 end
 
 return picture_request

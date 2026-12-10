@@ -1,9 +1,11 @@
+local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local node_width = require 'scaled_markdown.core.render.node_width'
 
 local BORDER_WIDTH = 1
 local TOP_BORDER_INDEX = 2
@@ -167,14 +169,8 @@ local function offset_col(win, placement, window_rect)
     left = left - vim.fn.getwininfo(win)[1].leftcol
   end
   if placement.col_offset then return left + placement.col_offset end
-  local buf = vim.api.nvim_win_get_buf(win)
-  local line = vim.api.nvim_buf_get_lines(
-    buf,
-    placement.row,
-    placement.row + 1,
-    false
-  )[1] or ''
-  return left + vim.fn.strdisplaywidth(line:sub(1, placement.col))
+  local line = buffer_line.read(vim.api.nvim_win_get_buf(win), placement.row)
+  return left + node_width.measure_prefix_width(line, placement.col)
 end
 
 ---@param win integer

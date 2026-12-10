@@ -1,8 +1,11 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 local visible_line = require 'scaled_markdown.core.render.visible_line'
 
 local BEFORE_ICONS_PRIORITY = 1
@@ -38,10 +41,8 @@ function html_centered_text.render(context_dto, entries, start_row, end_row)
         - (total_width - content_width)
       if padding > 0 then
         context_dto.writer.set_extmark(row, 0, {
-          virt_text = {
-            { (' '):rep(padding), CORE_CONSTANTS.PADDING_HIGHLIGHT },
-          },
-          virt_text_pos = 'inline',
+          virt_text = { virtual_text_chunks.padding(padding) },
+          virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
           priority = BEFORE_ICONS_PRIORITY,
         })
       end

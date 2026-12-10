@@ -25,22 +25,13 @@ function text_render.render(capture_dto, mod_context_dto)
   local context_dto = mod_context_dto
   if capture_dto.name == TEXT_CAPTURE_ENUM.DELIMITER then
     if context_dto.mod_config.conceal_delimiters then
-      concealed_range.hide(
-        context_dto.writer,
-        capture_dto.start_row,
-        capture_dto.start_col,
-        capture_dto.end_row,
-        capture_dto.end_col
-      )
+      concealed_range.hide_range(context_dto.writer, capture_dto)
     end
     return
   end
-  highlighted_range.apply(
+  highlighted_range.apply_range(
     context_dto.writer,
-    capture_dto.start_row,
-    capture_dto.start_col,
-    capture_dto.end_row,
-    capture_dto.end_col,
+    capture_dto,
     highlight_override.group(
       HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name],
       context_dto.mod_config

@@ -1,3 +1,5 @@
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
 
@@ -21,7 +23,7 @@ function thematic_break_render.render(capture_dto, mod_context_dto)
       nil,
       context_dto.mod_config
     ),
-    virt_text_pos = 'overlay',
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
 end
 

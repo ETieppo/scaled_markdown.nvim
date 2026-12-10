@@ -1,5 +1,6 @@
 ---@class config_migration
-local config_migration = {}
+---@field LEGACY_COLORS_KEY string
+local config_migration = { LEGACY_COLORS_KEY = 'colors' }
 
 ---@param config table<string, any>
 ---@param path string[]

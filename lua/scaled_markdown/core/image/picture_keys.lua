@@ -1,19 +1,18 @@
 local animation_player = require 'scaled_markdown.core.image.animation_player'
+local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local picture_fullscreen =
   require 'scaled_markdown.core.image.picture_fullscreen'
 
-local NORMAL_MODE = 'n'
 local PLAY_DESCRIPTION = 'Play or pause the picture'
 local FULLSCREEN_DESCRIPTION = 'Show the picture full screen'
 
 ---@class PictureKeysStateProps
 ---@field can_play boolean
 ---@field image_id? integer
----@field keys string[]
----@field replaced_mappings table<string, any>[]
+---@field keymap BufferKeymapProps
 
 ---@class picture_keys
 local picture_keys = {}
@@ -51,62 +50,45 @@ local function find_picture(buf)
 end
 
 ---@param buf integer
----@param state PictureKeysStateProps
+---@param keymap BufferKeymapProps
 ---@param key string|false|nil
 ---@param description string
 ---@param action fun(placement: ImagePlacementProps)
-local function map(buf, state, key, description, action)
+local function map(buf, keymap, key, description, action)
   if not key then return end
-  local replaced = vim.api.nvim_buf_call(
-    buf,
-    function() return vim.fn.maparg(key, NORMAL_MODE, false, true) end
-  )
-  if replaced.buffer == 1 then
-    table.insert(state.replaced_mappings, replaced)
-  end
-  table.insert(state.keys, key)
-  vim.keymap.set(NORMAL_MODE, key, function()
+  buffer_keymap.map(keymap, key, description, function()
     local placement = find_picture(buf)
     if placement then action(placement) end
-  end, { buffer = buf, nowait = true, desc = description })
+  end, { nowait = true })
 end
 
 ---@param buf integer
 ---@param is_playable boolean
 ---@return PictureKeysStateProps
 local function map_all(buf, is_playable)
-  ---@type PictureKeysStateProps
-  local state = { can_play = is_playable, keys = {}, replaced_mappings = {} }
+  local keymap = buffer_keymap.new(buf)
   local images = config_store.get().images --[[@as ImagesProps]]
   local keys = images.keys --[[@as ImageKeysProps]]
   if is_playable then
     map(
       buf,
-      state,
+      keymap,
       keys.play,
       PLAY_DESCRIPTION,
       function(placement) animation_player.toggle(placement.image_id) end
     )
   end
-  map(buf, state, keys.fullscreen, FULLSCREEN_DESCRIPTION, function(placement)
+  map(buf, keymap, keys.fullscreen, FULLSCREEN_DESCRIPTION, function(placement)
     picture_fullscreen.open(placement.picture --[[@as PlacedPictureProps]])
   end)
-  return state
+  return { can_play = is_playable, keymap = keymap }
 end
 
 ---@param buf integer
 function picture_keys.release(buf)
   local state = states_by_buffer[buf]
   states_by_buffer[buf] = nil
-  if not state or not vim.api.nvim_buf_is_valid(buf) then return end
-  for _, key in ipairs(state.keys) do
-    pcall(vim.keymap.del, NORMAL_MODE, key, { buffer = buf })
-  end
-  vim.api.nvim_buf_call(buf, function()
-    for _, mapping in ipairs(state.replaced_mappings) do
-      vim.fn.mapset(NORMAL_MODE, false, mapping)
-    end
-  end)
+  if state then buffer_keymap.release(state.keymap) end
 end
 
 ---@param buf integer

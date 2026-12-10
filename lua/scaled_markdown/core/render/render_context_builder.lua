@@ -1,3 +1,4 @@
+local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
 local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 
 ---@class render_context_builder
@@ -13,9 +14,7 @@ function render_context_builder.build(buf, win, writer)
     win = win,
     writer = writer,
     text_area_width = window_geometry.text_area_width(win),
-    line_at = function(row)
-      return vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''
-    end,
+    line_at = function(row) return buffer_line.read(buf, row) end,
     decorate_line_prefix = function() return {} end,
   }
 end
@@ -27,15 +26,7 @@ function render_context_builder.with_mod_config(
   base_context_dto,
   mod_config
 )
-  return {
-    buf = base_context_dto.buf,
-    win = base_context_dto.win,
-    writer = base_context_dto.writer,
-    text_area_width = base_context_dto.text_area_width,
-    line_at = base_context_dto.line_at,
-    decorate_line_prefix = base_context_dto.decorate_line_prefix,
-    mod_config = mod_config,
-  }
+  return vim.tbl_extend('force', base_context_dto, { mod_config = mod_config })
 end
 
 return render_context_builder

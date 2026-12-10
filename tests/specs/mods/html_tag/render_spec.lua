@@ -160,7 +160,7 @@ spec.describe('html_tag render', function()
     )
     expect.deep_equal(
       inline_texts(buf),
-      { html_tag_config().elements.img.icon .. 'clip.mp4' },
+      { html_tag_config().elements.video.icon .. 'clip.mp4' },
       'video label'
     )
   end)

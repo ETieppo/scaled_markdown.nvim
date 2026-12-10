@@ -1,25 +1,21 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
-local image_service = require 'scaled_markdown.core.image.image_service'
 local image_source = require 'scaled_markdown.core.image.image_source'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
-
-local HIDDEN_LINE = ''
-local HIDDEN_TEXT = ''
-local WINDOW_ROW_MARGIN = 2
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 ---@class ImageBlockProps: ImageWrapperProps, PictureRequestProps
 ---@field row integer
 ---@field wrapper? ImageWrapperProps
-
----@type [string, string][]
-local BLANK_VIRTUAL_LINE = {}
 
 ---@class image_block
 local image_block = {}
@@ -42,14 +38,9 @@ function image_block.render(context_dto, block)
   local wrapper = block.wrapper or block
   if not image_prefix.stands_alone(line, wrapper) then return false end
   if image_source.is_for_other_theme(block.src) then
-    context_dto.writer.set_extmark(
-      block.row,
-      0,
-      { conceal_lines = HIDDEN_LINE }
-    )
+    concealed_range.hide_line(context_dto.writer, block.row)
     return true
   end
-  if not image_service.is_available() then return false end
   local area = shared_text_area.resolve(context_dto)
   local wraps = does_wrap(context_dto, area, line)
   if wraps and vim.wo[context_dto.win].conceallevel == 0 then return false end
@@ -59,20 +50,16 @@ function image_block.render(context_dto, block)
   local art, picture = picture_request.load(
     context_dto.buf,
     block,
-    math.max(1, picture_width - indent),
-    math.max(1, area.height - WINDOW_ROW_MARGIN)
+    area,
+    math.max(1, picture_width - indent)
   )
   if not art then return false end
   local has_marker = not utf8_text.is_blank(prefix)
   local cover_col = has_marker and wrapper.start_col or 0
   local extra_line = has_marker
       and context_dto.decorate_line_prefix(block.row, wrapper.start_col)
-    or BLANK_VIRTUAL_LINE
-  ---@type [string, string][][]
-  local extra_lines = {}
-  for line_index = 1, art.rows - 1 do
-    extra_lines[line_index] = extra_line
-  end
+    or virtual_text_chunks.BLANK_LINE
+  local extra_lines = virtual_text_chunks.repeat_line(extra_line, art.rows - 1)
   local is_centered = html_alignment.is_centered(
     context_dto.buf,
     block.row,
@@ -89,17 +76,11 @@ function image_block.render(context_dto, block)
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   writer.drop_inline_text(block.row, wrapper.start_col, wrapper.end_col)
   if wraps then
-    writer.set_extmark(
-      block.row,
-      cover_col,
-      { end_row = block.row, end_col = #line, conceal = HIDDEN_TEXT }
-    )
+    concealed_range.hide(writer, block.row, cover_col, block.row, #line)
   end
   writer.set_extmark(block.row, cover_col, {
-    virt_text = {
-      { string.rep(' ', cover_width), CORE_CONSTANTS.PADDING_HIGHLIGHT },
-    },
-    virt_text_pos = 'overlay',
+    virt_text = { virtual_text_chunks.padding(cover_width) },
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
     virt_lines = extra_lines,
   })
   if not writer.is_revealed(block.row) then

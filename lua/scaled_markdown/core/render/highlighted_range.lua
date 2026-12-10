@@ -22,4 +22,18 @@ function highlighted_range.apply(
   })
 end
 
+---@param writer ExtmarkWriterProps
+---@param range TextRangeProps
+---@param highlight_group string
+function highlighted_range.apply_range(writer, range, highlight_group)
+  highlighted_range.apply(
+    writer,
+    range.start_row,
+    range.start_col,
+    range.end_row,
+    range.end_col,
+    highlight_group
+  )
+end
+
 return highlighted_range

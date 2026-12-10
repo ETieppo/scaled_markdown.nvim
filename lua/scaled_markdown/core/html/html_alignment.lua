@@ -2,34 +2,28 @@ local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local html_element_pairer =
   require 'scaled_markdown.core.html.html_element_pairer'
 local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
+local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
+local node_range = require 'scaled_markdown.core.parser.node_range'
 
 local HTML_BLOCK_NODE_TYPE = 'html_block'
 local PARAGRAPH_NODE_TYPE = 'paragraph'
 local OPENING_TAG_PATTERN = '^%s*<%a'
-local SECTION_NODE_TYPE = 'section'
----@type table<string, boolean>
-local TEXT_NODE_TYPES =
-  { [HTML_BLOCK_NODE_TYPE] = true, [PARAGRAPH_NODE_TYPE] = true }
+local TEXT_BLOCK_QUERY = '[(html_block) (paragraph)] @text_block'
+local SECTION_TEXT_BLOCK_QUERY =
+  '(section [(html_block) (paragraph)] @text_block)'
 local ALIGN_ATTRIBUTE = 'align'
 local CENTER_ALIGNMENT = 'center'
 
----@class HtmlCenteredRangeProps
----@field start_row integer
----@field start_col integer
----@field end_row integer
----@field end_col integer
-
 ---@class HtmlAlignmentCacheProps
----@field buf integer
 ---@field changedtick integer
----@field ranges HtmlCenteredRangeProps[]
+---@field ranges TextRangeProps[]
 ---@field text_rows table<integer, boolean>
 
 ---@class html_alignment
 local html_alignment = {}
 
----@type HtmlAlignmentCacheProps?
-local cache = nil
+---@type table<integer, HtmlAlignmentCacheProps>
+local cache_by_buffer = {}
 
 ---@param node TSNode
 ---@param text string
@@ -42,36 +36,39 @@ local function is_html(node, text)
     )
 end
 
----@param node TSNode
+---@param root TSNode
 ---@param buf integer
----@param tags HtmlTagProps[]
-local function collect_block_tags(node, buf, tags)
-  for child in node:iter_children() do
-    if TEXT_NODE_TYPES[child:type()] then
-      local text = vim.treesitter.get_node_text(child, buf)
-      local start_row, start_col = child:range()
-      if is_html(child, text) then
-        vim.list_extend(tags, html_tag_scanner.scan(text, start_row, start_col))
-      end
-    elseif child:named_child_count() > 0 then
-      collect_block_tags(child, buf, tags)
+---@return HtmlTagProps[]
+local function collect_block_tags(root, buf)
+  ---@type HtmlTagProps[]
+  local tags = {}
+  local query =
+    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN, TEXT_BLOCK_QUERY)
+  for _, text_block in query:iter_captures(root, buf) do
+    local text = vim.treesitter.get_node_text(text_block, buf)
+    if is_html(text_block, text) then
+      local start_row, start_col = text_block:range()
+      vim.list_extend(tags, html_tag_scanner.scan(text, start_row, start_col))
     end
   end
+  return tags
 end
 
----@param node TSNode
----@param text_rows table<integer, boolean>
-local function collect_text_rows(node, text_rows)
-  for child in node:iter_children() do
-    if child:type() == SECTION_NODE_TYPE then
-      collect_text_rows(child, text_rows)
-    elseif TEXT_NODE_TYPES[child:type()] then
-      local start_row, _, end_row, end_col = child:range()
-      for row = start_row, end_col == 0 and end_row - 1 or end_row do
-        text_rows[row] = true
-      end
+---@param root TSNode
+---@param buf integer
+---@return table<integer, boolean>
+local function collect_text_rows(root, buf)
+  ---@type table<integer, boolean>
+  local text_rows = {}
+  local query =
+    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN, SECTION_TEXT_BLOCK_QUERY)
+  for _, text_block in query:iter_captures(root, buf) do
+    local start_row, _, end_row, end_col = text_block:range()
+    for row = start_row, node_range.last_row(end_row, end_col) do
+      text_rows[row] = true
     end
   end
+  return text_rows
 end
 
 ---@param buf integer
@@ -83,26 +80,15 @@ local function mentions_alignment(buf)
 end
 
 ---@param buf integer
----@return HtmlCenteredRangeProps[] ranges
+---@return TextRangeProps[] ranges
 ---@return table<integer, boolean> text_rows
 local function build_ranges(buf)
-  ---@type HtmlCenteredRangeProps[]
+  ---@type TextRangeProps[]
   local ranges = {}
-  ---@type table<integer, boolean>
-  local text_rows = {}
-  if not mentions_alignment(buf) then return ranges, text_rows end
-  local ok, parser = pcall(
-    vim.treesitter.get_parser,
-    buf,
-    LANGUAGE_ENUM.MARKDOWN,
-    { error = false }
-  )
-  if not ok or not parser then return ranges, text_rows end
-  local tree = parser:parse()[1]
-  if not tree then return ranges, text_rows end
-  ---@type HtmlTagProps[]
-  local tags = {}
-  collect_block_tags(tree:root(), buf, tags)
+  if not mentions_alignment(buf) then return ranges, {} end
+  local root = markdown_tree.root(buf)
+  if not root then return ranges, {} end
+  local tags = collect_block_tags(root, buf)
   for _, element in ipairs(html_element_pairer.pair(tags)) do
     local opening_tag, closing_tag = element.opening_tag, element.closing_tag
     if
@@ -118,24 +104,21 @@ local function build_ranges(buf)
       }
     end
   end
-  if #ranges > 0 then collect_text_rows(tree:root(), text_rows) end
-  return ranges, text_rows
+  return ranges, #ranges > 0 and collect_text_rows(root, buf) or {}
 end
 
 ---@param buf integer
 ---@return HtmlAlignmentCacheProps
 local function resolve(buf)
   local changedtick = vim.api.nvim_buf_get_changedtick(buf)
-  if not (cache and cache.buf == buf and cache.changedtick == changedtick) then
-    local ranges, text_rows = build_ranges(buf)
-    cache = {
-      buf = buf,
-      changedtick = changedtick,
-      ranges = ranges,
-      text_rows = text_rows,
-    }
-  end
-  return cache --[[@as HtmlAlignmentCacheProps]]
+  local cached = cache_by_buffer[buf]
+  if cached and cached.changedtick == changedtick then return cached end
+  local ranges, text_rows = build_ranges(buf)
+  ---@type HtmlAlignmentCacheProps
+  local alignment =
+    { changedtick = changedtick, ranges = ranges, text_rows = text_rows }
+  cache_by_buffer[buf] = alignment
+  return alignment
 end
 
 ---@param first_row integer
@@ -164,6 +147,9 @@ function html_alignment.is_centered(buf, row, start_col, end_col)
   end
   return false
 end
+
+---@param buf integer
+function html_alignment.release(buf) cache_by_buffer[buf] = nil end
 
 ---@param buf integer
 ---@param first_row integer

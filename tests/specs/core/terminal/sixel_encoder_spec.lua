@@ -30,7 +30,7 @@ spec.describe('sixel_encoder', function()
         SEQUENCE_START
           .. '"1;1;2;1'
           .. BACKGROUND_REGISTER
-          .. '#0;2;100;0;0#0@$-'
+          .. '#0;2;100;0;0#0@-'
           .. SEQUENCE_END,
         'single pixel'
       )
@@ -45,7 +45,7 @@ spec.describe('sixel_encoder', function()
         SEQUENCE_START
           .. '"1;1;1;7'
           .. BACKGROUND_REGISTER
-          .. '#1;2;0;0;100#1~$-#1@$-'
+          .. '#1;2;0;0;100#1~-#1@-'
           .. SEQUENCE_END,
         'two bands'
       )
@@ -60,7 +60,7 @@ spec.describe('sixel_encoder', function()
         SEQUENCE_START
           .. '"1;1;6;1'
           .. BACKGROUND_REGISTER
-          .. '#0;2;100;0;0#1;2;0;0;100#0!5@$#1!5?@$-'
+          .. '#0;2;100;0;0#1;2;0;0;100#0!5@$#1!5?@-'
           .. SEQUENCE_END,
         'runs'
       )

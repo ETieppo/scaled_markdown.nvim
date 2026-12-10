@@ -2,8 +2,10 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local buffer_renderer_registry =
   require 'scaled_markdown.core.render.buffer_renderer_registry'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
+local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local html_centered_text =
   require 'scaled_markdown.core.html.html_centered_text'
 local image_placement_registry =
@@ -21,6 +23,8 @@ local treesitter_capture_iterator =
   require 'scaled_markdown.core.parser.treesitter_capture_iterator'
 local viewport_range = require 'scaled_markdown.core.render.viewport_range'
 local window_geometry = require 'scaled_markdown.core.render.window_geometry'
+local plugin_notifier =
+  require 'scaled_markdown.core.notification.plugin_notifier'
 
 ---@class render_pipeline
 local render_pipeline = {}
@@ -35,12 +39,8 @@ local reported_mod_failures = {}
 local function report_mod_failure(mod_name, error_message)
   if reported_mod_failures[mod_name] then return end
   reported_mod_failures[mod_name] = true
-  vim.notify(
-    ("[%s] mod '%s' failed: %s"):format(
-      CORE_CONSTANTS.PLUGIN_NAME,
-      mod_name,
-      error_message
-    ),
+  plugin_notifier.notify(
+    ("mod '%s' failed: %s"):format(mod_name, error_message),
     vim.log.levels.ERROR
   )
 end
@@ -59,7 +59,7 @@ local function render_mod(
 )
   local mod_name = registered_mod.props.name
   local mod_config = config_store.get_mod_config(mod_name)
-  if not mod_config.enabled then return end
+  if not config_toggle.is_enabled(mod_config) then return end
   local context_dto =
     render_context_builder.with_mod_config(base_context_dto, mod_config)
   ---@type boolean, any
@@ -81,8 +81,12 @@ function render_pipeline.namespace_id() return namespace_id end
 
 ---@param buf integer
 function render_pipeline.clear(buf)
+  for _, registered_mod in ipairs(mod_registry.list()) do
+    if registered_mod.props.release then registered_mod.props.release(buf) end
+  end
   image_placement_registry.clear(buf)
   picture_lifecycle.clear(buf)
+  html_alignment.release(buf)
   extmark_batch.forget(buf)
   if vim.api.nvim_buf_is_valid(buf) then
     vim.api.nvim_buf_clear_namespace(buf, namespace_id, 0, -1)

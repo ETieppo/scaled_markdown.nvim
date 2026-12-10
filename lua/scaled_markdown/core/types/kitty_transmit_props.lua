@@ -1,0 +1,7 @@
+---@class KittyTransmitProps
+---@field image_id integer
+---@field rgba_pixels string
+---@field pixel_width integer
+---@field pixel_height integer
+---@field columns integer
+---@field rows integer

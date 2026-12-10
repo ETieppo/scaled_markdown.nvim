@@ -1,0 +1,10 @@
+---@class LruStoreProps
+---@field get fun(key: string): any
+---@field lookup fun(key: string): any
+---@field put fun(key: string, value: any)
+---@field remove fun(key: string): any
+---@field find_oldest fun(is_eligible?: fun(key: string): boolean): string?
+---@field find_key fun(predicate: fun(value: any): boolean): string?
+---@field keys fun(): string[]
+---@field count fun(): integer
+---@field clear fun()

@@ -6,6 +6,13 @@ local bit = require 'bit'
 ---@class config_cascade
 local config_cascade = {}
 
+---@param axes ConfigAxisProps[]
+---@param axis_index integer
+---@return integer
+local function axis_bit(axes, axis_index)
+  return bit.lshift(1, #axes - axis_index)
+end
+
 ---@param axis ConfigAxisProps
 ---@param node ConfigNodeProps
 ---@return ConfigNodeProps?
@@ -99,8 +106,11 @@ local function find_layer(axes, source, selection, mask)
   ---@type ConfigNodeProps?
   local node = source
   for axis_index = 1, #axes do
-    local bit = 2 ^ (#axes - axis_index)
-    if node and selection[axis_index] and math.floor(mask / bit) % 2 == 1 then
+    if
+      node
+      and selection[axis_index]
+      and bit.band(mask, axis_bit(axes, axis_index)) ~= 0
+    then
       local parent = axis_parent(axes[axis_index], node)
       local child = parent and parent[selection[axis_index]]
       node = type(child) == 'table' and child or nil
@@ -118,10 +128,10 @@ local function build_layer_masks(axes, selection)
   local selected_mask = 0
   for axis_index = 1, #axes do
     if selection[axis_index] then
-      selected_mask = selected_mask + 2 ^ (#axes - axis_index)
+      selected_mask = bit.bor(selected_mask, axis_bit(axes, axis_index))
     end
   end
-  for mask = 0, 2 ^ #axes - 1 do
+  for mask = 0, bit.lshift(1, #axes) - 1 do
     if bit.band(mask, selected_mask) == mask then masks[#masks + 1] = mask end
   end
   return masks

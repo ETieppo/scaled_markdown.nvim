@@ -1,3 +1,4 @@
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local CHECKBOX_CAPTURE_ENUM =
@@ -19,7 +20,7 @@ function checkbox_render.render(capture_dto, mod_context_dto)
   local state_props = (
     is_checked and mod_config.checked or mod_config.unchecked
   ) or mod_config
-  if state_props.enabled == false then return end
+  if not config_toggle.is_enabled(state_props) then return end
   context_dto.writer.set_extmark(capture_dto.start_row, capture_dto.start_col, {
     end_row = capture_dto.end_row,
     end_col = capture_dto.end_col,

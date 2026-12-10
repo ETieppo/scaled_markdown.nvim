@@ -1,3 +1,5 @@
+local NORMAL_HIGHLIGHT = 'Normal'
+
 ---@class CoreConstantsProps
 ---@field PLUGIN_NAME string
 ---@field NAMESPACE_NAME string
@@ -6,6 +8,7 @@
 ---@field BUFFER_AUGROUP_PREFIX string
 ---@field COMMAND_NAME string
 ---@field GRADIENT_HIGHLIGHT_PREFIX string
+---@field NORMAL_HIGHLIGHT string
 ---@field PADDING_HIGHLIGHT string
 ---@field RENDER_DEBOUNCE_MS integer
 ---@field VIEWPORT_MARGIN_LINES integer
@@ -21,7 +24,8 @@ local CORE_CONSTANTS = {
   BUFFER_AUGROUP_PREFIX = 'ScaledMarkdownBuffer',
   COMMAND_NAME = 'ScaledMarkdown',
   GRADIENT_HIGHLIGHT_PREFIX = 'ScaledMarkdownGradient',
-  PADDING_HIGHLIGHT = 'Normal',
+  NORMAL_HIGHLIGHT = NORMAL_HIGHLIGHT,
+  PADDING_HIGHLIGHT = NORMAL_HIGHLIGHT,
   RENDER_DEBOUNCE_MS = 25,
   VIEWPORT_MARGIN_LINES = 40,
   TEXT_ART_TIMEOUT_MS = 3000,
