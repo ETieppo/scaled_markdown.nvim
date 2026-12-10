@@ -1,4 +1,5 @@
-local HIDDEN_LINE = ''
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+
 local WHITESPACE_PATTERN = '%s'
 
 ---@class html_empty_row_concealer
@@ -55,7 +56,7 @@ function html_empty_row_concealer.conceal(state, line_at)
       not state.anchored_rows[row]
       and is_fully_hidden(line_at(row), hidden_columns)
     then
-      state.writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+      concealed_range.hide_line(state.writer, row)
     end
   end
 end

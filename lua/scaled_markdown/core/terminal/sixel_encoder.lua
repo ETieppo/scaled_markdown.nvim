@@ -1,21 +1,19 @@
 local bit = require 'bit'
+local color_math = require 'scaled_markdown.core.highlight.color_math'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
+local sixel_band_writer =
+  require 'scaled_markdown.core.terminal.sixel_band_writer'
+local terminal_escape = require 'scaled_markdown.core.terminal.terminal_escape'
 
 local SEQUENCE_START = '\27P0;1;0q'
-local SEQUENCE_END = '\27\\'
 local RASTER_ATTRIBUTES_FORMAT = '"1;1;%d;%d'
-local COLOR_DEFINITION_FORMAT = '#%d;2;%d;%d;%d'
-local COLOR_SELECTION_FORMAT = '#%d'
-local REPEAT_FORMAT = '!%d%s'
-local CARRIAGE_RETURN = '$'
-local NEXT_BAND = '-'
-local BAND_HEIGHT = 6
-local SIXEL_CHARACTER_OFFSET = 63
-local MIN_REPEAT_LENGTH = 4
-local MAX_CHANNEL_VALUE = 255
+local COLOR_DEFINITION_FORMAT = sixel_band_writer.COLOR_INTRODUCER
+  .. '%d;2;%d;%d;%d'
+local COLOR_SELECTION_FORMAT = sixel_band_writer.COLOR_INTRODUCER .. '%d'
+local BAND_HEIGHT = sixel_band_writer.BAND_HEIGHT
 local MAX_PERCENT = 100
 local TRANSPARENT_INDEX = 0
 local BACKGROUND_REGISTER = 255
-local EMPTY_SIXEL = '?'
 
 ---@class sixel_encoder
 local sixel_encoder = {}
@@ -23,67 +21,9 @@ local sixel_encoder = {}
 ---@param channel_value number
 ---@return integer
 local function to_percent(channel_value)
-  return math.floor(channel_value * MAX_PERCENT / MAX_CHANNEL_VALUE + 0.5)
-end
-
----@param parts string[]
----@param character string
----@param count integer
-local function append_run(parts, character, count)
-  if count >= MIN_REPEAT_LENGTH then
-    parts[#parts + 1] = REPEAT_FORMAT:format(count, character)
-  else
-    parts[#parts + 1] = character:rep(count)
-  end
-end
-
----@param parts string[]
----@param column_bits table<integer, integer>
----@param last_column integer
-function sixel_encoder.append_row(parts, column_bits, last_column)
-  local run_character = nil
-  local run_length = 0
-  for column = 1, last_column do
-    local character =
-      string.char(SIXEL_CHARACTER_OFFSET + (column_bits[column] or 0))
-    if character == run_character then
-      run_length = run_length + 1
-    else
-      if run_character then append_run(parts, run_character, run_length) end
-      run_character, run_length = character, 1
-    end
-  end
-  if run_character then append_run(parts, run_character, run_length) end
-end
-
----@param pixel_indices integer[]
----@param width integer
----@param height integer
----@param band_top integer
----@return table<integer, table<integer, integer>>, table<integer, integer>
-local function collect_band(pixel_indices, width, height, band_top)
-  ---@type table<integer, table<integer, integer>>
-  local bits_by_index = {}
-  ---@type table<integer, integer>
-  local last_column_by_index = {}
-  for band_row = 0, math.min(BAND_HEIGHT, height - band_top) - 1 do
-    local row_base = (band_top + band_row) * width
-    local row_bit = bit.lshift(1, band_row)
-    for column = 1, width do
-      local index = pixel_indices[row_base + column]
-      if index ~= TRANSPARENT_INDEX then
-        local column_bits = bits_by_index[index]
-        if not column_bits then
-          column_bits = {}
-          bits_by_index[index] = column_bits
-        end
-        column_bits[column] = bit.bor(column_bits[column] or 0, row_bit)
-        last_column_by_index[index] =
-          math.max(last_column_by_index[index] or 0, column)
-      end
-    end
-  end
-  return bits_by_index, last_column_by_index
+  return number_rounding.round(
+    channel_value * MAX_PERCENT / color_math.MAX_CHANNEL_VALUE
+  )
 end
 
 ---@param register integer
@@ -98,26 +38,43 @@ function sixel_encoder.define_color(register, rgb)
   )
 end
 
+---@param register integer
+---@return string
+function sixel_encoder.select_color(register)
+  return COLOR_SELECTION_FORMAT:format(register)
+end
+
 ---@param background_rgb integer[]
 ---@return string[]
 local function build_background_register(background_rgb)
   return {
     sixel_encoder.define_color(BACKGROUND_REGISTER, background_rgb),
-    COLOR_SELECTION_FORMAT:format(BACKGROUND_REGISTER),
-    EMPTY_SIXEL,
-    CARRIAGE_RETURN,
+    sixel_encoder.select_color(BACKGROUND_REGISTER),
+    sixel_band_writer.EMPTY_SIXEL,
+    sixel_band_writer.CARRIAGE_RETURN,
   }
 end
 
 ---@param pixel_indices integer[]
----@param palette integer[][]
----@return string[]
-local function build_color_definitions(pixel_indices, palette)
+---@return table<integer, boolean> used_indices
+---@return integer highest_index
+local function collect_used_indices(pixel_indices)
   ---@type table<integer, boolean>
   local used_indices = {}
+  local highest_index = TRANSPARENT_INDEX
   for _, index in ipairs(pixel_indices) do
-    if index ~= TRANSPARENT_INDEX then used_indices[index] = true end
+    if index ~= TRANSPARENT_INDEX then
+      used_indices[index] = true
+      highest_index = math.max(highest_index, index)
+    end
   end
+  return used_indices, highest_index
+end
+
+---@param used_indices table<integer, boolean>
+---@param palette integer[][]
+---@return string[]
+local function build_color_definitions(used_indices, palette)
   ---@type string[]
   local definitions = {}
   for index, rgb in ipairs(palette) do
@@ -136,7 +93,28 @@ function sixel_encoder.wrap(width, height, body)
   return SEQUENCE_START
     .. RASTER_ATTRIBUTES_FORMAT:format(width, height)
     .. body
-    .. SEQUENCE_END
+    .. terminal_escape.STRING_TERMINATOR
+end
+
+---@param pixel_indices integer[]
+---@param width integer
+---@param height integer
+---@param band_writer SixelBandWriterProps
+---@param band_top integer
+---@return string
+local function encode_band(pixel_indices, width, height, band_writer, band_top)
+  local mark = band_writer.mark
+  for band_row = 0, math.min(BAND_HEIGHT, height - band_top) - 1 do
+    local row_base = (band_top + band_row) * width
+    local row_bit = bit.lshift(1, band_row)
+    for column = 1, width do
+      local index = pixel_indices[row_base + column]
+      if index ~= TRANSPARENT_INDEX then
+        mark(index - 1, column - 1, row_bit)
+      end
+    end
+  end
+  return band_writer.write()
 end
 
 ---@param pixel_indices integer[]
@@ -152,23 +130,13 @@ function sixel_encoder.encode(
   palette,
   background_rgb
 )
+  local used_indices, highest_index = collect_used_indices(pixel_indices)
   local parts = build_background_register(background_rgb)
-  vim.list_extend(parts, build_color_definitions(pixel_indices, palette))
+  vim.list_extend(parts, build_color_definitions(used_indices, palette))
+  local band_writer = sixel_band_writer.new(width, highest_index)
   for band_top = 0, height - 1, BAND_HEIGHT do
-    local bits_by_index, last_column_by_index =
-      collect_band(pixel_indices, width, height, band_top)
-    local band_indices = vim.tbl_keys(bits_by_index)
-    table.sort(band_indices)
-    for _, index in ipairs(band_indices) do
-      parts[#parts + 1] = COLOR_SELECTION_FORMAT:format(index - 1)
-      sixel_encoder.append_row(
-        parts,
-        bits_by_index[index],
-        last_column_by_index[index]
-      )
-      parts[#parts + 1] = CARRIAGE_RETURN
-    end
-    parts[#parts + 1] = NEXT_BAND
+    parts[#parts + 1] =
+      encode_band(pixel_indices, width, height, band_writer, band_top)
   end
   return sixel_encoder.wrap(width, height, table.concat(parts))
 end

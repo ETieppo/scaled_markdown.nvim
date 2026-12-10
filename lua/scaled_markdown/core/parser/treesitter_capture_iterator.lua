@@ -1,6 +1,6 @@
-local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local capture_dto_builder =
   require 'scaled_markdown.core.parser.capture_dto_builder'
+local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 
 ---@class treesitter_capture_iterator
 local treesitter_capture_iterator = {}
@@ -23,13 +23,8 @@ function treesitter_capture_iterator.collect_trees_by_language(
   start_row,
   end_row
 )
-  local ok, parser = pcall(
-    vim.treesitter.get_parser,
-    buf,
-    LANGUAGE_ENUM.MARKDOWN,
-    { error = false }
-  )
-  if not ok or not parser then return nil end
+  local parser = markdown_tree.parser(buf)
+  if not parser then return nil end
   parser:parse { start_row, end_row }
   ---@type table<string, TSTree[]>
   local trees_by_language = {}

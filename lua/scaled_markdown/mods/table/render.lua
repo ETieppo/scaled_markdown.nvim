@@ -1,6 +1,8 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local table_column_fitter =
@@ -14,11 +16,8 @@ local table_pictures = require 'scaled_markdown.mods.table.table_pictures'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 local table_row_decoration =
   require 'scaled_markdown.mods.table.table_row_decoration'
-local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
-
-local HIDDEN_LINE = ''
 
 ---@alias TableContextProps RenderContextProps<TableConfigProps>
 
@@ -73,14 +72,6 @@ local function decorate_body_row(
     next_body_index
 end
 
----@param row integer
----@param table_dto TableProps
----@param context_dto TableContextProps
----@return integer
-local function measure_source_width(row, table_dto, context_dto)
-  return utf8_text.display_width(context_dto.line_at(row)) - table_dto.left_col
-end
-
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
 ---@return integer?
@@ -103,21 +94,6 @@ local function find_preceding_row(table_dto, context_dto)
   return preceding_row
 end
 
----@param lines TableVirtualLineProps[]
----@param table_dto TableProps
----@return TableVirtualLineProps[]
-local function indent_lines(lines, table_dto)
-  ---@type [string, string]
-  local indent_chunk =
-    { string.rep(' ', table_dto.left_col), CORE_CONSTANTS.PADDING_HIGHLIGHT }
-  ---@type TableVirtualLineProps[]
-  local indented_lines = {}
-  for line_index, chunks in ipairs(lines) do
-    indented_lines[line_index] = { indent_chunk, unpack(chunks) }
-  end
-  return indented_lines
-end
-
 ---@param anchor_dto TableAnchorProps
 ---@param table_dto TableProps
 ---@param context_dto TableContextProps
@@ -125,18 +101,16 @@ end
 local function overlay_anchor(anchor_dto, table_dto, context_dto, writer)
   local chunks = anchor_dto.overlay_line
   if not chunks then return end
-  local uncovered_width = measure_source_width(
-    anchor_dto.row,
-    table_dto,
-    context_dto
+  local uncovered_width = node_width.measure_source_width(
+    context_dto.line_at(anchor_dto.row),
+    table_dto.left_col
   ) - virtual_text_chunks.measure_width(chunks)
   if uncovered_width > 0 then
-    chunks[#chunks + 1] =
-      { string.rep(' ', uncovered_width), CORE_CONSTANTS.PADDING_HIGHLIGHT }
+    chunks[#chunks + 1] = virtual_text_chunks.padding(uncovered_width)
   end
   writer.set_extmark(anchor_dto.row, table_dto.left_col, {
     virt_text = chunks,
-    virt_text_pos = 'overlay',
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
 end
 
@@ -147,20 +121,26 @@ end
 local function write_plan(plan_dto, table_dto, context_dto, writer_by_row)
   for _, row in ipairs(plan_dto.concealed_rows) do
     local writer = writer_by_row[row] or context_dto.writer
-    writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+    concealed_range.hide_line(writer, row)
   end
   for _, anchor_dto in ipairs(plan_dto.anchors) do
     local writer = writer_by_row[anchor_dto.row] or context_dto.writer
     overlay_anchor(anchor_dto, table_dto, context_dto, writer)
     if #anchor_dto.lines_above > 0 then
       writer.set_extmark(anchor_dto.row, 0, {
-        virt_lines = indent_lines(anchor_dto.lines_above, table_dto),
+        virt_lines = virtual_text_chunks.indent_lines(
+          anchor_dto.lines_above,
+          table_dto.left_col
+        ),
         virt_lines_above = true,
       })
     end
     if #anchor_dto.lines_below > 0 then
       writer.set_extmark(anchor_dto.row, 0, {
-        virt_lines = indent_lines(anchor_dto.lines_below, table_dto),
+        virt_lines = virtual_text_chunks.indent_lines(
+          anchor_dto.lines_below,
+          table_dto.left_col
+        ),
       })
     end
   end
@@ -217,8 +197,10 @@ function table_render.render(capture_dto, mod_context_dto)
     )
     body_index = decorated_body_index
     local row = row_dto.row
-    local is_wide = measure_source_width(row, table_dto, context_dto)
-      > available_width
+    local is_wide = node_width.measure_source_width(
+      context_dto.line_at(row),
+      table_dto.left_col
+    ) > available_width
     writer_by_row[row] = context_dto.writer
     if table_pictures.has_any(row_dto) then
       writer_by_row[row] = context_dto.writer.until_edited

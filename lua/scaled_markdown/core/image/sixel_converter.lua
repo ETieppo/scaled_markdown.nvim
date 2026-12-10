@@ -3,6 +3,7 @@ local file_reader = require 'scaled_markdown.core.file.file_reader'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
 local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
@@ -12,8 +13,7 @@ local VECTOR_DENSITY = '288'
 local VECTOR_READERS = { rsvg = true, svgz = true }
 local FIRST_FRAME_SUFFIX = '[0]'
 local WHOLE_IMAGE_FILE = 'whole.six'
-local STRIP_FILES = 'strip-%04d.six'
-local STRIP_FILE_PATTERN = '^strip%-%d+%.six$'
+local STRIP_FILES = numbered_files.define('strip', 'six')
 local STILL_COLORS = '256'
 
 ---@class ImageArtProps
@@ -44,9 +44,7 @@ function sixel_converter.build_command(
   local images = config_store.get().images --[[@as ImagesProps]]
   local geometry = ('%dx%d'):format(box.width, box.height)
   if not box.is_filled then geometry = geometry .. '>' end
-  ---@type string[]
-  local command = { images.command }
-  vim.list_extend(command, magick_limits.ARGUMENTS)
+  local command = magick_limits.limited_command(images.command)
   if box.is_filled and VECTOR_READERS[source.reader] then
     vim.list_extend(command, { '-density', VECTOR_DENSITY })
   end
@@ -66,7 +64,7 @@ function sixel_converter.build_command(
     ('%dx%d'):format(box.width, cell_size.height),
     '+repage',
     '+adjoin',
-    'sixel:' .. vim.fs.joinpath(directory, STRIP_FILES),
+    'sixel:' .. numbered_files.template_path(STRIP_FILES, directory),
   })
   return command
 end
@@ -83,7 +81,7 @@ function sixel_converter.register(directory, cell_size)
   local byte_count = #payload --[[@as string]]
   ---@type string[]
   local strips = {}
-  for _, path in ipairs(file_reader.list_sorted(directory, STRIP_FILE_PATTERN)) do
+  for _, path in ipairs(numbered_files.list(STRIP_FILES, directory)) do
     local strip = file_reader.read(path) or ''
     strips[#strips + 1] = strip
     byte_count = byte_count + #strip

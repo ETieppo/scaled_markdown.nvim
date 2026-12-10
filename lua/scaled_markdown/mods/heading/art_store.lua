@@ -28,4 +28,7 @@ function art_store.forget(buf, row)
   if art_by_row then art_by_row[row] = nil end
 end
 
+---@param buf integer
+function art_store.release(buf) art_by_row_by_buffer[buf] = nil end
+
 return art_store

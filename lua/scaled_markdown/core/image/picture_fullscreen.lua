@@ -1,8 +1,10 @@
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local buffer_renderer_registry =
   require 'scaled_markdown.core.render.buffer_renderer_registry'
+local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
+local config_store = require 'scaled_markdown.core.config.config_store'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
@@ -11,11 +13,14 @@ local node_width = require 'scaled_markdown.core.render.node_width'
 local positioned_image_painter =
   require 'scaled_markdown.core.render.positioned_image_painter'
 
-local NORMAL_MODE = 'n'
 ---@type string[]
-local PLAY_KEYS = { '<Space>', '<CR>' }
+local FIXED_PLAY_KEYS = { '<Space>' }
 ---@type string[]
-local CLOSE_KEYS = { 'f', 'q', '<Esc>' }
+local FIXED_CLOSE_KEYS = { 'q', '<Esc>' }
+local PLAY_DESCRIPTION = 'Play or pause the full screen picture'
+local CLOSE_DESCRIPTION = 'Leave the full screen picture'
+---@type vim.keymap.set.Opts
+local KEY_OPTIONS = { nowait = true }
 ---@type string[]
 local CLOSE_EVENTS = { 'BufLeave', 'BufWipeout' }
 local FLOAT_HIGHLIGHT = 'NormalFloat:Normal'
@@ -108,18 +113,33 @@ function picture_fullscreen.close()
   positioned_image_painter.request_repaint()
 end
 
+---@param configured_key string|false|nil
+---@param fixed_keys string[]
+---@return string[]
+local function with_configured_key(configured_key, fixed_keys)
+  if not configured_key then return fixed_keys end
+  return vim.list_extend({ configured_key }, fixed_keys)
+end
+
 ---@param fullscreen FullscreenProps
 local function register_keys(fullscreen)
-  local options = { buffer = fullscreen.buf, nowait = true }
-  for _, key in ipairs(PLAY_KEYS) do
-    vim.keymap.set(NORMAL_MODE, key, function()
+  local keymap = buffer_keymap.new(fullscreen.buf)
+  local keys = config_store.get().images.keys --[[@as ImageKeysProps]]
+  for _, key in ipairs(with_configured_key(keys.play, FIXED_PLAY_KEYS)) do
+    buffer_keymap.map(keymap, key, PLAY_DESCRIPTION, function()
       if fullscreen.image_id then
         animation_player.toggle(fullscreen.image_id)
       end
-    end, options)
+    end, KEY_OPTIONS)
   end
-  for _, key in ipairs(CLOSE_KEYS) do
-    vim.keymap.set(NORMAL_MODE, key, picture_fullscreen.close, options)
+  for _, key in ipairs(with_configured_key(keys.fullscreen, FIXED_CLOSE_KEYS)) do
+    buffer_keymap.map(
+      keymap,
+      key,
+      CLOSE_DESCRIPTION,
+      picture_fullscreen.close,
+      KEY_OPTIONS
+    )
   end
 end
 

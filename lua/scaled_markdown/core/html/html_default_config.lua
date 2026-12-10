@@ -35,6 +35,7 @@ local DEFAULT_HTML_CONFIG = {
     small = { highlight = GROUPS.SMALL },
     a = { highlight = GROUPS.LINK, icon = '🔗' },
     img = { icon = '󰋫 ' },
+    video = { icon = '󰕧 ' },
   },
   conceal_comments = false,
 }

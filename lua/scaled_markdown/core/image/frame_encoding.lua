@@ -1,3 +1,4 @@
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
 local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 
 ---@class MotionEncodeProps
@@ -16,6 +17,7 @@ local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 local frame_encoding = {
   SIXEL_COLORS = tostring(playback_icon.FRAME_COLORS),
   MAX_TOTAL_BYTES = 64 * 1024 * 1024,
+  SIXEL_FRAME_FILES = numbered_files.define('frame', 'six'),
 }
 
 ---@param props MotionEncodeProps

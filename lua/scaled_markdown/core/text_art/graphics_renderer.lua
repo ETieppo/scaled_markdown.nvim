@@ -17,6 +17,7 @@ local graphics_placeholder_builder =
   require 'scaled_markdown.core.text_art.graphics_placeholder_builder'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
+local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_image_background =
@@ -33,7 +34,6 @@ local LINE_HEIGHT_TO_POINT_SIZE = 0.82
 local LINE_SPACING_PIXELS = 1
 local CANVAS_PADDING_PIXELS = 2
 local NO_INK_WIDTH = 0
-local MIN_VISIBLE_COVERAGE = 0.5 / 255
 
 ---@class GraphicsImageProps
 ---@field bitmap CoverageBitmapProps
@@ -49,7 +49,10 @@ local graphics_renderer = {}
 local function measure_ink_width(bitmap)
   for column = bitmap.width, 1, -1 do
     for row = 0, bitmap.height - 1 do
-      if bitmap.values[row * bitmap.width + column] >= MIN_VISIBLE_COVERAGE then
+      if
+        bitmap.values[row * bitmap.width + column]
+        >= rgba_pixel.MIN_VISIBLE_OPACITY
+      then
         return column
       end
     end
@@ -176,20 +179,20 @@ local function place_image(image, style_props, cell_size, protocol)
     return place_sixel_image(image, style_props, columns, rows)
   end
   local image_id, highlight_group = graphics_image_registry.allocate()
-  kitty_graphics_protocol.transmit_pixels(
-    image_id,
-    graphics_pixel_encoder.encode_rgba(
+  kitty_graphics_protocol.transmit_pixels {
+    image_id = image_id,
+    rgba_pixels = graphics_pixel_encoder.encode_rgba(
       image.bitmap,
       image.ink_width,
       image.width,
       image.height,
       style_props.gradient_colors
     ),
-    image.width,
-    image.height,
-    columns,
-    rows
-  )
+    pixel_width = image.width,
+    pixel_height = image.height,
+    columns = columns,
+    rows = rows,
+  }
   return {
     lines = graphics_placeholder_builder.build_lines(columns, rows),
     highlight = highlight_group,

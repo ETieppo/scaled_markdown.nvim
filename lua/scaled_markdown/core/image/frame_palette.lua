@@ -1,9 +1,10 @@
 local bit = require 'bit'
+local color_math = require 'scaled_markdown.core.highlight.color_math'
 local ffi = require 'ffi'
 
 local PIXEL_VALUES = 65536
 local BYTES_PER_COUNT = 4
-local MAX_CHANNEL_VALUE = 255
+local MAX_CHANNEL_VALUE = color_math.MAX_CHANNEL_VALUE
 ---@type ChannelProps[]
 local CHANNELS = {
   { shift = 11, mask = 31 },

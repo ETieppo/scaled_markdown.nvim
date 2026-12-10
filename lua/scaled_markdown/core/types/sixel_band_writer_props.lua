@@ -1,0 +1,3 @@
+---@class SixelBandWriterProps
+---@field mark fun(register: integer, column: integer, row_bit: integer)
+---@field write fun(): string

@@ -1,8 +1,10 @@
-local KEY_SEPARATOR = '\31'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
+
 local NO_END = ''
 local END_ROW_OPTION = 'end_row'
 local END_COL_OPTION = 'end_col'
-local INLINE_POSITION = 'inline'
 
 ---@class ExtmarkBatchEntryProps
 ---@field row integer
@@ -53,12 +55,12 @@ end
 ---@return string
 local function build_key(row, col, end_row, end_col, style)
   local has_end = end_row ~= nil or end_col ~= nil
-  return table.concat({
+  return cache_key.join {
     col,
     has_end and (end_row or row) or NO_END,
     has_end and (end_col or 0) or NO_END,
     style,
-  }, KEY_SEPARATOR)
+  }
 end
 
 ---@param entries { key: string }[]
@@ -160,7 +162,8 @@ function extmark_batch.new(buf, namespace_id)
           return entry.row ~= row
             or entry.col < start_col
             or entry.col >= end_col
-            or entry.options.virt_text_pos ~= INLINE_POSITION
+            or entry.options.virt_text_pos
+              ~= VIRTUAL_TEXT_POSITION_ENUM.INLINE
         end,
         entries
       )

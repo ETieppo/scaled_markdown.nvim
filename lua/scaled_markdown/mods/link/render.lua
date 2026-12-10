@@ -1,11 +1,9 @@
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
-local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local decorated_label = require 'scaled_markdown.core.render.decorated_label'
 local node_children = require 'scaled_markdown.core.parser.node_children'
-local highlighted_range =
-  require 'scaled_markdown.core.render.highlighted_range'
-local inline_virtual_text =
-  require 'scaled_markdown.core.render.inline_virtual_text'
+local node_range = require 'scaled_markdown.core.parser.node_range'
 local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.link_capture_enum'
 local link_highlight = require 'scaled_markdown.mods.link.highlight'
 
@@ -20,41 +18,17 @@ local link_render = {}
 ---@param link_capture_dto CaptureProps
 ---@param context_dto LinkContextProps
 local function render_labeled_link(link_capture_dto, context_dto)
-  if context_dto.mod_config.enabled == false then return end
+  if not config_toggle.is_enabled(context_dto.mod_config) then return end
   local text_node =
     node_children.find_by_type(link_capture_dto.node, LINK_TEXT_NODE_TYPE)
   if not text_node then return end
-  local text_start_row, text_start_col, text_end_row, text_end_col =
-    text_node:range()
-  local writer = context_dto.writer
-  inline_virtual_text.add(
-    writer,
-    link_capture_dto.start_row,
-    link_capture_dto.start_col,
+  decorated_label.render(
+    context_dto.writer,
+    link_capture_dto,
+    node_range.of(text_node),
     context_dto.mod_config.icon,
-    highlight_override.group(link_highlight.GROUPS.ICON, context_dto.mod_config)
-  )
-  concealed_range.hide(
-    writer,
-    link_capture_dto.start_row,
-    link_capture_dto.start_col,
-    text_start_row,
-    text_start_col
-  )
-  highlighted_range.apply(
-    writer,
-    text_start_row,
-    text_start_col,
-    text_end_row,
-    text_end_col,
+    highlight_override.group(link_highlight.GROUPS.ICON, context_dto.mod_config),
     highlight_override.group(link_highlight.GROUPS.TEXT, context_dto.mod_config)
-  )
-  concealed_range.hide(
-    writer,
-    text_end_row,
-    text_end_col,
-    link_capture_dto.end_row,
-    link_capture_dto.end_col
   )
 end
 
@@ -63,38 +37,20 @@ end
 local function render_autolink(capture_dto, context_dto)
   local autolink_props = context_dto.mod_config.autolink
     or context_dto.mod_config
-  if autolink_props.enabled == false then return end
-  local writer = context_dto.writer
-  local row, start_col, end_col =
-    capture_dto.start_row, capture_dto.start_col, capture_dto.end_col
-  inline_virtual_text.add(
-    writer,
-    row,
-    start_col,
+  if not config_toggle.is_enabled(autolink_props) then return end
+  local row = capture_dto.start_row
+  decorated_label.render(
+    context_dto.writer,
+    capture_dto,
+    {
+      start_row = row,
+      start_col = capture_dto.start_col + AUTOLINK_DELIMITER_WIDTH,
+      end_row = row,
+      end_col = capture_dto.end_col - AUTOLINK_DELIMITER_WIDTH,
+    },
     autolink_props.icon,
-    highlight_override.group(link_highlight.GROUPS.ICON, autolink_props)
-  )
-  concealed_range.hide(
-    writer,
-    row,
-    start_col,
-    row,
-    start_col + AUTOLINK_DELIMITER_WIDTH
-  )
-  highlighted_range.apply(
-    writer,
-    row,
-    start_col + AUTOLINK_DELIMITER_WIDTH,
-    row,
-    end_col - AUTOLINK_DELIMITER_WIDTH,
+    highlight_override.group(link_highlight.GROUPS.ICON, autolink_props),
     highlight_override.group(link_highlight.GROUPS.TEXT, autolink_props)
-  )
-  concealed_range.hide(
-    writer,
-    row,
-    end_col - AUTOLINK_DELIMITER_WIDTH,
-    row,
-    end_col
   )
 end
 

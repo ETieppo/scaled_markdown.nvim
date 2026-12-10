@@ -1,8 +1,8 @@
+local color_math = require 'scaled_markdown.core.highlight.color_math'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
 
 local IMAGE_HIGHLIGHT_PREFIX = 'ScaledMarkdownImage'
-local IMAGE_ID_COLOR_FORMAT = '#%06x'
 local IMAGE_ID_PROCESS_SPREAD = 0x3FF
 local IMAGE_ID_BLOCK_SIZE = 0x4000
 
@@ -45,7 +45,7 @@ function graphics_image_registry.allocate()
   vim.api.nvim_set_hl(
     0,
     highlight_group,
-    { fg = IMAGE_ID_COLOR_FORMAT:format(image_id) }
+    { fg = color_math.integer_to_hex(image_id) }
   )
   transmitted_image_ids[image_id] = true
   return image_id, highlight_group

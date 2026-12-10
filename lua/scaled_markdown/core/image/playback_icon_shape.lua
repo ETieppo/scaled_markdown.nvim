@@ -21,6 +21,10 @@ local playback_icon_shape = {
   ---@type PlaybackIconPart
   GLYPH = 'glyph',
   DISK_OPACITY = 0.65,
+  ---@type integer[]
+  DISK_RGB = { 15, 18, 23 },
+  ---@type integer[]
+  GLYPH_RGB = { 255, 255, 255 },
 }
 
 ---@type table<PlaybackIcon, fun(u: number, v: number): boolean>

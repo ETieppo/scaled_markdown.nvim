@@ -1,7 +1,8 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local font_directories = require 'scaled_markdown.core.font.font_directories'
 local font_matcher = require 'scaled_markdown.core.font.font_matcher'
 local font_query_parser = require 'scaled_markdown.core.font.font_query_parser'
+local plugin_notifier =
+  require 'scaled_markdown.core.notification.plugin_notifier'
 
 local DEFAULT_FACE_INDEX = 0
 local UNRESOLVED_FONT_MARKER = false
@@ -16,10 +17,7 @@ local has_font_directories = nil
 
 ---@param message string
 local function notify(message)
-  vim.notify(
-    ('[%s] %s'):format(CORE_CONSTANTS.PLUGIN_NAME, message),
-    vim.log.levels.WARN
-  )
+  plugin_notifier.notify(message, vim.log.levels.WARN)
 end
 
 ---@param font_query string

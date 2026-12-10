@@ -1,3 +1,5 @@
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local TMUX_EXECUTABLE = 'tmux'
 local FIELD_SEPARATOR = '\t'
 local FEATURE_SEPARATOR = ','
@@ -36,7 +38,7 @@ local original_passthrough = nil
 ---@param arguments string[]
 ---@return string?
 local function run(subcommand, arguments)
-  if vim.fn.executable(TMUX_EXECUTABLE) ~= 1 then return nil end
+  if not executable_lookup.exists(TMUX_EXECUTABLE) then return nil end
   local command = { TMUX_EXECUTABLE, subcommand }
   if vim.env.TMUX_PANE and vim.env.TMUX_PANE ~= '' then
     vim.list_extend(command, { '-t', vim.env.TMUX_PANE })

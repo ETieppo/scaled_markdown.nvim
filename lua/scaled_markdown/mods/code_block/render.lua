@@ -1,4 +1,7 @@
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local code_block_dto_builder =
@@ -9,7 +12,12 @@ local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
 local node_width = require 'scaled_markdown.core.render.node_width'
+local render_context_builder =
+  require 'scaled_markdown.core.render.render_context_builder'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local virtual_text_chunks =
+  require 'scaled_markdown.core.render.virtual_text_chunks'
 
 local BORDER_COLUMN_COUNT = 2
 local TITLE_DECORATION_WIDTH = 6
@@ -25,8 +33,13 @@ local code_block_render = {}
 local function measure_content_width(code_block_dto, context_dto)
   local widest = 0
   for row = code_block_dto.first_content_row, code_block_dto.last_content_row do
-    local line_width = utf8_text.display_width(context_dto.line_at(row))
-    widest = math.max(widest, line_width - code_block_dto.left_col)
+    widest = math.max(
+      widest,
+      node_width.measure_source_width(
+        context_dto.line_at(row),
+        code_block_dto.left_col
+      )
+    )
   end
   return widest
 end
@@ -67,8 +80,10 @@ end
 ---@param code_block_dto CodeBlockProps
 ---@param context_dto CodeBlockContextProps
 local function overlay_border(row, border_text, code_block_dto, context_dto)
-  local source_width = utf8_text.display_width(context_dto.line_at(row))
-    - code_block_dto.left_col
+  local source_width = node_width.measure_source_width(
+    context_dto.line_at(row),
+    code_block_dto.left_col
+  )
   local border_width = utf8_text.display_width(border_text)
 
   context_dto.writer.set_extmark(row, code_block_dto.left_col, {
@@ -79,7 +94,7 @@ local function overlay_border(row, border_text, code_block_dto, context_dto)
         highlight = CORE_CONSTANTS.PADDING_HIGHLIGHT,
       },
     }, border_width, context_dto.mod_config),
-    virt_text_pos = 'overlay',
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
 end
 
@@ -96,8 +111,6 @@ local function render_side_borders(
   context_dto
 )
   local line = context_dto.line_at(row)
-  local padding =
-    string.rep(' ', context_dto.mod_config.horizontal_padding or 0)
   local vertical = border_line_builder.vertical()
 
   context_dto.writer.set_extmark(
@@ -105,13 +118,12 @@ local function render_side_borders(
     math.min(code_block_dto.left_col, #line),
     {
       virt_text = {
-        {
-          string.rep(' ', utf8_text.display_width(vertical)),
-          CORE_CONSTANTS.PADDING_HIGHLIGHT,
-        },
-        { padding, CORE_CONSTANTS.PADDING_HIGHLIGHT },
+        virtual_text_chunks.padding(utf8_text.display_width(vertical)),
+        virtual_text_chunks.padding(
+          context_dto.mod_config.horizontal_padding or 0
+        ),
       },
-      virt_text_pos = 'inline',
+      virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
     }
   )
 
@@ -177,7 +189,7 @@ local function render_border(
   end
   if fence_row then
     if context_dto.writer.is_revealed(fence_row) then return end
-    context_dto.writer.set_extmark(fence_row, 0, { conceal_lines = '' })
+    concealed_range.hide_line(context_dto.writer, fence_row)
   end
   attach_virtual_border(
     anchor_row,
@@ -229,10 +241,10 @@ function code_block_render.render(capture_dto, mod_context_dto)
     mod_context_dto.mod_config --[[@as CodeBlockConfigProps]],
     code_block_dto.language
   )
-  if language_props.enabled == false then return end
+  if not config_toggle.is_enabled(language_props) then return end
   ---@type CodeBlockContextProps
   local context_dto =
-    vim.tbl_extend('force', mod_context_dto, { mod_config = language_props })
+    render_context_builder.with_mod_config(mod_context_dto, language_props)
   local box_width = resolve_box_width(code_block_dto, context_dto)
   local first_row = code_block_dto.opening_fence_row
     or code_block_dto.first_content_row

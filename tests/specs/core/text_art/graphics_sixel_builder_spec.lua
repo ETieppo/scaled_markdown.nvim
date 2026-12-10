@@ -70,6 +70,6 @@ spec.describe('graphics_sixel_builder', function()
       'background register and palette entry'
     )
     expect.matches(sixel, '"1;1;2;2', 'padded raster size')
-    expect.matches(sixel, '#0BB%$', 'every pixel painted with the background')
+    expect.matches(sixel, '#0BB%-', 'every pixel painted with the background')
   end)
 end)

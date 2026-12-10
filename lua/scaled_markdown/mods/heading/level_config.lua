@@ -1,4 +1,6 @@
-local LEVEL_KEY_FORMAT = 'h%d'
+local config_level = require 'scaled_markdown.core.config.config_level'
+
+local LEVEL_KEY_PREFIX = 'h'
 
 ---@class heading_level_config
 ---@field MAX_LEVEL integer
@@ -6,7 +8,9 @@ local level_config = { MAX_LEVEL = 6 }
 
 ---@param level integer
 ---@return string
-function level_config.key(level) return LEVEL_KEY_FORMAT:format(level) end
+function level_config.key(level)
+  return config_level.key(LEVEL_KEY_PREFIX, level)
+end
 
 ---@return string[]
 function level_config.keys()
@@ -22,7 +26,7 @@ end
 ---@param level integer
 ---@return HeadProps
 function level_config.resolve(mod_config, level)
-  return mod_config[level_config.key(level)] or mod_config
+  return config_level.resolve(mod_config, LEVEL_KEY_PREFIX, level)
 end
 
 return level_config

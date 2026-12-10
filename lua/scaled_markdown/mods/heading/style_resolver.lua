@@ -1,7 +1,7 @@
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
-local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local terminal_symbol_support =
   require 'scaled_markdown.core.terminal.terminal_symbol_support'
 
@@ -63,7 +63,7 @@ function style_resolver.resolve(head_props)
 
   for renderer, resolve_style in pairs(style_resolver_by_renderer) do
     local renderer_props = renderer_props_by_renderer[renderer]
-    if renderer_props and renderer_style.is_enabled(renderer_props) then
+    if renderer_props and config_toggle.is_enabled(renderer_props) then
       style_by_renderer[renderer] = resolve_style(renderer_props)
     end
   end

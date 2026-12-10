@@ -2,6 +2,8 @@ local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local GRADIENT_VARIANT_ENUM =
   require 'scaled_markdown.core.enums.gradient_variant_enum'
 local color_math = require 'scaled_markdown.core.highlight.color_math'
+local gradient_position =
+  require 'scaled_markdown.core.highlight.gradient_position'
 local highlight_group_name =
   require 'scaled_markdown.core.highlight.highlight_group_name'
 local config_store = require 'scaled_markdown.core.config.config_store'
@@ -14,7 +16,6 @@ local CUSTOM_PALETTE_STEP_SEPARATOR = '_'
 local FILL_FOREGROUND_NAME_MARKER = 'on'
 local BACKGROUND_NAME_MARKER = 'bg'
 local FALLBACK_FILL_FOREGROUND = '#0b0b12'
-local NORMAL_HIGHLIGHT = 'Normal'
 ---@type string[]
 local THEME_START_GROUPS = { '@markup.heading.1.markdown', 'Title', 'Function' }
 ---@type string[]
@@ -37,28 +38,21 @@ local resolved_colors = FALLBACK_COLORS
 
 ---@alias GradientGroupNamesProps table<GradientVariantEnum, string[]>
 
----@type GradientGroupNamesProps
-local group_names_by_variant = {
-  [GRADIENT_VARIANT_ENUM.FOREGROUND] = {},
-  [GRADIENT_VARIANT_ENUM.FILL] = {},
-}
+---@type GradientGroupNamesProps?
+local group_names_by_variant = nil
 ---@type table<string, GradientGroupNamesProps>
 local custom_group_names_by_palette = {}
 
----@param ratio number
----@return number
-local function clamp_ratio(ratio) return math.min(1, math.max(0, ratio)) end
-
 ---@param colors? string|string[]
 ---@return string[]?
-local function normalize_colors(colors)
+function gradient_palette.normalize_colors(colors)
   if type(colors) == 'string' then return { colors } end
   if type(colors) == 'table' and #colors > 0 then return colors end
   return nil
 end
 
 ---@return integer
-local function resolve_step_count()
+function gradient_palette.step_count()
   return math.max(MINIMUM_STEPS, config_store.get().gradient.steps)
 end
 
@@ -66,8 +60,9 @@ end
 local function resolve_fill_foreground()
   local configured_color = config_store.get().gradient.fill_foreground
   if configured_color then return configured_color end
-  return theme_color_resolver.resolve_background(NORMAL_HIGHLIGHT)
-    or FALLBACK_FILL_FOREGROUND
+  return theme_color_resolver.resolve_background(
+    CORE_CONSTANTS.NORMAL_HIGHLIGHT
+  ) or FALLBACK_FILL_FOREGROUND
 end
 
 ---@return string[]?
@@ -84,34 +79,23 @@ end
 
 ---@return string[]
 local function resolve_gradient_colors()
-  return normalize_colors(config_store.get().gradient.colors)
+  return gradient_palette.normalize_colors(config_store.get().gradient.colors)
     or resolve_theme_colors()
     or FALLBACK_COLORS
-end
-
----@param variant? GradientVariantEnum
----@return string[]
-local function resolve_group_names(variant)
-  return group_names_by_variant[variant or GRADIENT_VARIANT_ENUM.FOREGROUND]
 end
 
 ---@param colors? string|string[]
 ---@return string[]
 function gradient_palette.colors(colors)
-  return vim.deepcopy(colors and normalize_colors(colors) or resolved_colors)
-end
-
----@param colors string[]
----@param ratio number
----@return string
-local function interpolate_palette(colors, ratio)
-  return color_math.interpolate_hex(colors, clamp_ratio(ratio))
+  return vim.deepcopy(
+    colors and gradient_palette.normalize_colors(colors) or resolved_colors
+  )
 end
 
 ---@param ratio number
 ---@return string
 function gradient_palette.color_at(ratio)
-  return interpolate_palette(resolved_colors, ratio)
+  return color_math.interpolate_hex(resolved_colors, ratio)
 end
 
 ---@param color? string
@@ -124,7 +108,7 @@ end
 ---@param group_prefix string
 ---@return GradientGroupNamesProps
 local function define_palette_groups(palette_colors, group_prefix)
-  local step_count = resolve_step_count()
+  local step_count = gradient_palette.step_count()
   ---@type GradientGroupNamesProps
   local palette_group_names = {
     [GRADIENT_VARIANT_ENUM.FOREGROUND] = {},
@@ -132,10 +116,10 @@ local function define_palette_groups(palette_colors, group_prefix)
   }
 
   for step_index = 1, step_count do
-    local ratio = (step_index - 1) / (step_count - 1)
-    local foreground = interpolate_palette(palette_colors.fg, ratio)
+    local ratio = gradient_position.ratio(step_index - 1, step_count)
+    local foreground = color_math.interpolate_hex(palette_colors.fg, ratio)
     local background = palette_colors.bg
-      and interpolate_palette(palette_colors.bg, ratio)
+      and color_math.interpolate_hex(palette_colors.bg, ratio)
     local fill_text = background
         and palette_colors.has_explicit_fg
         and foreground
@@ -168,10 +152,10 @@ end
 ---@param palette GradientPaletteProps
 ---@return GradientPaletteColorsProps
 local function resolve_palette_colors(palette)
-  local explicit_fg = normalize_colors(palette.fg)
+  local explicit_fg = gradient_palette.normalize_colors(palette.fg)
   return {
     fg = explicit_fg or resolved_colors,
-    bg = normalize_colors(palette.bg),
+    bg = gradient_palette.normalize_colors(palette.bg),
     has_explicit_fg = explicit_fg ~= nil,
     fill_foreground = palette.fill_foreground or resolve_fill_foreground(),
   }
@@ -216,26 +200,14 @@ end
 local function is_custom_palette(palette)
   return palette ~= nil
     and (
-      normalize_colors(palette.fg) ~= nil
-      or normalize_colors(palette.bg) ~= nil
+      gradient_palette.normalize_colors(palette.fg) ~= nil
+      or gradient_palette.normalize_colors(palette.bg) ~= nil
       or palette.fill_foreground ~= nil
     )
 end
 
----@param variant? GradientVariantEnum
----@param palette? GradientPaletteProps
----@return string[]
-local function resolve_palette_group_names(variant, palette)
-  if is_custom_palette(palette) then
-    return resolve_custom_group_names(palette --[[@as GradientPaletteProps]])[variant or GRADIENT_VARIANT_ENUM.FOREGROUND]
-  end
-  if #resolve_group_names(variant) == 0 then
-    gradient_palette.define_groups()
-  end
-  return resolve_group_names(variant)
-end
-
-function gradient_palette.define_groups()
+---@return GradientGroupNamesProps
+local function define_default_groups()
   resolved_colors = resolve_gradient_colors()
   custom_group_names_by_palette = {}
   group_names_by_variant = define_palette_groups({
@@ -243,7 +215,23 @@ function gradient_palette.define_groups()
     has_explicit_fg = false,
     fill_foreground = resolve_fill_foreground(),
   }, CORE_CONSTANTS.GRADIENT_HIGHLIGHT_PREFIX)
+  return group_names_by_variant
 end
+
+---@param variant? GradientVariantEnum
+---@param palette? GradientPaletteProps
+---@return string[]
+local function resolve_palette_group_names(variant, palette)
+  local group_names = is_custom_palette(palette)
+      and resolve_custom_group_names(
+        palette --[[@as GradientPaletteProps]]
+      )
+    or group_names_by_variant
+    or define_default_groups()
+  return group_names[variant or GRADIENT_VARIANT_ENUM.FOREGROUND]
+end
+
+function gradient_palette.define_groups() define_default_groups() end
 
 ---@param ratio number
 ---@param variant? GradientVariantEnum
@@ -251,9 +239,7 @@ end
 ---@return string
 function gradient_palette.group_at(ratio, variant, palette)
   local group_names = resolve_palette_group_names(variant, palette)
-  local step_index = math.floor(clamp_ratio(ratio) * (#group_names - 1) + 0.5)
-    + 1
-  return group_names[step_index]
+  return group_names[gradient_position.step(ratio, #group_names)]
 end
 
 ---@param position integer
@@ -261,9 +247,17 @@ end
 ---@param variant? GradientVariantEnum
 ---@param palette? GradientPaletteProps
 ---@return string
-function gradient_palette.group_for_position(position, total, variant, palette)
-  if total <= 1 then return gradient_palette.group_at(0, variant, palette) end
-  return gradient_palette.group_at(position / (total - 1), variant, palette)
+function gradient_palette.group_for_position(
+  position,
+  total,
+  variant,
+  palette
+)
+  return gradient_palette.group_at(
+    gradient_position.ratio(position, total),
+    variant,
+    palette
+  )
 end
 
 return gradient_palette

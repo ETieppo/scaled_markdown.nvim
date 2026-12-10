@@ -25,10 +25,4 @@ function renderer_style.icon(head_props)
   return head_props.icon
 end
 
----@param head_props HeadProps
----@return boolean
-function renderer_style.is_enabled(head_props)
-  return head_props.enabled ~= false
-end
-
 return renderer_style

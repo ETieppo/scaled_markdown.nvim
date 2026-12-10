@@ -11,6 +11,29 @@ local CONTROL_SEPARATOR = ';'
 local SMALL_PIXELS = string.rep('\1\2\3\4', 4)
 local LARGE_PIXELS = string.rep('\255\128\0\255', 3000)
 
+---@param rgba_pixels string
+---@param pixel_width integer
+---@param pixel_height integer
+---@param columns integer
+---@param rows integer
+---@return KittyTransmitProps
+local function transmit_props(
+  rgba_pixels,
+  pixel_width,
+  pixel_height,
+  columns,
+  rows
+)
+  return {
+    image_id = IMAGE_ID,
+    rgba_pixels = rgba_pixels,
+    pixel_width = pixel_width,
+    pixel_height = pixel_height,
+    columns = columns,
+    rows = rows,
+  }
+end
+
 ---@param control_payload string
 ---@return string, string
 local function split_payload(control_payload)
@@ -37,12 +60,7 @@ end
 spec.describe('kitty_graphics_protocol', function()
   spec.it('sends a small image in a single final chunk', function()
     local payloads = kitty_graphics_protocol.build_transmit_payloads(
-      IMAGE_ID,
-      SMALL_PIXELS,
-      2,
-      2,
-      1,
-      1
+      transmit_props(SMALL_PIXELS, 2, 2, 1, 1)
     )
     expect.equal(#payloads, 1, 'one chunk')
     local control, data = split_payload(payloads[1])
@@ -56,12 +74,7 @@ spec.describe('kitty_graphics_protocol', function()
 
   spec.it('splits large images into chunks of the protocol size', function()
     local payloads = kitty_graphics_protocol.build_transmit_payloads(
-      IMAGE_ID,
-      LARGE_PIXELS,
-      100,
-      30,
-      10,
-      2
+      transmit_props(LARGE_PIXELS, 100, 30, 10, 2)
     )
     expect.at_least(#payloads, 3, 'several chunks')
     ---@type string[]
@@ -111,21 +124,11 @@ spec.describe('kitty_graphics_protocol', function()
   spec.it('wraps every chunk in tmux passthrough inside tmux', function()
     local sent = capture_sent(true)
     kitty_graphics_protocol.transmit_pixels(
-      IMAGE_ID,
-      LARGE_PIXELS,
-      100,
-      30,
-      10,
-      2
+      transmit_props(LARGE_PIXELS, 100, 30, 10, 2)
     )
     expect.equal(#sent, 1, 'single write')
     local chunk_count = #kitty_graphics_protocol.build_transmit_payloads(
-      IMAGE_ID,
-      LARGE_PIXELS,
-      100,
-      30,
-      10,
-      2
+      transmit_props(LARGE_PIXELS, 100, 30, 10, 2)
     )
     local _, wrapper_count = sent[1]:gsub('\27Ptmux;', '')
     expect.equal(wrapper_count, chunk_count, 'one wrapper per chunk')

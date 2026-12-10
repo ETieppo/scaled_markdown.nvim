@@ -1,13 +1,13 @@
+local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local view_row_step = require 'scaled_markdown.core.window.view_row_step'
+local window_option_guard =
+  require 'scaled_markdown.core.window.window_option_guard'
 
-local NORMAL_MODE = 'n'
 local DESCRIPTION = 'Scroll past a picture row by row'
 local SCROLLOFF_OPTION = 'scrolloff'
-local STEP_COMMAND_FORMAT =
-  "<Cmd>lua require('scaled_markdown.core.image.picture_scroll').step('%s')<CR>"
 local NEARBY_LINES = 10
 local MAX_ROWS_PER_MOVE = 3
 local NO_SCROLLOFF = 0
@@ -16,6 +16,13 @@ local MAX_ROWS_PER_RENDER = 8
 local MOTION_BY_KEY = { j = 'j', k = 'k', ['<Down>'] = 'j', ['<Up>'] = 'k' }
 ---@type table<'j'|'k', fun(view: ViewTopProps): ViewTopProps?>
 local STEP_BY_MOTION = { j = view_row_step.down, k = view_row_step.up }
+---@type table<'j'|'k', string>
+local STEP_MAPPING_BY_MOTION = {
+  j = '<Plug>(ScaledMarkdownPictureStepDown)',
+  k = '<Plug>(ScaledMarkdownPictureStepUp)',
+}
+---@type vim.keymap.set.Opts
+local STEP_KEY_OPTIONS = { expr = true, remap = true }
 
 ---@class LoweredScrolloffProps
 ---@field local_value integer
@@ -24,19 +31,15 @@ local STEP_BY_MOTION = { j = view_row_step.down, k = view_row_step.up }
 ---@class picture_scroll
 local picture_scroll = {}
 
----@type table<integer, string[]>
-local keys_by_buffer = {}
+---@type table<integer, BufferKeymapProps>
+local keymaps_by_buffer = {}
 ---@type table<integer, LoweredScrolloffProps>
 local lowered_by_window = {}
 
 ---@param win integer
 ---@param value integer
 local function set_scrolloff(win, value)
-  vim.api.nvim_set_option_value(
-    SCROLLOFF_OPTION,
-    value,
-    { scope = 'local', win = win }
-  )
+  window_option_guard.set_local(win, SCROLLOFF_OPTION, value)
 end
 
 ---@param win integer
@@ -87,10 +90,10 @@ function picture_scroll.on_cursor_moved(buf)
 end
 
 ---@param buf integer
+---@param first_line number
+---@param last_line number
 ---@return boolean
-local function has_picture_nearby(buf)
-  local first_line = vim.fn.line 'w0' - NEARBY_LINES
-  local last_line = vim.fn.line 'w$' + NEARBY_LINES
+local function has_picture_between(buf, first_line, last_line)
   for _, placement in ipairs(image_placement_registry.list(buf)) do
     local line = placement.row + 1
     if placement.picture and line >= first_line and line <= last_line then
@@ -98,6 +101,16 @@ local function has_picture_nearby(buf)
     end
   end
   return false
+end
+
+---@param buf integer
+---@return boolean
+local function has_picture_nearby(buf)
+  return has_picture_between(
+    buf,
+    vim.fn.line 'w0' - NEARBY_LINES,
+    vim.fn.line 'w$' + NEARBY_LINES
+  )
 end
 
 ---@param view vim.fn.winsaveview.ret
@@ -183,7 +196,7 @@ end
 ---@return vim.fn.winsaveview.ret?
 function picture_scroll.save_view(buf)
   if vim.api.nvim_get_current_buf() ~= buf then return nil end
-  if not keys_by_buffer[buf] then return nil end
+  if not keymaps_by_buffer[buf] then return nil end
   return vim.fn.winsaveview()
 end
 
@@ -211,61 +224,52 @@ local function resolve_key(buf, key)
     and vim.fn.reg_recording() == ''
     and vim.fn.reg_executing() == ''
   if not is_plain or not has_picture_nearby(buf) then return key end
-  return STEP_COMMAND_FORMAT:format(MOTION_BY_KEY[key])
+  return STEP_MAPPING_BY_MOTION[MOTION_BY_KEY[key]]
 end
 
 ---@param buf integer
 local function map(buf)
-  ---@type string[]
-  local keys = {}
-  vim.api.nvim_buf_call(buf, function()
-    for key in pairs(MOTION_BY_KEY) do
-      if vim.fn.maparg(key, NORMAL_MODE) == '' then
-        vim.keymap.set(
-          NORMAL_MODE,
-          key,
-          function() return resolve_key(buf, key) end,
-          { buffer = buf, expr = true, desc = DESCRIPTION }
-        )
-        keys[#keys + 1] = key
-      end
-    end
-  end)
-  keys_by_buffer[buf] = keys
+  local keymap = buffer_keymap.new(buf)
+  for motion, step_mapping in pairs(STEP_MAPPING_BY_MOTION) do
+    buffer_keymap.map(
+      keymap,
+      step_mapping,
+      DESCRIPTION,
+      function() picture_scroll.step(motion) end
+    )
+  end
+  for key in pairs(MOTION_BY_KEY) do
+    buffer_keymap.map_unmapped(
+      keymap,
+      key,
+      DESCRIPTION,
+      function() return resolve_key(buf, key) end,
+      STEP_KEY_OPTIONS
+    )
+  end
+  keymaps_by_buffer[buf] = keymap
 end
 
 ---@param buf integer
 function picture_scroll.release(buf)
-  local keys = keys_by_buffer[buf]
-  keys_by_buffer[buf] = nil
+  local keymap = keymaps_by_buffer[buf]
+  keymaps_by_buffer[buf] = nil
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     picture_scroll.restore_scrolloff(win)
   end
-  if not keys or not vim.api.nvim_buf_is_valid(buf) then return end
-  vim.api.nvim_buf_call(buf, function()
-    for _, key in ipairs(keys) do
-      if vim.fn.maparg(key, NORMAL_MODE, false, true).desc == DESCRIPTION then
-        vim.keymap.del(NORMAL_MODE, key, { buffer = buf })
-      end
-    end
-  end)
+  if keymap then buffer_keymap.release(keymap) end
 end
 
 ---@param buf integer
 ---@return boolean
-local function has_pictures(buf)
-  for _, placement in ipairs(image_placement_registry.list(buf)) do
-    if placement.picture then return true end
-  end
-  return false
-end
+local function has_pictures(buf) return has_picture_between(buf, 1, math.huge) end
 
 ---@param buf integer
 function picture_scroll.update(buf)
   local images = config_store.get().images --[[@as ImagesProps]]
   if not images.smooth_scroll or not has_pictures(buf) then
-    if keys_by_buffer[buf] then picture_scroll.release(buf) end
-  elseif not keys_by_buffer[buf] then
+    if keymaps_by_buffer[buf] then picture_scroll.release(buf) end
+  elseif not keymaps_by_buffer[buf] then
     map(buf)
   end
 end

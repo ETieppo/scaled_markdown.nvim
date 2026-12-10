@@ -1,4 +1,6 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local plugin_notifier =
+  require 'scaled_markdown.core.notification.plugin_notifier'
 local subcommand_handlers =
   require 'scaled_markdown.core.command.subcommand_handlers'
 
@@ -30,11 +32,8 @@ local function execute(command_options)
   local handler = subcommand_handlers[subcommand_name]
 
   if not handler then
-    vim.notify(
-      ('[%s] unknown subcommand: %s'):format(
-        CORE_CONSTANTS.PLUGIN_NAME,
-        tostring(subcommand_name)
-      ),
+    plugin_notifier.notify(
+      ('unknown subcommand: %s'):format(tostring(subcommand_name)),
       vim.log.levels.ERROR
     )
     return
@@ -44,10 +43,7 @@ local function execute(command_options)
   local ok, error_message =
     pcall(handler.run, vim.list_slice(command_options.fargs, 2))
   if not ok then
-    vim.notify(
-      ('[%s] %s'):format(CORE_CONSTANTS.PLUGIN_NAME, tostring(error_message)),
-      vim.log.levels.ERROR
-    )
+    plugin_notifier.notify(tostring(error_message), vim.log.levels.ERROR)
   end
 end
 

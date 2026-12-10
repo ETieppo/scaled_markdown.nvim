@@ -10,10 +10,8 @@ local synchronized_frame =
   require 'scaled_markdown.core.terminal.synchronized_frame'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
+local terminal_escape = require 'scaled_markdown.core.terminal.terminal_escape'
 
-local SAVE_CURSOR = '\0277'
-local RESTORE_CURSOR = '\0278'
-local MOVE_CURSOR_FORMAT = '\27[%d;%dH'
 local PLACEMENT_SIGNATURE_FORMAT = '%d/%s@%d,%d'
 local WHOLE_IMAGE = '*'
 local SIGNATURE_SEPARATOR = ';'
@@ -91,7 +89,7 @@ end
 local function build_images(screen_placements)
   if #screen_placements == 0 then return '' end
   ---@type string[]
-  local parts = { SAVE_CURSOR }
+  local parts = { terminal_escape.SAVE_CURSOR }
   for _, screen_placement in ipairs(screen_placements) do
     local image = graphics_image_registry.positioned(screen_placement.image_id)
     ---@type string?
@@ -102,14 +100,14 @@ local function build_images(screen_placements)
       payload = image.payload
     end
     if payload then
-      parts[#parts + 1] = MOVE_CURSOR_FORMAT:format(
+      parts[#parts + 1] = terminal_escape.move_cursor_to(
         screen_placement.screen_row,
         screen_placement.screen_col
       )
       parts[#parts + 1] = payload
     end
   end
-  parts[#parts + 1] = RESTORE_CURSOR
+  parts[#parts + 1] = terminal_escape.RESTORE_CURSOR
   return table.concat(parts)
 end
 

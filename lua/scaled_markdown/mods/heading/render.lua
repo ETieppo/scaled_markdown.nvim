@@ -1,5 +1,8 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local VIRTUAL_TEXT_POSITION_ENUM =
+  require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
@@ -28,11 +31,7 @@ local heading_render = {}
 ---@param context_dto HeadingContextProps
 local function hide_setext_underline(heading_dto, context_dto)
   if heading_dto.underline_row then
-    context_dto.writer.set_extmark(
-      heading_dto.underline_row,
-      0,
-      { conceal_lines = '' }
-    )
+    concealed_range.hide_line(context_dto.writer, heading_dto.underline_row)
   end
 end
 
@@ -55,19 +54,9 @@ end
 local function build_art_line_chunks(icon_chunks, art_chunks, start_col)
   ---@type [string, string][]
   local chunks = {}
-  if start_col > 0 then
-    chunks[1] = { string.rep(' ', start_col), CORE_CONSTANTS.PADDING_HIGHLIGHT }
-  end
+  if start_col > 0 then chunks[1] = virtual_text_chunks.padding(start_col) end
   vim.list_extend(chunks, icon_chunks)
   return vim.list_extend(chunks, art_chunks)
-end
-
----@param heading_dto HeadingProps
----@param context_dto HeadingContextProps
----@return integer
-local function measure_source_width(heading_dto, context_dto)
-  return utf8_text.display_width(context_dto.line_at(heading_dto.row))
-    - heading_dto.start_col
 end
 
 ---@param heading_dto HeadingProps
@@ -99,10 +88,8 @@ end
 ---@return [string, string][]
 local function append_padding(chunks, covered_width, target_width)
   if target_width > covered_width then
-    chunks[#chunks + 1] = {
-      string.rep(' ', target_width - covered_width),
-      CORE_CONSTANTS.PADDING_HIGHLIGHT,
-    }
+    chunks[#chunks + 1] =
+      virtual_text_chunks.padding(target_width - covered_width)
   end
   return chunks
 end
@@ -135,7 +122,10 @@ local function render_text_art(
       offset
     ),
     offset + icon_column_width + utf8_text.display_width(art_lines[1]),
-    measure_source_width(heading_dto, context_dto)
+    node_width.measure_source_width(
+      context_dto.line_at(heading_dto.row),
+      heading_dto.start_col
+    )
   )
   ---@type [string, string][][]
   local extra_lines = {}
@@ -148,7 +138,7 @@ local function render_text_art(
   end
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
     virt_text = first_line_chunks,
-    virt_text_pos = 'overlay',
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
     virt_lines = extra_lines,
   })
   hide_setext_underline(heading_dto, context_dto)
@@ -172,7 +162,7 @@ end
 ---@param context_dto HeadingContextProps
 local function render_single_line_text(heading_dto, head_props, context_dto)
   local plain_props = renderer_style.plain(head_props)
-  if not renderer_style.is_enabled(plain_props) then return end
+  if not config_toggle.is_enabled(plain_props) then return end
   local line_chunks = line_builder.build(heading_dto, plain_props)
   local offset = center_offset(
     heading_dto,
@@ -181,20 +171,19 @@ local function render_single_line_text(heading_dto, head_props, context_dto)
     virtual_text_chunks.measure_width(line_chunks)
   )
   if offset > 0 then
-    table.insert(
-      line_chunks,
-      1,
-      { (' '):rep(offset), CORE_CONSTANTS.PADDING_HIGHLIGHT }
-    )
+    table.insert(line_chunks, 1, virtual_text_chunks.padding(offset))
   end
   local text_chunks = append_padding(
     line_chunks,
     virtual_text_chunks.measure_width(line_chunks),
-    measure_source_width(heading_dto, context_dto)
+    node_width.measure_source_width(
+      context_dto.line_at(heading_dto.row),
+      heading_dto.start_col
+    )
   )
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
     virt_text = text_chunks,
-    virt_text_pos = 'overlay',
+    virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
   hide_setext_underline(heading_dto, context_dto)
 end

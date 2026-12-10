@@ -1,10 +1,11 @@
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
 
 local CSS_PIXELS_PER_COLUMN = 10
 local CSS_PIXELS_PATTERN = '^%s*(%d+%.?%d*)%s*p?x?%s*$'
 local PERCENT_PATTERN = '^%s*(%d+%.?%d*)%s*%%%s*$'
-local KEY_SEPARATOR = '\31'
 local MOTION_KEY_FORMAT = '%s/%s/%s'
 local NO_MOTION_KEY = ''
 
@@ -28,7 +29,10 @@ function image_size.parse_width(value, max_columns)
   end
   local pixels = value:match(CSS_PIXELS_PATTERN)
   if not pixels then return nil end
-  return math.max(1, math.floor(tonumber(pixels) / CSS_PIXELS_PER_COLUMN + 0.5))
+  return math.max(
+    1,
+    number_rounding.round(tonumber(pixels) / CSS_PIXELS_PER_COLUMN)
+  )
 end
 
 ---@param value string?
@@ -45,7 +49,7 @@ local function resolve_height(request, cell_size)
   local max_height = request.max_rows * cell_size.height
   if not request.height_pixels then return max_height end
   local height = request.height_pixels * cell_size.width / CSS_PIXELS_PER_COLUMN
-  return math.min(max_height, math.max(1, math.floor(height + 0.5)))
+  return math.min(max_height, math.max(1, number_rounding.round(height)))
 end
 
 ---@param motion MotionProps?
@@ -67,7 +71,7 @@ function image_size.resolve_box(request, cell_size)
     math.min(request.width_columns or math.huge, request.max_columns)
   local is_filled = (request.width_columns or request.height_pixels) ~= nil
   return {
-    source_key = table.concat({
+    source_key = cache_key.join {
       request.source.path,
       request.source.version,
       tostring(is_filled),
@@ -75,7 +79,7 @@ function image_size.resolve_box(request, cell_size)
       cell_size.width,
       cell_size.height,
       terminal_image_background.resolve(),
-    }, KEY_SEPARATOR),
+    },
     is_filled = is_filled,
     width = columns * cell_size.width,
     height = resolve_height(request, cell_size),
@@ -85,7 +89,7 @@ end
 ---@param box ImageBoxProps
 ---@return string
 function image_size.build_key(box)
-  return table.concat({ box.source_key, box.width, box.height }, KEY_SEPARATOR)
+  return cache_key.join { box.source_key, box.width, box.height }
 end
 
 ---@param art ImageArtProps
