@@ -20,7 +20,7 @@ local EMPTY_SIXEL = '?'
 ---@class sixel_encoder
 local sixel_encoder = {}
 
----@param channel_value integer
+---@param channel_value number
 ---@return integer
 local function to_percent(channel_value)
   return math.floor(channel_value * MAX_PERCENT / MAX_CHANNEL_VALUE + 0.5)
@@ -40,7 +40,7 @@ end
 ---@param parts string[]
 ---@param column_bits table<integer, integer>
 ---@param last_column integer
-local function append_color_row(parts, column_bits, last_column)
+function sixel_encoder.append_row(parts, column_bits, last_column)
   local run_character = nil
   local run_length = 0
   for column = 1, last_column do
@@ -87,9 +87,9 @@ local function collect_band(pixel_indices, width, height, band_top)
 end
 
 ---@param register integer
----@param rgb integer[]
+---@param rgb number[]
 ---@return string
-local function format_color_definition(register, rgb)
+function sixel_encoder.define_color(register, rgb)
   return COLOR_DEFINITION_FORMAT:format(
     register,
     to_percent(rgb[1]),
@@ -102,7 +102,7 @@ end
 ---@return string[]
 local function build_background_register(background_rgb)
   return {
-    format_color_definition(BACKGROUND_REGISTER, background_rgb),
+    sixel_encoder.define_color(BACKGROUND_REGISTER, background_rgb),
     COLOR_SELECTION_FORMAT:format(BACKGROUND_REGISTER),
     EMPTY_SIXEL,
     CARRIAGE_RETURN,
@@ -122,10 +122,21 @@ local function build_color_definitions(pixel_indices, palette)
   local definitions = {}
   for index, rgb in ipairs(palette) do
     if used_indices[index] then
-      definitions[#definitions + 1] = format_color_definition(index - 1, rgb)
+      definitions[#definitions + 1] = sixel_encoder.define_color(index - 1, rgb)
     end
   end
   return definitions
+end
+
+---@param width integer
+---@param height integer
+---@param body string
+---@return string
+function sixel_encoder.wrap(width, height, body)
+  return SEQUENCE_START
+    .. RASTER_ATTRIBUTES_FORMAT:format(width, height)
+    .. body
+    .. SEQUENCE_END
 end
 
 ---@param pixel_indices integer[]
@@ -141,10 +152,7 @@ function sixel_encoder.encode(
   palette,
   background_rgb
 )
-  ---@type string[]
-  local parts =
-    { SEQUENCE_START, RASTER_ATTRIBUTES_FORMAT:format(width, height) }
-  vim.list_extend(parts, build_background_register(background_rgb))
+  local parts = build_background_register(background_rgb)
   vim.list_extend(parts, build_color_definitions(pixel_indices, palette))
   for band_top = 0, height - 1, BAND_HEIGHT do
     local bits_by_index, last_column_by_index =
@@ -153,13 +161,16 @@ function sixel_encoder.encode(
     table.sort(band_indices)
     for _, index in ipairs(band_indices) do
       parts[#parts + 1] = COLOR_SELECTION_FORMAT:format(index - 1)
-      append_color_row(parts, bits_by_index[index], last_column_by_index[index])
+      sixel_encoder.append_row(
+        parts,
+        bits_by_index[index],
+        last_column_by_index[index]
+      )
       parts[#parts + 1] = CARRIAGE_RETURN
     end
     parts[#parts + 1] = NEXT_BAND
   end
-  parts[#parts + 1] = SEQUENCE_END
-  return table.concat(parts)
+  return sixel_encoder.wrap(width, height, table.concat(parts))
 end
 
 return sixel_encoder

@@ -1,0 +1,174 @@
+local iterm_image = require 'scaled_markdown.core.terminal.iterm_image'
+local playback_icon_overlay =
+  require 'scaled_markdown.core.image.playback_icon_overlay'
+local playback_icon_shape =
+  require 'scaled_markdown.core.image.playback_icon_shape'
+local sixel_encoder = require 'scaled_markdown.core.terminal.sixel_encoder'
+local sixel_header = require 'scaled_markdown.core.terminal.sixel_header'
+
+local FRAME_COLORS = 254
+local DISK_COLOR = FRAME_COLORS
+local GLYPH_COLOR = FRAME_COLORS + 1
+local PALETTE = ('#%d;2;6;7;9#%d;2;100;100;100'):format(DISK_COLOR, GLYPH_COLOR)
+local DISK_REGISTER = ('$#%d'):format(DISK_COLOR)
+local GLYPH_REGISTER = ('$#%d'):format(GLYPH_COLOR)
+local LAST_REGISTER_PATTERN = '.*(#%d+)'
+local BAND_END = '-'
+local BAND_HEIGHT = 6
+local LEFT_FORMAT = '!%d?'
+local THRESHOLD_SIZE = 4
+---@type integer[][]
+local THRESHOLDS = {
+  { 0, 8, 2, 10 },
+  { 12, 4, 14, 6 },
+  { 3, 11, 1, 9 },
+  { 15, 7, 13, 5 },
+}
+local THRESHOLD_COUNT = 16
+
+---@class playback_icon
+local playback_icon = {
+  PLAY = playback_icon_shape.PLAY,
+  PAUSE = playback_icon_shape.PAUSE,
+  FRAME_COLORS = FRAME_COLORS,
+}
+
+---@param icon PlaybackIcon
+---@param opacity number
+---@param diameter integer
+---@param x integer
+---@param y integer
+---@return boolean is_disk
+---@return boolean is_glyph
+local function classify(icon, opacity, diameter, x, y)
+  local part = playback_icon_shape.part_at(icon, diameter, x, y)
+  if not part then return false, false end
+  local threshold = THRESHOLDS[y % THRESHOLD_SIZE + 1][x % THRESHOLD_SIZE + 1]
+    / THRESHOLD_COUNT
+  if part == playback_icon_shape.GLYPH then
+    return false, threshold < opacity
+  end
+  return threshold < opacity * playback_icon_shape.DISK_OPACITY, false
+end
+
+---@param left integer
+---@param values integer[]
+---@return string
+local function encode_run(left, values)
+  ---@type string[]
+  local parts = { LEFT_FORMAT:format(left) }
+  sixel_encoder.append_row(parts, values, #values)
+  return table.concat(parts)
+end
+
+---@param icon PlaybackIcon
+---@param opacity number
+---@param placement IconPlacementProps
+---@param band integer
+---@return string?
+local function build_band(icon, opacity, placement, band)
+  local diameter = placement.diameter
+  local first_y = band * BAND_HEIGHT - placement.top
+  if first_y + BAND_HEIGHT <= 0 or first_y >= diameter then return nil end
+  ---@type integer[]
+  local disk, glyph = {}, {}
+  for x = 0, diameter - 1 do
+    local disk_bits, glyph_bits = 0, 0
+    for row = 0, BAND_HEIGHT - 1 do
+      local y = first_y + row
+      if y >= 0 and y < diameter then
+        local is_disk, is_glyph = classify(icon, opacity, diameter, x, y)
+        if is_disk then disk_bits = disk_bits + 2 ^ row end
+        if is_glyph then glyph_bits = glyph_bits + 2 ^ row end
+      end
+    end
+    disk[x + 1], glyph[x + 1] = disk_bits, glyph_bits
+  end
+  return DISK_REGISTER
+    .. encode_run(placement.left, disk)
+    .. GLYPH_REGISTER
+    .. encode_run(placement.left, glyph)
+end
+
+---@param payload string
+---@param header_end integer
+---@param icon PlaybackIcon
+---@param opacity number
+---@param placement IconPlacementProps
+---@return string
+local function insert(payload, header_end, icon, opacity, placement)
+  ---@type string[]
+  local parts = { payload:sub(1, header_end - 1), PALETTE }
+  local position = header_end
+  local band = 0
+  local register = ''
+  while true do
+    local band_end = payload:find(BAND_END, position, true)
+    if not band_end then break end
+    local content = payload:sub(position, band_end - 1)
+    register = content:match(LAST_REGISTER_PATTERN) or register
+    local drawn = build_band(icon, opacity, placement, band)
+    parts[#parts + 1] = content
+    parts[#parts + 1] = drawn and drawn .. register
+    parts[#parts + 1] = BAND_END
+    position = band_end + 1
+    band = band + 1
+  end
+  parts[#parts + 1] = payload:sub(position)
+  return table.concat(parts)
+end
+
+---@param payload string
+---@return IconPlacementProps?
+local function place(payload)
+  local width, height = sixel_header.read(payload)
+  if not width then
+    width, height = iterm_image.read_size(payload)
+  end
+  if not width or not height then return nil end
+  return playback_icon_shape.place(width, height)
+end
+
+---@param payload string
+---@param icon PlaybackIcon?
+---@param opacity number
+---@return string
+function playback_icon.draw(payload, icon, opacity)
+  if not icon then return payload end
+  local placement = place(payload)
+  if not placement then return payload end
+  local _, _, header_end = sixel_header.read(payload)
+  if not header_end then
+    return payload .. playback_icon_overlay.build(icon, opacity, placement)
+  end
+  return insert(payload, header_end, icon, opacity, placement)
+end
+
+---@param strips string[]?
+---@param whole string
+---@param icon PlaybackIcon?
+---@param opacity number
+---@return string[]?
+function playback_icon.draw_strips(strips, whole, icon, opacity)
+  if not strips or not icon then return strips end
+  local placement = place(whole)
+  if not placement then return strips end
+  ---@type string[]
+  local drawn = {}
+  local top = 0
+  for index, strip in ipairs(strips) do
+    local _, strip_height, header_end = sixel_header.read(strip)
+    drawn[index] = strip_height
+        and header_end
+        and insert(strip, header_end, icon, opacity, {
+          left = placement.left,
+          top = placement.top - top,
+          diameter = placement.diameter,
+        })
+      or strip
+    top = top + (strip_height or 0)
+  end
+  return drawn
+end
+
+return playback_icon

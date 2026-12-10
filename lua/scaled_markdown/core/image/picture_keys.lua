@@ -1,3 +1,4 @@
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
@@ -5,9 +6,12 @@ local picture_fullscreen =
   require 'scaled_markdown.core.image.picture_fullscreen'
 
 local NORMAL_MODE = 'n'
+local PLAY_DESCRIPTION = 'Play or pause the picture'
 local FULLSCREEN_DESCRIPTION = 'Show the picture full screen'
 
 ---@class PictureKeysStateProps
+---@field can_play boolean
+---@field image_id? integer
 ---@field keys string[]
 ---@field replaced_mappings table<string, any>[]
 
@@ -16,6 +20,14 @@ local picture_keys = {}
 
 ---@type table<integer, PictureKeysStateProps>
 local states_by_buffer = {}
+
+---@param placement ImagePlacementProps
+---@return boolean
+local function can_play(placement)
+  return placement.picture ~= nil
+    and placement.picture.motion ~= nil
+    and animation_player.is_animated(placement.image_id)
+end
 
 ---@param buf integer
 ---@return ImagePlacementProps?
@@ -30,7 +42,9 @@ local function find_picture(buf)
       if source and col >= source.start_col and col < source.end_col then
         return placement
       end
-      first = first or placement
+      if not first or (can_play(placement) and not can_play(first)) then
+        first = placement
+      end
     end
   end
   return first
@@ -58,12 +72,22 @@ local function map(buf, state, key, description, action)
 end
 
 ---@param buf integer
+---@param is_playable boolean
 ---@return PictureKeysStateProps
-local function map_all(buf)
+local function map_all(buf, is_playable)
   ---@type PictureKeysStateProps
-  local state = { keys = {}, replaced_mappings = {} }
+  local state = { can_play = is_playable, keys = {}, replaced_mappings = {} }
   local images = config_store.get().images --[[@as ImagesProps]]
   local keys = images.keys --[[@as ImageKeysProps]]
+  if is_playable then
+    map(
+      buf,
+      state,
+      keys.play,
+      PLAY_DESCRIPTION,
+      function(placement) animation_player.toggle(placement.image_id) end
+    )
+  end
   map(buf, state, keys.fullscreen, FULLSCREEN_DESCRIPTION, function(placement)
     picture_fullscreen.open(placement.picture --[[@as PlacedPictureProps]])
   end)
@@ -88,11 +112,21 @@ end
 ---@param buf integer
 function picture_keys.update(buf)
   if vim.api.nvim_get_current_buf() ~= buf then return end
-  if not find_picture(buf) then
+  local placement = find_picture(buf)
+  if not placement then
     picture_keys.release(buf)
-  elseif not states_by_buffer[buf] then
-    states_by_buffer[buf] = map_all(buf)
+    return
   end
+  local is_playable = can_play(placement)
+  local state = states_by_buffer[buf]
+  if not state or state.can_play ~= is_playable then
+    picture_keys.release(buf)
+    state = map_all(buf, is_playable)
+    states_by_buffer[buf] = state
+  end
+  if state.image_id == placement.image_id then return end
+  state.image_id = placement.image_id
+  animation_player.flash(placement.image_id)
 end
 
 return picture_keys

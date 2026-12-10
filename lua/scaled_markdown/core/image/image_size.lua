@@ -5,6 +5,8 @@ local CSS_PIXELS_PER_COLUMN = 10
 local CSS_PIXELS_PATTERN = '^%s*(%d+%.?%d*)%s*p?x?%s*$'
 local PERCENT_PATTERN = '^%s*(%d+%.?%d*)%s*%%%s*$'
 local KEY_SEPARATOR = '\31'
+local MOTION_KEY_FORMAT = '%s/%s/%s'
+local NO_MOTION_KEY = ''
 
 ---@class ImageBoxProps
 ---@field source_key string
@@ -46,6 +48,17 @@ local function resolve_height(request, cell_size)
   return math.min(max_height, math.max(1, math.floor(height + 0.5)))
 end
 
+---@param motion MotionProps?
+---@return string
+local function motion_key(motion)
+  if not motion then return NO_MOTION_KEY end
+  return MOTION_KEY_FORMAT:format(
+    motion.loop,
+    motion.autoplay,
+    motion.is_fullscreen == true
+  )
+end
+
 ---@param request ImageRequestProps
 ---@param cell_size CellSizeProps
 ---@return ImageBoxProps
@@ -58,6 +71,7 @@ function image_size.resolve_box(request, cell_size)
       request.source.path,
       request.source.version,
       tostring(is_filled),
+      motion_key(request.motion),
       cell_size.width,
       cell_size.height,
       terminal_image_background.resolve(),

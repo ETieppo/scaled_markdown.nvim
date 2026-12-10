@@ -21,6 +21,10 @@ local CONVERTER_FOUND_FORMAT = "picture converter '%s' found"
 local CONVERTER_MISSING_FORMAT =
   "picture converter '%s' not found: pictures show their label"
 local CONVERTER_ADVICE = 'Install ImageMagick, or set images.command'
+local VIDEO_READER_FOUND_FORMAT = "video reader '%s' found"
+local VIDEO_READER_MISSING_FORMAT =
+  "video reader '%s' not found: videos show their label"
+local VIDEO_READER_ADVICE = 'Install ffmpeg, or set images.ffmpeg'
 
 ---@type string[]
 local REQUIRED_PARSERS = { 'markdown', 'markdown_inline' }
@@ -105,6 +109,18 @@ local function report_terminal()
   end
 end
 
+---@param command string
+---@param found_format string
+---@param missing_format string
+---@param advice string|string[]
+local function report_executable(command, found_format, missing_format, advice)
+  if vim.fn.executable(command) == 1 then
+    vim.health.ok(found_format:format(command))
+  else
+    vim.health.warn(missing_format:format(command), advice)
+  end
+end
+
 local function report_pictures()
   local images = config_store.get().images --[[@as ImagesProps]]
   if not images.enabled then
@@ -115,14 +131,18 @@ local function report_pictures()
   if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
     vim.health.info(PICTURES_NEED_SIXEL_FORMAT:format(protocol))
   end
-  if vim.fn.executable(images.command) == 1 then
-    vim.health.ok(CONVERTER_FOUND_FORMAT:format(images.command))
-  else
-    vim.health.warn(
-      CONVERTER_MISSING_FORMAT:format(images.command),
-      CONVERTER_ADVICE
-    )
-  end
+  report_executable(
+    images.command,
+    CONVERTER_FOUND_FORMAT,
+    CONVERTER_MISSING_FORMAT,
+    CONVERTER_ADVICE
+  )
+  report_executable(
+    images.ffmpeg,
+    VIDEO_READER_FOUND_FORMAT,
+    VIDEO_READER_MISSING_FORMAT,
+    VIDEO_READER_ADVICE
+  )
 end
 
 function health_report.run()

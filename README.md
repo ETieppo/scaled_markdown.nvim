@@ -47,6 +47,7 @@ No worries! you can customize so many items
 - Tree-sitter parsers `markdown` and `markdown_inline`
 - A Nerd Font for the default heading icons (optional)
 - ImageMagick, to draw pictures on sixel terminals (optional)
+- ffmpeg, to show and play videos (optional)
 
 ## Installation
 
@@ -101,8 +102,12 @@ require('scaled_markdown').setup({
   images = {
     enabled = true,
     command = 'magick',
+    animate = true,
+    ffmpeg = 'ffmpeg',
+    video_frame_rate = 12,
     smooth_scroll = true,
     keys = {
+      play = '<CR>',
       fullscreen = 'f',
     },
   },
@@ -119,6 +124,8 @@ Optional keys:
 - `terminal.graphics_protocol`: `auto`, `kitty_placeholder`, `sixel` or `none`.
 - `terminal.allow_tmux_passthrough`: lets the plugin turn on `allow-passthrough` for its own tmux pane. With `false`, graphics inside tmux need you to set it yourself.
 - `images.enabled` / `images.command` / `images.keys`: draw pictures; see [Pictures](#pictures).
+- `images.animate` / `images.ffmpeg`: play animated GIFs and videos; see [Pictures](#pictures).
+- `images.video_frame_rate`: how many frames of a video play each second, from 1 to 50; see [Pictures](#pictures).
 - `images.smooth_scroll`: scroll past pictures a row at a time; see [Pictures](#pictures).
 
 ## Renderers
@@ -151,6 +158,8 @@ With sixel, keep these limits in mind:
 - inside tmux, sixel needs a tmux built with sixel support (`tmux display -p '#{sixel_support}'` prints `1`) and a client terminal that tmux knows has the `sixel` feature
 - xterm needs sixel turned on and enough color registers, for example `xterm -ti vt340 -xrm 'XTerm*numColorRegisters: 256'`
 
+WezTerm draws headings and pictures with sixel and plays videos as JPEG, through the iTerm2 image protocol, because it draws JPEG several times faster. The icon on such a video uses the Kitty graphics protocol. Inside tmux, or with `terminal.graphics_protocol = 'sixel'`, videos play in sixel there too.
+
 If detection gets it wrong, set `terminal.graphics_protocol` to `kitty_placeholder`, `sixel` or `none`. Sixel cannot scale images, so headings only line up with the text when the cell size is right. `:checkhealth scaled_markdown` shows the protocol in use and whether the cell size was measured.
 
 ### Pictures
@@ -172,7 +181,10 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - On the line of a picture, `f` shows it full screen, where `f`, `q` or `<Esc>` goes back. The key is mapped only while the cursor is on such a line, so it keeps its meaning everywhere else. `images.keys = { fullscreen = ... }` changes it, and `false` turns it off.
 - A picture that changes on disk is drawn again by itself, and one that does not exist yet is drawn once it does.
-- When ImageMagick fails on a file, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
+- When ImageMagick or ffmpeg fails on a file, for example when the temporary directory is full, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
+- An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too. Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the image icon and its file name. A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate. Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
+- On the line of a video or an animated image, `<CR>` plays and pauses it, and so does `<Space>` or `<CR>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
+- A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing. Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays. Playing sends one frame at a time, only while the whole picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed. A picture that is scrolled partly off, covered by a window or the popup menu, or under the command line or a long message pauses. Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do. A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. `images.animate = false` keeps every picture still.
 
 ### Inside tmux
 

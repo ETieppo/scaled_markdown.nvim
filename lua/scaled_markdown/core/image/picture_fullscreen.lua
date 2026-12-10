@@ -1,3 +1,4 @@
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local buffer_renderer_registry =
   require 'scaled_markdown.core.render.buffer_renderer_registry'
 local buffer_state_store =
@@ -12,6 +13,8 @@ local positioned_image_painter =
 
 local NORMAL_MODE = 'n'
 ---@type string[]
+local PLAY_KEYS = { '<Space>', '<CR>' }
+---@type string[]
 local CLOSE_KEYS = { 'f', 'q', '<Esc>' }
 ---@type string[]
 local CLOSE_EVENTS = { 'BufLeave', 'BufWipeout' }
@@ -23,6 +26,7 @@ local MIN_BOTTOM_ROWS = 1
 ---@field buf integer
 ---@field win integer
 ---@field picture PlacedPictureProps
+---@field image_id? integer
 
 ---@class picture_fullscreen
 local picture_fullscreen = {}
@@ -63,7 +67,7 @@ local function render(fullscreen)
   if not vim.api.nvim_win_is_valid(fullscreen.win) then return end
   local columns = vim.api.nvim_win_get_width(fullscreen.win)
   local rows = vim.api.nvim_win_get_height(fullscreen.win)
-  local source = fullscreen.picture.source
+  local source, motion = fullscreen.picture.source, fullscreen.picture.motion
   image_placement_registry.clear(fullscreen.buf)
   image_demand.clear(fullscreen.buf)
   local art = image_service.request {
@@ -72,7 +76,13 @@ local function render(fullscreen)
     max_columns = columns,
     max_rows = rows,
     width_columns = columns,
+    motion = motion and {
+      loop = motion.loop,
+      autoplay = true,
+      is_fullscreen = true,
+    } or nil,
   } or image_service.last_drawn(source.path)
+  fullscreen.image_id = art and art.positioned_image_id or nil
   if art then
     image_placement_registry.add(fullscreen.buf, {
       row = node_width.center(rows, art.rows),
@@ -101,6 +111,13 @@ end
 ---@param fullscreen FullscreenProps
 local function register_keys(fullscreen)
   local options = { buffer = fullscreen.buf, nowait = true }
+  for _, key in ipairs(PLAY_KEYS) do
+    vim.keymap.set(NORMAL_MODE, key, function()
+      if fullscreen.image_id then
+        animation_player.toggle(fullscreen.image_id)
+      end
+    end, options)
+  end
   for _, key in ipairs(CLOSE_KEYS) do
     vim.keymap.set(NORMAL_MODE, key, picture_fullscreen.close, options)
   end

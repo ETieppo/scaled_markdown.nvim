@@ -119,9 +119,12 @@ local function render_tag(state, tag)
   if not html_element_config.is_enabled(state.mod_config, tag.name) then
     return
   end
-  if tag.name == html_element_config.IMAGE_ELEMENT then
+  if html_picture_tag.is_picture(tag) then
     if draw_picture(state, tag) then return end
-    local image_style = html_element_config.resolve(state.mod_config, tag.name)
+    local image_style = html_element_config.resolve(
+      state.mod_config,
+      html_element_config.IMAGE_ELEMENT
+    )
     add_anchored_text(
       state,
       tag.start_row,

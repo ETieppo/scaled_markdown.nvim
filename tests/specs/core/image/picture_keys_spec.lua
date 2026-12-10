@@ -1,3 +1,4 @@
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local image_placement_registry =
@@ -17,6 +18,12 @@ local PICTURE =
 ---@type PlacedPictureProps
 local OTHER_PICTURE =
   { source = { path = '/dog.png', reader = 'png', version = '1' } }
+
+---@type PlacedPictureProps
+local VIDEO = {
+  source = { path = '/clip.mp4', reader = 'mov', version = '1' },
+  motion = { autoplay = false, loop = true },
+}
 
 ---@param picture? PlacedPictureProps
 ---@return integer
@@ -128,6 +135,46 @@ spec.describe('picture_keys', function()
     move_to(buf, PICTURE_ROW)
     expect.truthy(is_mapped 'gf', 'own key')
     expect.falsy(is_mapped 'f', 'default key')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('plays and pauses on the line of a video', function()
+    stub.replace(animation_player, 'is_animated', function() return true end)
+    local toggled = {}
+    stub.replace(
+      animation_player,
+      'toggle',
+      function(image_id) toggled[#toggled + 1] = image_id end
+    )
+    local buf = open_picture(VIDEO)
+    move_to(buf, PICTURE_ROW)
+    press '<CR>'
+    expect.deep_equal(toggled, { IMAGE_ID }, 'toggled')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('leaves the play key alone on a still picture', function()
+    stub.replace(animation_player, 'is_animated', function() return false end)
+    local buf = open_picture(PICTURE)
+    move_to(buf, PICTURE_ROW)
+    expect.truthy(is_mapped 'f', 'full screen')
+    expect.falsy(is_mapped '<CR>', 'play')
+    picture_keys.release(buf)
+  end)
+
+  spec.it('maps the play key once the video can play', function()
+    local is_ready = false
+    stub.replace(
+      animation_player,
+      'is_animated',
+      function() return is_ready end
+    )
+    local buf = open_picture(VIDEO)
+    move_to(buf, PICTURE_ROW)
+    expect.falsy(is_mapped '<CR>', 'before')
+    is_ready = true
+    picture_keys.update(buf)
+    expect.truthy(is_mapped '<CR>', 'after')
     picture_keys.release(buf)
   end)
 

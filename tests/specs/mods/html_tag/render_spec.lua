@@ -29,6 +29,76 @@ local function inline_texts(buf)
 end
 
 spec.describe('html_tag render', function()
+  spec.it(
+    'finds an opening tag the parser misses for a bare attribute',
+    function()
+      local buf = plugin_session.render_only(
+        MOD_NAME,
+        { 'a <b hidden title="x">bold</b> z' }
+      )
+      expect.equal(
+        conceal_reader.visible_text(buf, 0),
+        'a bold z',
+        'tags hidden'
+      )
+    end
+  )
+
+  spec.it('recovers a missed opening tag after a paired one', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a <b>x</b> b', 'c <b hidden title="y">z</b> d' }
+    )
+    expect.equal(conceal_reader.visible_text(buf, 0), 'a x b', 'first line')
+    expect.equal(conceal_reader.visible_text(buf, 1), 'c z d', 'second line')
+  end)
+
+  spec.it('recovers the missed tag around a nested one of its name', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a <b hidden title="x"><b title="y">z</b></b> c' }
+    )
+    expect.equal(conceal_reader.visible_text(buf, 0), 'a z c', 'tags hidden')
+  end)
+
+  spec.it('recovers the missed tag inside one of its name', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a <b title="y"><b hidden title="x">z</b></b> c' }
+    )
+    expect.equal(conceal_reader.visible_text(buf, 0), 'a z c', 'tags hidden')
+  end)
+
+  spec.it('recovers nested missed tags of one name', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'a <b hidden title="x"><b hidden title="y">z</b></b> c' }
+    )
+    expect.equal(conceal_reader.visible_text(buf, 0), 'a z c', 'tags hidden')
+  end)
+
+  spec.it('leaves a backslash-escaped tag alone', function()
+    local buf =
+      plugin_session.render_only(MOD_NAME, { '\\<b hidden title="x">bold</b>' })
+    expect.matches(
+      conceal_reader.visible_text(buf, 0),
+      '<b hidden',
+      'escaped tag kept'
+    )
+  end)
+
+  spec.it('leaves a tag inside a code span alone', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { '`<b hidden title="x">` and </b>' }
+    )
+    expect.matches(
+      conceal_reader.visible_text(buf, 0),
+      '<b hidden',
+      'code span kept'
+    )
+  end)
+
   spec.it('hides tags and highlights the element content', function()
     local buf = plugin_session.render_only(MOD_NAME, { 'a <b>bold</b> z' })
     expect.equal(conceal_reader.visible_text(buf, 0), 'a bold z', 'tags hidden')
@@ -75,6 +145,23 @@ spec.describe('html_tag render', function()
       inline_texts(buf),
       { html_tag_config().elements.img.icon .. 'logo.png' },
       'file name label'
+    )
+  end)
+
+  spec.it('labels a video that is not drawn', function()
+    local buf = plugin_session.render_only(
+      MOD_NAME,
+      { 'see <video src="media/clip.mp4"></video> here' }
+    )
+    expect.equal(
+      conceal_reader.visible_text(buf, 0),
+      'see  here',
+      'tags hidden'
+    )
+    expect.deep_equal(
+      inline_texts(buf),
+      { html_tag_config().elements.img.icon .. 'clip.mp4' },
+      'video label'
     )
   end)
 

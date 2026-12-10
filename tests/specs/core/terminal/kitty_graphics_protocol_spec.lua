@@ -91,6 +91,17 @@ spec.describe('kitty_graphics_protocol', function()
     )
   end)
 
+  spec.it('lays a picture over another without naming it', function()
+    local control = kitty_graphics_protocol
+      .build_overlay(SMALL_PIXELS, 2, 2)
+      :match '^\27_G([^;]*);[^\27]*\27\\$'
+    expect.equal(control, 'a=T,f=32,s=2,v=2,t=d,q=2,C=1,z=1,m=0', 'keys')
+    local _, chunk_count = kitty_graphics_protocol
+      .build_overlay(LARGE_PIXELS, 100, 30)
+      :gsub('\27_G', '')
+    expect.at_least(chunk_count, 3, 'several chunks')
+  end)
+
   spec.it('writes plain escapes outside tmux', function()
     local sent = capture_sent(false)
     kitty_graphics_protocol.delete_image(IMAGE_ID)

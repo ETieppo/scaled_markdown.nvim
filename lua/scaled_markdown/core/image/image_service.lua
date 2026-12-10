@@ -1,21 +1,29 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local conversion_process =
+  require 'scaled_markdown.core.image.conversion_process'
 local conversion_queue = require 'scaled_markdown.core.image.conversion_queue'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
+local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
+local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
+local image_animator = require 'scaled_markdown.core.image.image_animator'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
-local magick_limits = require 'scaled_markdown.core.image.magick_limits'
-local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 local sixel_converter = require 'scaled_markdown.core.image.sixel_converter'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
+local terminal_image_background =
+  require 'scaled_markdown.core.terminal.terminal_image_background'
 
+local POSTER_FILE = 'poster.png'
+local POSTER_READER = 'png'
 local RESIZE_SETTLE_MS = 150
 local LABEL_OUTCOME = 'keeps its label'
 local PENDING_RESULT = nil
@@ -27,6 +35,7 @@ local PENDING_RESULT = nil
 ---@field max_rows integer
 ---@field width_columns? integer
 ---@field height_pixels? number
+---@field motion? MotionProps
 
 ---@class image_service
 local image_service = {}
@@ -40,6 +49,11 @@ local is_executable_by_command = {}
 ---@type (fun())?
 local ready_listener = nil
 
+---@return ImagesProps
+local function images_config()
+  return config_store.get().images --[[@as ImagesProps]]
+end
+
 ---@param command string
 ---@return boolean
 local function is_executable(command)
@@ -49,9 +63,16 @@ local function is_executable(command)
   return is_executable_by_command[command]
 end
 
+---@param path string
+---@return boolean
+function image_service.can_draw(path)
+  return not image_source.is_video(path)
+    or is_executable(images_config().ffmpeg)
+end
+
 ---@return boolean
 function image_service.is_available()
-  local images = config_store.get().images --[[@as ImagesProps]]
+  local images = images_config()
   return images.enabled == true
     and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
     and is_executable(images.command)
@@ -64,6 +85,71 @@ local function changed_meanwhile(source)
   return version ~= nil and version ~= source.version
 end
 
+local function report_ready()
+  if ready_listener then ready_listener() end
+end
+
+---@param key string
+---@param request ImageRequestProps
+---@param art ImageArtProps
+local function animate(key, request, art)
+  local images = images_config()
+  if not request.motion or not images.animate then return end
+  image_animator.start {
+    key = key,
+    art = art,
+    motion = request.motion,
+    encode = {
+      path = request.source.path,
+      reader = request.source.reader,
+      is_video = image_source.is_video(request.source.path),
+      is_jpeg = terminal_capability.shows_jpeg(),
+      width = art.width,
+      height = art.height,
+      background = terminal_image_background.resolve(),
+      magick = images.command,
+      ffmpeg = images.ffmpeg --[[@as string]],
+      video_frame_rate = images.video_frame_rate --[[@as number]],
+    },
+    on_ready = report_ready,
+  }
+end
+
+---@param source ImageSourceProps
+---@param poster string
+---@return string[]
+local function build_poster_command(source, poster)
+  ---@type string[]
+  local command = { images_config().ffmpeg, '-v', 'error' }
+  vim.list_extend(command, ffmpeg_input.arguments(source.reader, source.path))
+  vim.list_extend(command, { '-frames:v', '1', poster })
+  return command
+end
+
+---@param request ImageRequestProps
+---@param box ImageBoxProps
+---@param cell_size CellSizeProps
+---@param directory string
+---@return string[][]
+local function build_commands(request, box, cell_size, directory)
+  local source = request.source
+  ---@type string[][]
+  local commands = {}
+  if image_source.is_video(source.path) then
+    local poster = vim.fs.joinpath(directory, POSTER_FILE)
+    commands[1] = build_poster_command(source, poster)
+    source = { path = poster, reader = POSTER_READER, version = source.version }
+  end
+  commands[#commands + 1] = sixel_converter.build_command(
+    source,
+    box,
+    cell_size,
+    directory,
+    request.motion and frame_encoding.SIXEL_COLORS or nil
+  )
+  return commands
+end
+
 ---@param key string
 ---@param request ImageRequestProps
 ---@param box ImageBoxProps
@@ -73,34 +159,27 @@ local function convert(key, request, box, cell_size, on_done)
   local source = request.source
   local directory = vim.fn.tempname()
   vim.fn.mkdir(directory, 'p')
-  local command =
-    sixel_converter.build_command(source, box, cell_size, directory)
-  process_runner.run_async(
-    command,
-    { text = false, timeout = magick_limits.TIMEOUT_MS },
-    vim.schedule_wrap(
-      ---@param result vim.SystemCompleted
-      function(result)
-        pending_keys[key] = nil
-        local art = result.code == 0
-          and sixel_converter.register(directory, cell_size)
-        if art then
-          art.box = box
-          image_cache.store(key, art)
-        elseif not changed_meanwhile(source) then
-          image_cache.store_failure(box)
-          conversion_warning.report(
-            source.path,
-            LABEL_OUTCOME,
-            conversion_warning.describe(command, result)
-          )
-        end
-        vim.fn.delete(directory, 'rf')
-        on_done()
-        if ready_listener then ready_listener() end
-      end
-    )
-  )
+  local commands = build_commands(request, box, cell_size, directory)
+  conversion_process.run_all(commands, function(command, result)
+    pending_keys[key] = nil
+    local art = result.code == 0
+      and sixel_converter.register(directory, cell_size)
+    if art then
+      art.box = box
+      image_cache.store(key, art)
+      animate(key, request, art)
+    elseif not changed_meanwhile(source) then
+      image_cache.store_failure(box)
+      conversion_warning.report(
+        source.path,
+        LABEL_OUTCOME,
+        conversion_warning.describe(command, result)
+      )
+    end
+    vim.fn.delete(directory, 'rf')
+    on_done()
+    report_ready()
+  end)
 end
 
 ---@param key string
@@ -152,6 +231,7 @@ function image_service.clear_cache()
   image_cache.clear()
   drawn_key_by_path = {}
   is_executable_by_command = {}
+  animation_player.reset()
   conversion_warning.reset()
 end
 

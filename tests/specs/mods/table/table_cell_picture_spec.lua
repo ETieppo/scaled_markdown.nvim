@@ -49,4 +49,15 @@ spec.describe('table_cell_picture', function()
       )
     end
   )
+
+  spec.it(
+    'reads how a video plays',
+    function()
+      expect.deep_equal(
+        table_cell_picture.parse '<video src="a.mp4" autoplay></video>',
+        { src = 'a.mp4', video = { autoplay = true, loop = false } },
+        'video'
+      )
+    end
+  )
 end)

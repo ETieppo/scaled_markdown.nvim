@@ -1,8 +1,10 @@
+local animation_player = require 'scaled_markdown.core.image.animation_player'
 local art_cache = require 'scaled_markdown.core.render.art_cache'
 local autocmd_registry = require 'scaled_markdown.core.autocmd.autocmd_registry'
 local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local highlight_setup = require 'scaled_markdown.core.setup.highlight_setup'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local image_file_watcher =
@@ -77,6 +79,7 @@ function plugin_setup.run(user_config, mod_props_list)
   image_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   image_file_watcher.reset()
   image_file_watcher.set_listener(buffer_attachment.schedule_refresh_all)
+  positioned_image_painter.set_painted_listener(animation_player.on_painted)
   highlight_setup.apply()
   image_redraw_watcher.start()
   user_command.register()
@@ -89,6 +92,7 @@ function plugin_setup.run(user_config, mod_props_list)
     on_terminal_changed = refresh_on_terminal_change,
     on_layout_changed = positioned_image_painter.request_repaint,
   }
+  frame_pacer.start()
   terminal_query.start(rerender_all_art)
   autocmd_registry.attach_existing_buffers()
 end

@@ -90,4 +90,26 @@ spec.describe('health_report', function()
       'not a warning'
     )
   end)
+
+  spec.it('says whether videos can be read', function()
+    plugin_session.start {
+      renderer = 'plain',
+      images = { ffmpeg = vim.v.progpath },
+    }
+    expect.matches(
+      run_health(),
+      ("video reader '%s' found"):format(vim.pesc(vim.v.progpath)),
+      'reader found'
+    )
+    vim.cmd 'tabclose'
+    plugin_session.start {
+      renderer = 'plain',
+      images = { ffmpeg = MISSING_COMMAND },
+    }
+    expect.matches(
+      run_health(),
+      ("video reader '%s' not found"):format(vim.pesc(MISSING_COMMAND)),
+      'reader missing'
+    )
+  end)
 end)

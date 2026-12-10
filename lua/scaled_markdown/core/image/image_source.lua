@@ -18,6 +18,19 @@ local READER_BY_EXTENSION = {
   svgz = 'svgz',
 }
 
+---@type table<string, string>
+local DEMUXER_BY_EXTENSION = {
+  mp4 = 'mov',
+  m4v = 'mov',
+  mov = 'mov',
+  webm = 'matroska',
+  mkv = 'matroska',
+  ogv = 'ogg',
+}
+
+---@type table<string, boolean>
+local ANIMATED_EXTENSIONS = { gif = true, webp = true }
+
 ---@class ImageSourceProps
 ---@field path string
 ---@field reader string
@@ -36,6 +49,22 @@ local image_source = {}
 ---@return string
 local function unwrap(src)
   return vim.trim(src):match(ANGLE_BRACKETED_PATTERN) or vim.trim(src)
+end
+
+---@param path string
+---@return string
+local function extension(path) return vim.fn.fnamemodify(path, ':e'):lower() end
+
+---@param path string
+---@return boolean
+function image_source.is_video(path)
+  return DEMUXER_BY_EXTENSION[extension(path)] ~= nil
+end
+
+---@param path string
+---@return boolean
+function image_source.is_animated(path)
+  return ANIMATED_EXTENSIONS[extension(path)] == true
 end
 
 ---@param src string?
@@ -82,7 +111,10 @@ function image_source.locate(buf, src)
   if cleaned == '' or cleaned:match(URL_SCHEME_PATTERN) then return nil end
   local path = to_absolute(buf, cleaned)
   local reader = path
-    and READER_BY_EXTENSION[vim.fn.fnamemodify(path, ':e'):lower()]
+    and (
+      READER_BY_EXTENSION[extension(path)]
+      or DEMUXER_BY_EXTENSION[extension(path)]
+    )
   if not reader then return nil end
   return path, reader
 end
