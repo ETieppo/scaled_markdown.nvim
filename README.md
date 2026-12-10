@@ -27,6 +27,14 @@ Most markdown plugins can only change colors and add icons, because a terminal c
 
 <img src="./assets/tables.png">
 
+#### Pictures and video
+
+<img src="./assets/pictures.png">
+
+An animated GIF or a local video plays in place, and `<CR>` plays and pauses it:
+
+<img src="./assets/pictures_video.gif">
+
 #### Callouts
 
 <img src="./assets/callouts.png">
