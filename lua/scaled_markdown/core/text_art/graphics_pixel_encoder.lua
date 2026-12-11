@@ -1,4 +1,6 @@
 local color_math = require 'scaled_markdown.core.highlight.color_math'
+local graphics_link_ink =
+  require 'scaled_markdown.core.text_art.graphics_link_ink'
 local gradient_position =
   require 'scaled_markdown.core.highlight.gradient_position'
 local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
@@ -28,15 +30,18 @@ end
 ---@param image_width integer
 ---@param image_height integer
 ---@param gradient_colors string[]
+---@param link_ink? GraphicsLinkInkProps
 ---@return string
 function graphics_pixel_encoder.encode_rgba(
   bitmap,
   ink_width,
   image_width,
   image_height,
-  gradient_colors
+  gradient_colors,
+  link_ink
 )
   local column_colors = build_column_colors(gradient_colors, ink_width)
+  local link_rgb = link_ink and color_math.hex_to_rgb(link_ink.color)
   local transparent_row = rgba_pixel.TRANSPARENT:rep(image_width)
   ---@type string[]
   local rows = {}
@@ -53,7 +58,12 @@ function graphics_pixel_encoder.encode_rgba(
           or 0
         local alpha = rgba_pixel.alpha(coverage)
         if alpha > 0 then
-          pixels[column] = rgba_pixel.encode(column_colors[column], alpha)
+          local is_link =
+            graphics_link_ink.covers(link_ink, row_base + column, coverage)
+          pixels[column] = rgba_pixel.encode(
+            is_link and link_rgb or column_colors[column],
+            alpha
+          )
         else
           pixels[column] = rgba_pixel.TRANSPARENT
         end

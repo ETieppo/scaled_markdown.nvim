@@ -8,3 +8,6 @@
 ---@field gradient_colors? string[]
 ---@field inlay_text? string
 ---@field inlay_paths? string[]
+---@field inlay_link_mask? string
+---@field link_color? string
+---@field link_mask? string
