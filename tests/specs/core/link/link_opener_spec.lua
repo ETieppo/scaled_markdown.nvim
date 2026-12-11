@@ -29,7 +29,7 @@ end
 local function make_folder()
   local folder = vim.fn.tempname()
   vim.fn.mkdir(folder, 'p')
-  return folder
+  return assert(vim.uv.fs_realpath(folder))
 end
 
 spec.describe('link_opener', function()
