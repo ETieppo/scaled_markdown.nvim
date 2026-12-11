@@ -6,9 +6,7 @@
 ---@field strut_depth number
 ---@field strut_height number
 
----@class InlineSpanProps
----@field start_index integer
----@field end_index integer
+---@class InlineSpanProps: TextIndexRangeProps
 ---@field text string
 ---@field chunks [string, string][]
 ---@field request_picture fun(options?: InlinePictureOptionsProps): ImageSourceProps|false|nil
