@@ -2,10 +2,46 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 
 ---@class heading_inline_text
 local inline_text = {}
+
+---@param first HeadingTextEditProps
+---@param second HeadingTextEditProps
+---@return boolean
+local function by_position(first, second)
+  if first.start_index ~= second.start_index then
+    return first.start_index < second.start_index
+  end
+  return first.end_index > second.end_index
+end
+
+---@param text string
+---@param spans InlineSpanProps[]
+---@param replace fun(span: InlineSpanProps, index: integer): string
+---@return HeadingTextEditProps[]
+local function collect_edits(text, spans, replace)
+  ---@type HeadingTextEditProps[]
+  local edits = {}
+  for index, span in ipairs(spans) do
+    edits[#edits + 1] = {
+      start_index = span.start_index,
+      end_index = span.end_index,
+      replacement = replace(span, index),
+    }
+  end
+  for _, range in ipairs(inline_markup.syntax_ranges(text)) do
+    edits[#edits + 1] = {
+      start_index = range.start_index,
+      end_index = range.end_index,
+      replacement = '',
+    }
+  end
+  table.sort(edits, by_position)
+  return edits
+end
 
 ---@param text string
 ---@param spans InlineSpanProps[]
@@ -15,10 +51,12 @@ local function substitute(text, spans, replace)
   ---@type string[]
   local parts = {}
   local next_index = 1
-  for index, span in ipairs(spans) do
-    parts[#parts + 1] = text:sub(next_index, span.start_index - 1)
-    parts[#parts + 1] = replace(span, index)
-    next_index = span.end_index + 1
+  for _, edit in ipairs(collect_edits(text, spans, replace)) do
+    if edit.start_index >= next_index then
+      parts[#parts + 1] = text:sub(next_index, edit.start_index - 1)
+      parts[#parts + 1] = edit.replacement
+      next_index = edit.end_index + 1
+    end
   end
   parts[#parts + 1] = text:sub(next_index)
   return table.concat(parts)
