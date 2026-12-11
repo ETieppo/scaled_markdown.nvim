@@ -113,4 +113,12 @@ function latex_tokenizer.to_source(token)
   return token.value
 end
 
+---@param token LatexTokenProps
+---@return integer
+function latex_tokenizer.depth_change(token)
+  if token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then return 1 end
+  if token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE then return -1 end
+  return 0
+end
+
 return latex_tokenizer

@@ -17,8 +17,11 @@ local function flatten_characters(cell_dto)
   local characters = {}
   for _, segment in ipairs(cell_dto.segments) do
     for _, character in ipairs(utf8_text.split_characters(segment.text)) do
-      characters[#characters + 1] =
-        { text = character, is_code = segment.is_code }
+      characters[#characters + 1] = {
+        text = character,
+        is_code = segment.is_code,
+        highlight = segment.highlight,
+      }
     end
   end
   return characters
@@ -46,8 +49,13 @@ local function rebuild_line(line, characters, position)
   local segments = {}
   for _, character in ipairs(utf8_text.split_characters(line)) do
     if character == WORD_SEPARATOR then
-      local is_code = characters[position] and characters[position].is_code
-      table_cell_segments.append(segments, character, is_code == true)
+      local separator = characters[position]
+      table_cell_segments.append(
+        segments,
+        character,
+        separator ~= nil and separator.is_code,
+        separator and separator.highlight
+      )
       position = skip_whitespace(characters, position)
     else
       position = skip_whitespace(characters, position)
@@ -55,7 +63,8 @@ local function rebuild_line(line, characters, position)
       table_cell_segments.append(
         segments,
         character,
-        source_character and source_character.is_code or false
+        source_character and source_character.is_code or false,
+        source_character and source_character.highlight
       )
       position = position + 1
     end

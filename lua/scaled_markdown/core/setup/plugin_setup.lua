@@ -5,6 +5,11 @@ local buffer_attachment =
   require 'scaled_markdown.core.buffer.buffer_attachment'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
+local generated_picture = require 'scaled_markdown.core.image.generated_picture'
+local inline_picture_wrap =
+  require 'scaled_markdown.core.image.inline_picture_wrap'
+local picture_pan = require 'scaled_markdown.core.image.picture_pan'
+local picture_zoom = require 'scaled_markdown.core.image.picture_zoom'
 local highlight_setup = require 'scaled_markdown.core.setup.highlight_setup'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local image_file_watcher =
@@ -77,6 +82,12 @@ function plugin_setup.run(user_config, mod_props_list)
   art_cache.clear()
   text_art_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
   image_service.set_ready_listener(buffer_attachment.schedule_refresh_all)
+  generated_picture.set_ready_listener(buffer_attachment.schedule_refresh_all)
+  inline_picture_wrap.set_changed_listener(
+    buffer_attachment.schedule_refresh_all
+  )
+  picture_pan.set_changed_listener(buffer_attachment.schedule_refresh_all)
+  picture_zoom.set_changed_listener(buffer_attachment.schedule_refresh_all)
   image_file_watcher.reset()
   image_file_watcher.set_listener(buffer_attachment.schedule_refresh_all)
   positioned_image_painter.set_painted_listener(animation_player.on_painted)

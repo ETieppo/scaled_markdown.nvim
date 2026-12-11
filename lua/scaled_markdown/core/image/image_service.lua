@@ -1,12 +1,14 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local conversion_process =
   require 'scaled_markdown.core.image.conversion_process'
 local conversion_queue = require 'scaled_markdown.core.image.conversion_queue'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
+local cut_source = require 'scaled_markdown.core.image.cut_source'
 local executable_lookup =
   require 'scaled_markdown.core.process.executable_lookup'
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
@@ -16,6 +18,7 @@ local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 local sixel_converter = require 'scaled_markdown.core.image.sixel_converter'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -39,7 +42,20 @@ local PENDING_RESULT = nil
 ---@field max_rows integer
 ---@field width_columns? integer
 ---@field height_pixels? number
+---@field slice? ImageSliceProps
+---@field pan? ImagePanProps
 ---@field motion? MotionProps
+---@field is_drawing? boolean
+---@field is_transparent? boolean
+---@field roam_rows? integer
+---@field stretch? ImageStretchProps
+
+---@class ImageConversionProps
+---@field key string
+---@field request ImageRequestProps
+---@field box ImageBoxProps
+---@field cell_size CellSizeProps
+---@field is_ahead? boolean
 
 ---@class image_service
 local image_service = {}
@@ -47,9 +63,16 @@ local image_service = {}
 ---@type table<string, boolean>
 local pending_keys = {}
 ---@type table<string, string>
-local drawn_key_by_path = {}
+local drawn_key_by_id = {}
 ---@type (fun())?
 local ready_listener = nil
+
+---@param path string
+---@param slice ImageSliceProps?
+---@return string
+local function drawn_id(path, slice)
+  return cache_key.join { path, image_size.slice_key(slice) }
+end
 
 ---@return ImagesProps
 local function images_config()
@@ -65,10 +88,8 @@ end
 
 ---@return boolean
 function image_service.is_available()
-  local images = images_config()
-  return images.enabled == true
+  return magick_source.is_available()
     and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
-    and executable_lookup.exists_cached(images.command)
 end
 
 ---@param source ImageSourceProps
@@ -119,12 +140,12 @@ local function build_poster_command(source, poster)
 end
 
 ---@param request ImageRequestProps
+---@param source ImageSourceProps
 ---@param box ImageBoxProps
 ---@param cell_size CellSizeProps
 ---@param directory string
 ---@return string[][]
-local function build_commands(request, box, cell_size, directory)
-  local source = request.source
+local function build_commands(request, source, box, cell_size, directory)
   ---@type string[][]
   local commands = {}
   if image_source.is_video(source.path) then
@@ -142,52 +163,81 @@ local function build_commands(request, box, cell_size, directory)
   return commands
 end
 
----@param key string
----@param request ImageRequestProps
----@param box ImageBoxProps
----@param cell_size CellSizeProps
----@param on_done fun()
-local function convert(key, request, box, cell_size, on_done)
+---@param conversion ImageConversionProps
+---@param on_ready fun(source: ImageSourceProps, box: ImageBoxProps)
+local function resolve_source(conversion, on_ready)
+  local request, box = conversion.request, conversion.box
   local source = request.source
+  local is_still = not request.motion and not image_source.is_video(source.path)
+  if is_still and cut_source.is_worth_a_copy(source, box) then
+    cut_source.resolve(source, box, on_ready, conversion.is_ahead)
+  else
+    on_ready(source, box)
+  end
+end
+
+---@param conversion ImageConversionProps
+---@param directory string
+---@param command string[]
+---@param result vim.SystemCompleted
+local function finish(conversion, directory, command, result)
+  local request, box = conversion.request, conversion.box
+  pending_keys[conversion.key] = nil
+  local art = result.code == 0
+    and sixel_converter.register(directory, conversion.cell_size)
+  if art then
+    art.box = box
+    image_cache.store(conversion.key, art)
+    animate(conversion.key, request, art)
+  elseif not changed_meanwhile(request.source) then
+    image_cache.store_failure(box)
+    conversion_warning.report(
+      request.source.path,
+      LABEL_OUTCOME,
+      conversion_warning.describe(command, result)
+    )
+  end
+  temporary_directory.remove(directory)
+end
+
+---@param conversion ImageConversionProps
+---@param on_done fun()
+local function convert(conversion, on_done)
+  local request, cell_size = conversion.request, conversion.cell_size
   local directory = temporary_directory.create()
-  local commands = build_commands(request, box, cell_size, directory)
-  conversion_process.run_all(commands, function(command, result)
-    pending_keys[key] = nil
-    local art = result.code == 0
-      and sixel_converter.register(directory, cell_size)
-    if art then
-      art.box = box
-      image_cache.store(key, art)
-      animate(key, request, art)
-    elseif not changed_meanwhile(source) then
-      image_cache.store_failure(box)
-      conversion_warning.report(
-        source.path,
-        LABEL_OUTCOME,
-        conversion_warning.describe(command, result)
-      )
-    end
-    temporary_directory.remove(directory)
-    on_done()
-    report_ready()
+  resolve_source(conversion, function(source, box)
+    local commands = build_commands(request, source, box, cell_size, directory)
+    conversion_process.run_all(commands, function(command, result)
+      finish(conversion, directory, command, result)
+      on_done()
+      report_ready()
+    end)
   end)
 end
 
----@param key string
----@param request ImageRequestProps
----@param box ImageBoxProps
----@param cell_size CellSizeProps
-local function start(key, request, box, cell_size)
+---@param conversion ImageConversionProps
+---@return boolean
+local function is_resized(conversion)
+  local request, box = conversion.request, conversion.box
+  local drawn = image_service.last_drawn(request.source.path, request.slice)
+  local drawn_box = drawn and drawn.box
+  if not drawn_box then return drawn ~= nil end
+  return drawn_box.width ~= box.width or drawn_box.height ~= box.height
+end
+
+---@param conversion ImageConversionProps
+local function start(conversion)
+  local key, request = conversion.key, conversion.request
   pending_keys[key] = true
   ---@type ConversionJobProps
   local job = {
     is_wanted = function()
       return request.buf == nil or image_demand.includes(key)
     end,
-    run = function(on_done) convert(key, request, box, cell_size, on_done) end,
+    run = function(on_done) convert(conversion, on_done) end,
     on_dropped = function() pending_keys[key] = nil end,
   }
-  if image_service.last_drawn(request.source.path) then
+  if is_resized(conversion) then
     vim.defer_fn(function() conversion_queue.add(job) end, RESIZE_SETTLE_MS)
   else
     conversion_queue.add(job)
@@ -195,23 +245,52 @@ local function start(key, request, box, cell_size)
 end
 
 ---@param request ImageRequestProps
----@return ImageArtProps|false|nil
-function image_service.request(request)
+---@return ImageConversionProps
+local function resolve_conversion(request)
   local cell_size = terminal_cell_size.resolve()
   local box = image_size.resolve_box(request, cell_size)
   local key = image_cache.resolve_key(box)
-  local art = image_cache.lookup(key)
   if request.buf then image_demand.add(request.buf, key) end
-  if art then drawn_key_by_path[request.source.path] = key end
+  return { key = key, request = request, box = box, cell_size = cell_size }
+end
+
+---@param request ImageRequestProps
+---@return ImageArtProps|false|nil
+function image_service.request(request)
+  local conversion = resolve_conversion(request)
+  local key = conversion.key
+  local art = image_cache.lookup(key)
+  if art then
+    drawn_key_by_id[drawn_id(request.source.path, request.slice)] = key
+  end
   if art ~= nil then return art end
-  if not pending_keys[key] then start(key, request, box, cell_size) end
+  if not pending_keys[key] then start(conversion) end
   return PENDING_RESULT
 end
 
----@param path string
+---@param request ImageRequestProps
+---@return boolean is_ready
+function image_service.prepare(request)
+  local conversion = resolve_conversion(request)
+  local key = conversion.key
+  if image_cache.lookup(key) ~= nil then return true end
+  conversion.is_ahead = true
+  if not pending_keys[key] then start(conversion) end
+  return false
+end
+
+---@param request ImageRequestProps
 ---@return ImageArtProps?
-function image_service.last_drawn(path)
-  local key = drawn_key_by_path[path]
+function image_service.find(request)
+  local box = image_size.resolve_box(request, terminal_cell_size.resolve())
+  return image_cache.lookup(image_cache.resolve_key(box)) or nil
+end
+
+---@param path string
+---@param slice? ImageSliceProps
+---@return ImageArtProps?
+function image_service.last_drawn(path, slice)
+  local key = drawn_key_by_id[drawn_id(path, slice)]
   return key and image_cache.lookup(key) or nil
 end
 
@@ -220,7 +299,7 @@ function image_service.set_ready_listener(listener) ready_listener = listener en
 
 function image_service.clear_cache()
   image_cache.clear()
-  drawn_key_by_path = {}
+  drawn_key_by_id = {}
   executable_lookup.clear_cache()
   animation_player.reset()
   conversion_warning.reset()

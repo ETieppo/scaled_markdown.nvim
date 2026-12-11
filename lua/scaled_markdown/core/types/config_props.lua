@@ -20,6 +20,10 @@
 ---@class ImageKeysProps
 ---@field play? string|false
 ---@field fullscreen? string|false
+---@field pan_left? string|false
+---@field pan_right? string|false
+---@field zoom_in? string|false
+---@field zoom_out? string|false
 
 ---@class ImagesProps
 ---@field enabled? boolean

@@ -4,6 +4,8 @@ local image_source = require 'scaled_markdown.core.image.image_source'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
+local table_cell_builder =
+  require 'scaled_markdown.mods.table.table_cell_builder'
 local table_cell_picture =
   require 'scaled_markdown.mods.table.table_cell_picture'
 local table_column_fitter =
@@ -16,7 +18,8 @@ local SURROUNDING_BORDER_ROWS = 2
 
 ---@class TableLinePictureProps
 ---@field col_offset integer
----@field picture TableCellPictureProps
+---@field image_id integer
+---@field picture? PlacedPictureProps
 ---@field source PlacementSourceProps
 ---@field hides_source boolean
 
@@ -43,27 +46,38 @@ end
 
 ---@param context_dto TableContextProps
 ---@param capture_dto CaptureProps
+---@return fun(): TableCellLimitsProps
+function table_pictures.limits(context_dto, capture_dto)
+  ---@type TableCellLimitsProps?
+  local limits = nil
+  return function()
+    if not limits then
+      local area = shared_text_area.resolve(context_dto)
+      limits = {
+        max_columns = measure_max_columns(context_dto, capture_dto, area),
+        max_rows = picture_request.max_rows(area, SURROUNDING_BORDER_ROWS),
+      }
+    end
+    return limits
+  end
+end
+
+---@param context_dto TableContextProps
+---@param resolve_limits fun(): TableCellLimitsProps
 ---@return TablePictureLoaderProps
-function table_pictures.loader(context_dto, capture_dto)
-  ---@type SharedTextAreaProps?
-  local area = nil
-  ---@type integer?
-  local max_columns = nil
+function table_pictures.loader(context_dto, resolve_limits)
   return function(cell_text)
     local request = table_cell_picture.parse(cell_text)
     if not request then return nil end
     if image_source.is_for_other_theme(request.src) then return nil, true end
-    area = area or shared_text_area.resolve(context_dto)
-    max_columns = max_columns
-      or measure_max_columns(context_dto, capture_dto, area)
+    local limits = resolve_limits()
     local art, picture = picture_request.load(
       context_dto.buf,
       request,
-      area,
-      max_columns,
-      SURROUNDING_BORDER_ROWS
+      limits.max_columns,
+      limits.max_rows
     )
-    if not art or art.columns > max_columns then return nil end
+    if not art or art.columns > limits.max_columns then return nil end
     return {
       image_id = art.positioned_image_id,
       columns = art.columns,
@@ -77,7 +91,7 @@ end
 ---@return boolean
 function table_pictures.has_any(row_dto)
   for _, cell_dto in ipairs(row_dto.cells) do
-    if cell_dto.picture then return true end
+    if cell_dto.picture or cell_dto.inline_pictures then return true end
   end
   return false
 end
@@ -100,21 +114,39 @@ function table_pictures.locate(
   local col = table_dto.left_col + BORDER_WIDTH
   for column_index, column_width in ipairs(column_widths) do
     local cell_dto = row_dto.cells[column_index]
-    if cell_dto and cell_dto.picture then
-      pictures[#pictures + 1] = {
-        col_offset = col + cell_padding + table_row_builder.leading_width(
-          cell_dto,
+    local fitted_dto = cell_dto
+      and table_cell_builder.fit(cell_dto, column_width)
+    if cell_dto and fitted_dto then
+      local text_col = col
+        + cell_padding
+        + table_row_builder.leading_width(
+          fitted_dto,
           table_dto.alignments[column_index],
           column_width
-        ),
-        picture = cell_dto.picture,
-        source = {
-          row = row_dto.row,
-          start_col = cell_dto.start_col or 0,
-          end_col = cell_dto.end_col or 0,
-        },
-        hides_source = hides_source,
-      }
+        )
+      ---@param image_id integer
+      ---@param col_offset integer
+      ---@param picture? PlacedPictureProps
+      local function add(image_id, col_offset, picture)
+        pictures[#pictures + 1] = {
+          col_offset = text_col + col_offset,
+          image_id = image_id,
+          picture = picture,
+          source = {
+            row = row_dto.row,
+            start_col = cell_dto.start_col or 0,
+            end_col = cell_dto.end_col or 0,
+          },
+          hides_source = hides_source,
+        }
+      end
+      local cell_picture = fitted_dto.picture
+      if cell_picture then
+        add(cell_picture.image_id, 0, cell_picture.picture)
+      end
+      for _, inline in ipairs(fitted_dto.inline_pictures or {}) do
+        add(inline.image_id, inline.col_offset)
+      end
     end
     col = col + column_width + cell_padding * 2 + BORDER_WIDTH
   end
@@ -136,10 +168,10 @@ function table_pictures.place(buf, plan_dto, pictures_by_line)
         col_offset = line_picture.col_offset,
         is_window_anchored = true,
         row_offset = row_offset,
-        image_id = line_picture.picture.image_id,
+        image_id = line_picture.image_id,
         hides_source = line_picture.hides_source or nil,
         source = line_picture.source,
-        picture = line_picture.picture.picture,
+        picture = line_picture.picture,
       })
     end
   end

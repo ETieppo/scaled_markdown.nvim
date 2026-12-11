@@ -1,5 +1,7 @@
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local image_placement_registry =
@@ -7,6 +9,7 @@ local image_placement_registry =
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local image_source = require 'scaled_markdown.core.image.image_source'
 local node_width = require 'scaled_markdown.core.render.node_width'
+local picture_band = require 'scaled_markdown.core.image.picture_band'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -16,6 +19,9 @@ local virtual_text_chunks =
 ---@class ImageBlockProps: ImageWrapperProps, PictureRequestProps
 ---@field row integer
 ---@field wrapper? ImageWrapperProps
+---@field is_centered? boolean
+---@field hidden_from_row? integer
+---@field hidden_until_row? integer
 
 ---@class image_block
 local image_block = {}
@@ -27,6 +33,31 @@ local image_block = {}
 local function does_wrap(context_dto, area, line)
   return vim.wo[context_dto.win].wrap
     and utf8_text.display_width(line) > area.width
+end
+
+---@class ImageBlockLimitsProps
+---@field area SharedTextAreaProps
+---@field picture_width integer
+---@field indent integer
+---@field max_columns integer
+---@field max_rows integer
+
+---@param context_dto RenderContextProps<MaxWidthProps>
+---@param row integer
+---@param start_col integer
+---@return ImageBlockLimitsProps
+function image_block.limits(context_dto, row, start_col)
+  local area = shared_text_area.resolve(context_dto)
+  local prefix = context_dto.line_at(row):sub(1, start_col)
+  local indent = utf8_text.display_width(prefix)
+  local picture_width = node_width.resolve(area.width, context_dto.mod_config)
+  return {
+    area = area,
+    picture_width = picture_width,
+    indent = indent,
+    max_columns = math.max(1, picture_width - indent),
+    max_rows = picture_request.max_rows(area),
+  }
 end
 
 ---@param context_dto RenderContextProps<MaxWidthProps>
@@ -41,17 +72,19 @@ function image_block.render(context_dto, block)
     concealed_range.hide_line(context_dto.writer, block.row)
     return true
   end
-  local area = shared_text_area.resolve(context_dto)
-  local wraps = does_wrap(context_dto, area, line)
-  if wraps and vim.wo[context_dto.win].conceallevel == 0 then return false end
+  local limits = image_block.limits(context_dto, block.row, wrapper.start_col)
+  local wraps = does_wrap(context_dto, limits.area, line)
+  if wraps and not concealed_columns.is_concealing(context_dto.win) then
+    return false
+  end
   local prefix = line:sub(1, wrapper.start_col)
-  local indent = utf8_text.display_width(prefix)
-  local picture_width = node_width.resolve(area.width, context_dto.mod_config)
+  local indent = limits.indent
+  local picture_width = limits.picture_width
   local art, picture = picture_request.load(
     context_dto.buf,
     block,
-    area,
-    math.max(1, picture_width - indent)
+    limits.max_columns,
+    limits.max_rows
   )
   if not art then return false end
   local has_marker = not utf8_text.is_blank(prefix)
@@ -59,13 +92,13 @@ function image_block.render(context_dto, block)
   local extra_line = has_marker
       and context_dto.decorate_line_prefix(block.row, wrapper.start_col)
     or virtual_text_chunks.BLANK_LINE
-  local extra_lines = virtual_text_chunks.repeat_line(extra_line, art.rows - 1)
-  local is_centered = html_alignment.is_centered(
-    context_dto.buf,
-    block.row,
-    block.start_col,
-    block.end_col
-  )
+  local is_centered = block.is_centered
+    or html_alignment.is_centered(
+      context_dto.buf,
+      block.row,
+      block.start_col,
+      block.end_col
+    )
   local col_offset = is_centered
       and node_width.center(picture_width, art.columns)
     or nil
@@ -73,8 +106,19 @@ function image_block.render(context_dto, block)
     utf8_text.display_width(line:sub(cover_col + 1)),
     (has_marker and 0 or col_offset or indent) + art.columns
   )
+  if picture_band.is_on(context_dto.win, block.row) then
+    extra_line =
+      picture_band.build_line(context_dto.win, extra_line, cover_width)
+  end
+  local extra_lines = virtual_text_chunks.repeat_line(extra_line, art.rows - 1)
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   writer.drop_inline_text(block.row, wrapper.start_col, wrapper.end_col)
+  image_placement_registry.drop_inline(
+    context_dto.buf,
+    block.row,
+    wrapper.start_col,
+    wrapper.end_col
+  )
   if wraps then
     concealed_range.hide(writer, block.row, cover_col, block.row, #line)
   end
@@ -90,6 +134,8 @@ function image_block.render(context_dto, block)
       col_offset = col_offset,
       image_id = art.positioned_image_id,
       hides_source = wraps or nil,
+      hidden_from_row = block.hidden_from_row,
+      hidden_until_row = block.hidden_until_row,
       picture = picture,
     })
   end

@@ -1,11 +1,12 @@
-local executable_lookup =
-  require 'scaled_markdown.core.process.executable_lookup'
+local executable_health =
+  require 'scaled_markdown.core.health.executable_health'
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -111,18 +112,6 @@ local function report_terminal()
   end
 end
 
----@param command string
----@param found_format string
----@param missing_format string
----@param advice string|string[]
-local function report_executable(command, found_format, missing_format, advice)
-  if executable_lookup.exists(command) then
-    vim.health.ok(found_format:format(command))
-  else
-    vim.health.warn(missing_format:format(command), advice)
-  end
-end
-
 local function report_pictures()
   local images = config_store.get().images --[[@as ImagesProps]]
   if not images.enabled then
@@ -133,18 +122,28 @@ local function report_pictures()
   if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
     vim.health.info(PICTURES_NEED_SIXEL_FORMAT:format(protocol))
   end
-  report_executable(
+  executable_health.report(
     images.command,
     CONVERTER_FOUND_FORMAT,
     CONVERTER_MISSING_FORMAT,
     CONVERTER_ADVICE
   )
-  report_executable(
+  executable_health.report(
     images.ffmpeg,
     VIDEO_READER_FOUND_FORMAT,
     VIDEO_READER_MISSING_FORMAT,
     VIDEO_READER_ADVICE
   )
+end
+
+local function report_mods()
+  for _, registered_mod in ipairs(mod_registry.list()) do
+    local mod_props = registered_mod.props
+    local mod_config = config_store.get_mod_config(mod_props.name)
+    if mod_props.check_health and mod_config.enabled ~= false then
+      mod_props.check_health(mod_config)
+    end
+  end
 end
 
 function health_report.run()
@@ -154,6 +153,7 @@ function health_report.run()
   report_renderers()
   report_terminal()
   report_pictures()
+  report_mods()
 end
 
 return health_report

@@ -128,10 +128,16 @@ local function repaint_all(entries, signature, screen_placements)
     return
   end
   local has_dropped = drops_painted_entry(entries)
+  local sends_all = has_dropped or needs_repaint
   painted_signature = signature
   synchronized_frame.draw(
     has_dropped and clear_and_redraw or synchronized_frame.flush,
-    function() return build_images(screen_placements) end
+    function()
+      return build_images(
+        sends_all and screen_placements
+          or collect_damaged(entries, screen_placements)
+      )
+    end
   )
   remember_painted(entries, screen_placements)
   needs_repaint = false

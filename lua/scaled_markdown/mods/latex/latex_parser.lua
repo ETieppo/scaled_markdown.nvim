@@ -241,12 +241,8 @@ local function parse_raw_argument(state)
   token = peek(state)
   while token do
     advance(state)
-    if token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
-      depth = depth + 1
-    elseif token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE then
-      depth = depth - 1
-      if depth == 0 then break end
-    end
+    depth = depth + latex_tokenizer.depth_change(token)
+    if depth == 0 then break end
     parts[#parts + 1] = latex_tokenizer.to_source(token)
     token = peek(state)
   end

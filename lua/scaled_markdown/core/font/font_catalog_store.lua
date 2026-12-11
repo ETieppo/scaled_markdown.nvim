@@ -1,6 +1,7 @@
 local file_reader = require 'scaled_markdown.core.file.file_reader'
+local plugin_cache_folder =
+  require 'scaled_markdown.core.file.plugin_cache_folder'
 
-local CACHE_DIRECTORY_NAME = 'scaled_markdown'
 local CACHE_FILE_NAME = 'font_catalog.mpack'
 local FORMAT_VERSION = 1
 local WRITE_MODE = 'wb'
@@ -8,15 +9,6 @@ local CREATE_PARENTS = 'p'
 
 ---@class font_catalog_store
 local font_catalog_store = {}
-
----@return string
-local function cache_path()
-  return vim.fs.joinpath(
-    vim.fn.stdpath 'cache' --[[@as string]],
-    CACHE_DIRECTORY_NAME,
-    CACHE_FILE_NAME
-  )
-end
 
 ---@param content string
 ---@return table<string, FontCatalogRecordProps>
@@ -32,12 +24,14 @@ end
 
 ---@return table<string, FontCatalogRecordProps>
 function font_catalog_store.load()
-  return decode_records(file_reader.read(cache_path()) or '')
+  return decode_records(
+    file_reader.read(plugin_cache_folder.path(CACHE_FILE_NAME)) or ''
+  )
 end
 
 ---@param records table<string, FontCatalogRecordProps>
 function font_catalog_store.save(records)
-  local path = cache_path()
+  local path = plugin_cache_folder.path(CACHE_FILE_NAME)
   vim.fn.mkdir(vim.fs.dirname(path), CREATE_PARENTS)
   local file = io.open(path, WRITE_MODE)
   if not file then return end

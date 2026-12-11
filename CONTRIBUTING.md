@@ -80,6 +80,9 @@ Each mod exports a `ModProps` table from its `init.lua`:
 ---@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
 ---@field release? fun(buf: integer)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
+---@field read_inline_spans? fun(text: string, context_dto: RenderContextProps<ModConfigProps>): InlineSpanProps[]
+---@field render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean
+---@field check_health? fun(mod_config: ModConfigProps)
 ```
 
 The kernel registers the mod, runs its tree-sitter `query` against the buffer, and calls `render` once per capture with a `RenderContextProps` that carries the buffer, window, extmark writer, text area width and the mod's own resolved config (`mod_config`). The user configures a mod under a key equal to its `name`, and `enabled = false` turns it off. A mod that keeps state per buffer drops it in `release`, which the kernel calls when the buffer is detached or its rendering is cleared.

@@ -7,6 +7,7 @@ local font_face_loader = require 'scaled_markdown.core.font.font_face_loader'
 local font_resolver = require 'scaled_markdown.core.text_art.font_resolver'
 local glyph_run_rasterizer =
   require 'scaled_markdown.core.raster.glyph_run_rasterizer'
+local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local graphics_pixel_encoder =
@@ -17,6 +18,7 @@ local graphics_placeholder_builder =
   require 'scaled_markdown.core.text_art.graphics_placeholder_builder'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -70,12 +72,13 @@ end
 ---@param face FontFaceProps
 ---@param lines string[]
 ---@param scale number
+---@param inlays GraphicsInlayProps[]
 ---@return CoverageBitmapProps
-local function rasterize_lines(face, lines, scale)
-  local ascent = math.ceil(face.ascender * scale)
-  local line_height = ascent
-    - math.floor(face.descender * scale)
-    + LINE_SPACING_PIXELS
+local function rasterize_lines(face, lines, scale, inlays)
+  local inlay_ascent, inlay_descent = graphics_inlay.measure(inlays)
+  local ascent = math.max(inlay_ascent, math.ceil(face.ascender * scale))
+  local descent = math.max(inlay_descent, -math.floor(face.descender * scale))
+  local line_height = ascent + descent + LINE_SPACING_PIXELS
   local layouts = vim.tbl_map(
     ---@param line string
     ---@return TextLineLayoutProps
@@ -99,7 +102,52 @@ local function rasterize_lines(face, lines, scale)
       origin_y = ascent + (line_index - 1) * line_height,
     })
   end
-  return coverage_rasterizer.to_bitmap(canvas)
+  local bitmap = coverage_rasterizer.to_bitmap(canvas)
+  for line_index, layout in ipairs(layouts) do
+    graphics_inlay.draw_line(
+      bitmap,
+      inlays,
+      layout.placements,
+      scale,
+      ascent + (line_index - 1) * line_height
+    )
+  end
+  return bitmap
+end
+
+---@param style_props TextArtStyleProps
+---@return number
+local function measure_point_size(style_props)
+  return style_props.line_height_cells
+    * terminal_cell_size.resolve().height
+    * LINE_HEIGHT_TO_POINT_SIZE
+end
+
+---@param style_props TextArtStyleProps
+---@return integer
+function graphics_renderer.font_size(style_props)
+  return number_rounding.round(measure_point_size(style_props))
+end
+
+---@param face FontFaceProps
+---@param text string
+---@param style_props TextArtStyleProps
+---@param scale number
+---@param max_width number
+---@return FontFaceProps face
+---@return string text
+---@return GraphicsInlayProps[] inlays
+local function resolve_inlays(face, text, style_props, scale, max_width)
+  local inlays = style_props.inlay_paths
+    and graphics_inlay.load_all(
+      style_props.inlay_paths,
+      graphics_renderer.font_size(style_props),
+      max_width
+    )
+  if not inlays then return face, text, {} end
+  return graphics_inlay.extend_face(face, inlays, scale),
+    style_props.inlay_text, --[[@as string]]
+    inlays
 end
 
 ---@param text string
@@ -109,16 +157,15 @@ end
 ---@return GraphicsImageProps?
 local function render_image(text, style_props, width, cell_size)
   local font_file = font_resolver.resolve(style_props.font)
-  local face = font_file and font_face_loader.load(font_file)
-  if not face then return nil end
-  local point_size = style_props.line_height_cells
-    * cell_size.height
-    * LINE_HEIGHT_TO_POINT_SIZE
-  local scale = point_size / face.units_per_em
-  local lines =
-    text_word_wrapper.wrap(face, text, width * cell_size.width / scale)
+  local font_face = font_file and font_face_loader.load(font_file)
+  if not font_face then return nil end
+  local scale = measure_point_size(style_props) / font_face.units_per_em
+  local max_width = width * cell_size.width
+  local face, shown_text, inlays =
+    resolve_inlays(font_face, text, style_props, scale, max_width)
+  local lines = text_word_wrapper.wrap(face, shown_text, max_width / scale)
   if #lines == 0 then return nil end
-  local bitmap = rasterize_lines(face, lines, scale)
+  local bitmap = rasterize_lines(face, lines, scale, inlays)
   local ink_width = measure_ink_width(bitmap)
   if ink_width == NO_INK_WIDTH then return nil end
   return {

@@ -1,3 +1,4 @@
+local generated_picture = require 'scaled_markdown.core.image.generated_picture'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
@@ -8,6 +9,7 @@ local art_cache = {}
 function art_cache.clear()
   text_art_service.clear_cache()
   image_service.clear_cache()
+  generated_picture.clear_failures()
 end
 
 return art_cache

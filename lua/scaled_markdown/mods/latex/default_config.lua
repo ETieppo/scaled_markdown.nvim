@@ -10,11 +10,16 @@ local LATEX_OPERATOR_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_operator_symbols'
 local LATEX_RELATION_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_relation_symbols'
+local LATEX_RENDERER_ENUM =
+  require 'scaled_markdown.mods.latex.latex_renderer_enum'
 local LATEX_SPACING_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_spacing_symbols'
 
 ---@type LatexConfigProps
 local DEFAULT_LATEX_CONFIG = {
+  renderer = LATEX_RENDERER_ENUM.AUTO,
+  command = 'ratex-render',
+  baseline = 0.25,
   center_display_math = false,
   highlight_symbols = true,
   command_symbols = vim.tbl_extend(

@@ -1,14 +1,17 @@
+local GENERATED_BLOCK_OUTCOME_ENUM =
+  require 'scaled_markdown.core.enums.generated_block_outcome_enum'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
-local highlight_override =
-  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local latex_block_dto_builder =
   require 'scaled_markdown.mods.latex.latex_block_dto_builder'
 local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
-local latex_highlight = require 'scaled_markdown.mods.latex.highlight'
-local latex_symbol_highlighter =
-  require 'scaled_markdown.mods.latex.latex_symbol_highlighter'
+local latex_failed_source =
+  require 'scaled_markdown.mods.latex.latex_failed_source'
+local latex_inline_picture =
+  require 'scaled_markdown.mods.latex.latex_inline_picture'
+local latex_picture = require 'scaled_markdown.mods.latex.latex_picture'
+local latex_text_chunks = require 'scaled_markdown.mods.latex.latex_text_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
@@ -46,27 +49,6 @@ local function conceal_source_rows(latex_block_dto, writer)
   end
 end
 
----@param padding_width integer
----@param text string
----@param mod_config LatexConfigProps
----@return [string, string][]
-local function build_chunks(padding_width, text, mod_config)
-  ---@type [string, string][]
-  local chunks = {}
-  if padding_width > 0 then
-    chunks[1] = { string.rep(' ', padding_width), latex_highlight.GROUPS.MATH }
-  end
-  if mod_config.highlight_symbols then
-    vim.list_extend(chunks, latex_symbol_highlighter.to_chunks(text))
-  else
-    chunks[#chunks + 1] = { text, latex_highlight.GROUPS.MATH }
-  end
-  for _, chunk in ipairs(chunks) do
-    chunk[2] = highlight_override.group(chunk[2], mod_config)
-  end
-  return chunks
-end
-
 ---@param row integer
 ---@param col integer
 ---@param chunks [string, string][]
@@ -81,12 +63,19 @@ end
 ---@param latex_block_dto LatexBlockProps
 ---@param context_dto LatexContextProps
 local function render_linear(latex_block_dto, context_dto)
-  if is_any_row_revealed(latex_block_dto, context_dto.writer) then return end
+  local writer = context_dto.writer
+  if
+    is_any_row_revealed(latex_block_dto, writer)
+    or is_any_row_revealed(latex_block_dto, writer.until_edited or writer)
+  then
+    return
+  end
+  if latex_inline_picture.render(latex_block_dto, context_dto) then return end
   conceal_source_rows(latex_block_dto, context_dto.writer)
   write_inline_chunks(
     latex_block_dto.anchor_row,
     latex_block_dto.anchor_col,
-    build_chunks(
+    latex_text_chunks.build(
       0,
       latex_converter.convert(
         latex_block_dto.source,
@@ -141,7 +130,7 @@ local function build_slice_chunks(row_slice, left_width, text, context_dto)
     context_dto.line_at(row_slice.row),
     row_slice.start_col
   )
-  return build_chunks(
+  return latex_text_chunks.build(
     math.max(0, left_width - prefix_width),
     text,
     context_dto.mod_config
@@ -251,6 +240,30 @@ local function render_display_box(latex_block_dto, context_dto)
   write_virtual_lines(last_row, lines_below, false, writer)
 end
 
+---@param latex_block_dto LatexBlockProps
+---@param context_dto LatexContextProps
+---@param outcome GeneratedBlockOutcomeEnum?
+function latex_render.render_without_picture(
+  latex_block_dto,
+  context_dto,
+  outcome
+)
+  if outcome == GENERATED_BLOCK_OUTCOME_ENUM.FAILED then
+    latex_failed_source.render(latex_block_dto, context_dto.writer)
+  else
+    render_display_box(latex_block_dto, context_dto)
+  end
+end
+
+---@param latex_block_dto LatexBlockProps
+---@param context_dto LatexContextProps
+local function render_block(latex_block_dto, context_dto)
+  local outcome = latex_picture.render(latex_block_dto, context_dto)
+  if outcome ~= GENERATED_BLOCK_OUTCOME_ENUM.DRAWN then
+    latex_render.render_without_picture(latex_block_dto, context_dto, outcome)
+  end
+end
+
 ---@param capture_dto CaptureProps
 ---@param mod_context_dto RenderContextProps<ModConfigProps>
 function latex_render.render(capture_dto, mod_context_dto)
@@ -260,7 +273,7 @@ function latex_render.render(capture_dto, mod_context_dto)
     latex_block_dto_builder.build(capture_dto, context_dto.line_at)
   if not latex_block_dto then return end
   if latex_block_dto.is_standalone then
-    render_display_box(latex_block_dto, context_dto)
+    render_block(latex_block_dto, context_dto)
   else
     render_linear(latex_block_dto, context_dto)
   end

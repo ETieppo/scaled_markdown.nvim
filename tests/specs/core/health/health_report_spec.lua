@@ -1,4 +1,5 @@
 local expect = require 'harness.assertions'
+local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local spec = require 'harness.spec'
 local plugin_session = require 'helpers.plugin_session'
 local stub = require 'harness.stub'
@@ -10,6 +11,7 @@ local HEALTH_WAIT_MS = 5000
 local REPORT_END_MARKER = 'cell size'
 local MISSING_COMMAND = 'scaled-markdown-missing-converter'
 local LINE_SEPARATOR = '\n'
+local MOD_HEALTH_MESSAGE = 'health of the probe mod'
 ---@type string[]
 local REPORTED_RENDERERS = {
   'graphics',
@@ -111,5 +113,38 @@ spec.describe('health_report', function()
       ("video reader '%s' not found"):format(vim.pesc(MISSING_COMMAND)),
       'reader missing'
     )
+  end)
+
+  spec.it('lets each enabled mod report its own health', function()
+    plugin_session.start()
+    ---@type ModConfigProps[]
+    local checked_configs = {}
+    ---@param name string
+    ---@return RegisteredModProps
+    local function probe_mod(name)
+      return {
+        props = {
+          name = name,
+          language = 'markdown',
+          query = '',
+          default_config = {},
+          render = function() end,
+          check_health = function(mod_config)
+            checked_configs[#checked_configs + 1] = mod_config
+            vim.health.ok(MOD_HEALTH_MESSAGE)
+          end,
+        },
+        query = vim.treesitter.query.parse('markdown', ''),
+      }
+    end
+    stub.replace(
+      mod_registry,
+      'list',
+      function() return { probe_mod 'probe', probe_mod 'quote' } end
+    )
+    local quote_config = plugin_session.mod_config 'quote'
+    stub.replace(quote_config, 'enabled', false)
+    expect.matches(run_health(), MOD_HEALTH_MESSAGE, 'mod section')
+    expect.equal(#checked_configs, 1, 'only the enabled mod')
   end)
 end)

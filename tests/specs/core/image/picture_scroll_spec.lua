@@ -143,6 +143,35 @@ spec.describe('picture_scroll', function()
     end
   )
 
+  spec.it('moves the cursor for a hidden row and keeps scrolloff', function()
+    vim.o.scrolloff = 5
+    show_picture()
+    picture_scroll.move_cursor(vim.api.nvim_get_current_win(), PICTURE_ROW + 1)
+    expect.equal(vim.fn.line '.', PICTURE_ROW + 1, 'line')
+    expect.equal(vim.wo.scrolloff, 5, 'scrolloff')
+  end)
+
+  spec.it('holds the line when neovim would move the cursor off it', function()
+    vim.o.scrolloff = 5
+    local buf = show_picture()
+    local win = vim.api.nvim_get_current_win()
+    local target = PICTURE_ROW + 1
+    local real_restore = vim.fn.winrestview
+    stub.replace(vim.fn, 'winrestview', function(view)
+      real_restore(view)
+      if vim.wo[win].scrolloff > 0 then
+        vim.api.nvim_win_set_cursor(win, { LINE_COUNT, 0 })
+      end
+    end)
+    picture_scroll.move_cursor(win, target)
+    expect.equal(vim.fn.line '.', target, 'line')
+    expect.equal(vim.wo[win].scrolloff, 0, 'scrolloff off while it stays')
+    stub.restore_all()
+    vim.api.nvim_win_set_cursor(win, { 1, 0 })
+    picture_scroll.on_cursor_moved(buf)
+    expect.equal(vim.wo[win].scrolloff, 5, 'scrolloff back after leaving')
+  end)
+
   spec.it('gives scrolloff back once another motion moves', function()
     vim.o.scrolloff = 5
     local buf = show_picture()

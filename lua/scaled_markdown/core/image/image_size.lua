@@ -8,12 +8,42 @@ local CSS_PIXELS_PATTERN = '^%s*(%d+%.?%d*)%s*p?x?%s*$'
 local PERCENT_PATTERN = '^%s*(%d+%.?%d*)%s*%%%s*$'
 local MOTION_KEY_FORMAT = '%s/%s/%s'
 local NO_MOTION_KEY = ''
+local SLICE_KEY_FORMAT = '%d+%d'
+local NO_SLICE_KEY = ''
+local PAN_KEY_FORMAT = '%d/%d'
+local NO_PAN_KEY = ''
+local STRETCH_KEY_FORMAT = '%dx%d'
+local NO_STRETCH_KEY = ''
+local FADE_COLUMNS = 4
+
+---@class ImageSliceProps
+---@field top_row integer
+---@field rows integer
+
+---@class ImagePanProps
+---@field left_column integer
+---@field full_columns integer
+
+---@class ImageStretchProps
+---@field columns integer
+---@field rows integer
 
 ---@class ImageBoxProps
 ---@field source_key string
 ---@field is_filled boolean
 ---@field width integer
 ---@field height integer
+---@field slice_top? integer
+---@field pan_left? integer
+---@field full_width? integer
+---@field fade_left? integer
+---@field fade_right? integer
+---@field is_sized? boolean
+---@field is_drawing? boolean
+---@field is_transparent? boolean
+---@field roam_height? integer
+---@field stretch_width? integer
+---@field stretch_height? integer
 
 ---@class image_size
 local image_size = {}
@@ -33,6 +63,12 @@ function image_size.parse_width(value, max_columns)
     1,
     number_rounding.round(tonumber(pixels) / CSS_PIXELS_PER_COLUMN)
   )
+end
+
+---@param columns integer
+---@return string
+function image_size.format_width(columns)
+  return tostring(columns * CSS_PIXELS_PER_COLUMN)
 end
 
 ---@param value string?
@@ -63,13 +99,45 @@ local function motion_key(motion)
   )
 end
 
+---@param slice ImageSliceProps?
+---@return string
+function image_size.slice_key(slice)
+  if not slice then return NO_SLICE_KEY end
+  return SLICE_KEY_FORMAT:format(slice.top_row, slice.rows)
+end
+
+---@param pan ImagePanProps?
+---@return string
+local function pan_key(pan)
+  if not pan then return NO_PAN_KEY end
+  return PAN_KEY_FORMAT:format(pan.left_column, pan.full_columns)
+end
+
+---@param stretch ImageStretchProps?
+---@return string
+local function stretch_key(stretch)
+  if not stretch then return NO_STRETCH_KEY end
+  return STRETCH_KEY_FORMAT:format(stretch.columns, stretch.rows)
+end
+
 ---@param request ImageRequestProps
 ---@param cell_size CellSizeProps
 ---@return ImageBoxProps
 function image_size.resolve_box(request, cell_size)
   local columns =
     math.min(request.width_columns or math.huge, request.max_columns)
-  local is_filled = (request.width_columns or request.height_pixels) ~= nil
+  local slice = request.slice
+  local pan = request.pan
+  local is_filled = (request.width_columns or request.height_pixels or slice)
+    ~= nil
+  local stretch = request.stretch
+  local roam_rows = request.roam_rows
+  local is_roaming = roam_rows ~= nil
+  local fade_width = FADE_COLUMNS * cell_size.width
+  local faded_pan = not is_roaming and pan or nil
+  local has_more_left = faded_pan ~= nil and faded_pan.left_column > 0
+  local has_more_right = faded_pan ~= nil
+    and faded_pan.left_column + columns < faded_pan.full_columns
   return {
     source_key = cache_key.join {
       request.source.path,
@@ -79,10 +147,26 @@ function image_size.resolve_box(request, cell_size)
       cell_size.width,
       cell_size.height,
       terminal_image_background.resolve(),
+      tostring(request.is_transparent),
+      image_size.slice_key(slice),
+      pan_key(pan),
+      tostring(roam_rows),
+      stretch_key(stretch),
     },
     is_filled = is_filled,
     width = columns * cell_size.width,
-    height = resolve_height(request, cell_size),
+    height = slice and slice.rows * cell_size.height
+      or resolve_height(request, cell_size),
+    slice_top = slice and slice.top_row * cell_size.height or nil,
+    pan_left = pan and pan.left_column * cell_size.width or nil,
+    full_width = pan and pan.full_columns * cell_size.width or nil,
+    fade_left = has_more_left and fade_width or nil,
+    fade_right = has_more_right and fade_width or nil,
+    is_drawing = request.is_drawing,
+    is_transparent = request.is_transparent,
+    roam_height = roam_rows and roam_rows * cell_size.height or nil,
+    stretch_width = stretch and stretch.columns * cell_size.width or nil,
+    stretch_height = stretch and stretch.rows * cell_size.height or nil,
   }
 end
 

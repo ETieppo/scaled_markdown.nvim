@@ -16,6 +16,8 @@ function render_context_builder.build(buf, win, writer)
     text_area_width = window_geometry.text_area_width(win),
     line_at = function(row) return buffer_line.read(buf, row) end,
     decorate_line_prefix = function() return {} end,
+    inline_spans = function() return {} end,
+    render_fenced_block = function() return false end,
   }
 end
 

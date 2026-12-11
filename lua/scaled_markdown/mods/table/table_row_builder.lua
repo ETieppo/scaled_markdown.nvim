@@ -4,6 +4,8 @@ local TABLE_ROW_KIND_ENUM =
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
+local table_cell_builder =
+  require 'scaled_markdown.mods.table.table_cell_builder'
 local table_cell_wrapper =
   require 'scaled_markdown.mods.table.table_cell_wrapper'
 local table_highlight = require 'scaled_markdown.mods.table.highlight'
@@ -44,7 +46,8 @@ local function append_cell_segments(
   for _, cell_segment in ipairs(cell_dto.segments) do
     segments[#segments + 1] = {
       text = cell_segment.text,
-      highlight = cell_segment.is_code and cell_highlights.code
+      highlight = cell_segment.highlight
+        or cell_segment.is_code and cell_highlights.code
         or cell_highlights.text,
     }
   end
@@ -107,7 +110,10 @@ local function wrap_row_cells(row_dto, column_widths)
   ---@type TableCellProps[][]
   local cell_lines = {}
   for column_index, column_width in ipairs(column_widths) do
-    local cell_dto = row_dto.cells[column_index] or EMPTY_CELL
+    local cell_dto = table_cell_builder.fit(
+      row_dto.cells[column_index] or EMPTY_CELL,
+      column_width
+    )
     local wrapped_cells = cell_dto.picture
         and vim.fn['repeat']({ cell_dto }, cell_dto.picture.rows)
       or table_cell_wrapper.wrap(cell_dto, column_width)

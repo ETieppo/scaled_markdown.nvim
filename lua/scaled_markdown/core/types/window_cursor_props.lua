@@ -1,0 +1,3 @@
+---@class WindowCursorProps
+---@field win integer
+---@field row integer

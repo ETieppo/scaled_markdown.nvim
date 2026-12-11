@@ -23,4 +23,12 @@ function markdown_tree.root(buf)
   return tree and tree:root()
 end
 
+---@param text string
+---@return TSNode
+function markdown_tree.inline_root(text)
+  local parser =
+    vim.treesitter.get_string_parser(text, LANGUAGE_ENUM.MARKDOWN_INLINE)
+  return parser:parse()[1]:root()
+end
+
 return markdown_tree

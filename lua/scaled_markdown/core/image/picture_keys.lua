@@ -5,12 +5,25 @@ local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local picture_fullscreen =
   require 'scaled_markdown.core.image.picture_fullscreen'
+local picture_pan = require 'scaled_markdown.core.image.picture_pan'
+local picture_zoom = require 'scaled_markdown.core.image.picture_zoom'
 
 local PLAY_DESCRIPTION = 'Play or pause the picture'
 local FULLSCREEN_DESCRIPTION = 'Show the picture full screen'
+local PAN_LEFT_DESCRIPTION = 'Show more of the picture on its left'
+local PAN_RIGHT_DESCRIPTION = 'Show more of the picture on its right'
+local ZOOM_IN_DESCRIPTION = 'Show the picture larger'
+local ZOOM_OUT_DESCRIPTION = 'Show the picture smaller'
+
+---@class PictureKeyAbilitiesProps
+---@field can_play boolean
+---@field can_pan boolean
+---@field can_zoom boolean
 
 ---@class PictureKeysStateProps
 ---@field can_play boolean
+---@field can_pan boolean
+---@field can_zoom boolean
 ---@field image_id? integer
 ---@field keymap BufferKeymapProps
 
@@ -26,6 +39,22 @@ local function can_play(placement)
   return placement.picture ~= nil
     and placement.picture.motion ~= nil
     and animation_player.is_animated(placement.image_id)
+end
+
+---@param buf integer
+---@param placement ImagePlacementProps
+---@return boolean
+local function can_pan(buf, placement)
+  return placement.picture ~= nil
+    and picture_pan.can_pan(buf, placement.picture.source.path)
+end
+
+---@param buf integer
+---@param placement ImagePlacementProps
+---@return boolean
+local function can_zoom(buf, placement)
+  return placement.picture ~= nil
+    and picture_zoom.can_zoom(buf, placement.picture.source.path)
 end
 
 ---@param buf integer
@@ -63,9 +92,26 @@ local function map(buf, keymap, key, description, action)
 end
 
 ---@param buf integer
----@param is_playable boolean
+---@param keymap BufferKeymapProps
+---@param key string|false|nil
+---@param description string
+---@param step fun(buf: integer, path: string, steps: integer)
+---@param direction integer
+local function map_step(buf, keymap, key, description, step, direction)
+  map(buf, keymap, key, description, function(placement)
+    step(
+      buf,
+      (placement.picture --[[@as PlacedPictureProps]]).source.path,
+      direction * vim.v.count1
+    )
+  end)
+end
+
+---@param buf integer
+---@param abilities PictureKeyAbilitiesProps
 ---@return PictureKeysStateProps
-local function map_all(buf, is_playable)
+local function map_all(buf, abilities)
+  local is_playable, is_pannable = abilities.can_play, abilities.can_pan
   local keymap = buffer_keymap.new(buf)
   local images = config_store.get().images --[[@as ImagesProps]]
   local keys = images.keys --[[@as ImageKeysProps]]
@@ -81,7 +127,48 @@ local function map_all(buf, is_playable)
   map(buf, keymap, keys.fullscreen, FULLSCREEN_DESCRIPTION, function(placement)
     picture_fullscreen.open(placement.picture --[[@as PlacedPictureProps]])
   end)
-  return { can_play = is_playable, keymap = keymap }
+  if is_pannable then
+    map_step(
+      buf,
+      keymap,
+      keys.pan_left,
+      PAN_LEFT_DESCRIPTION,
+      picture_pan.step,
+      -1
+    )
+    map_step(
+      buf,
+      keymap,
+      keys.pan_right,
+      PAN_RIGHT_DESCRIPTION,
+      picture_pan.step,
+      1
+    )
+  end
+  if abilities.can_zoom then
+    map_step(
+      buf,
+      keymap,
+      keys.zoom_in,
+      ZOOM_IN_DESCRIPTION,
+      picture_zoom.step,
+      1
+    )
+    map_step(
+      buf,
+      keymap,
+      keys.zoom_out,
+      ZOOM_OUT_DESCRIPTION,
+      picture_zoom.step,
+      -1
+    )
+  end
+  return {
+    can_play = is_playable,
+    can_pan = is_pannable,
+    can_zoom = abilities.can_zoom,
+    keymap = keymap,
+  }
 end
 
 ---@param buf integer
@@ -99,11 +186,21 @@ function picture_keys.update(buf)
     picture_keys.release(buf)
     return
   end
-  local is_playable = can_play(placement)
+  ---@type PictureKeyAbilitiesProps
+  local abilities = {
+    can_play = can_play(placement),
+    can_pan = can_pan(buf, placement),
+    can_zoom = can_zoom(buf, placement),
+  }
   local state = states_by_buffer[buf]
-  if not state or state.can_play ~= is_playable then
+  if
+    not state
+    or state.can_play ~= abilities.can_play
+    or state.can_pan ~= abilities.can_pan
+    or state.can_zoom ~= abilities.can_zoom
+  then
     picture_keys.release(buf)
-    state = map_all(buf, is_playable)
+    state = map_all(buf, abilities)
     states_by_buffer[buf] = state
   end
   if state.image_id == placement.image_id then return end

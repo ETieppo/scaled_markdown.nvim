@@ -1,10 +1,14 @@
 local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local inline_image_locator =
+  require 'scaled_markdown.core.render.inline_image_locator'
 local node_width = require 'scaled_markdown.core.render.node_width'
 
 local BORDER_WIDTH = 1
@@ -225,14 +229,25 @@ end
 ---@param win integer
 ---@param placement ImagePlacementProps
 ---@param window_rect ScreenRectProps
+---@param columns integer
+---@param count_hidden ConcealedColumnCounterFn
 ---@return integer? top
 ---@return integer? left
-local function locate(win, placement, window_rect)
+local function locate(win, placement, window_rect, columns, count_hidden)
   local fold_start = vim.api.nvim_win_call(
     win,
     function() return vim.fn.foldclosed(placement.row + 1) end
   )
   if fold_start ~= -1 then return nil end
+  if placement.is_inline then
+    return inline_image_locator.locate(
+      win,
+      placement,
+      window_rect,
+      columns,
+      count_hidden
+    )
+  end
   local position = vim.fn.screenpos(win, placement.row + 1, placement.col + 1)
   if position.row > 0 then
     local left = placement.col_offset
@@ -258,11 +273,13 @@ local function collect_window(
 )
   local window_rect = text_area_rect(win)
   if not window_rect then return end
+  local count_hidden = concealed_columns.counter(win)
   for _, placement in ipairs(placements) do
     local image = graphics_image_registry.positioned(placement.image_id)
     local top, left
     if image then
-      top, left = locate(win, placement, window_rect)
+      top, left =
+        locate(win, placement, window_rect, image.columns, count_hidden)
     end
     if top then top = top + (placement.row_offset or 0) end
     if image and top and left then

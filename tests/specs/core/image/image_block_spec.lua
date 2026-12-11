@@ -95,6 +95,41 @@ spec.describe('image_block', function()
     }, 'placement')
   end)
 
+  spec.it('carries the cursor line band down its rows', function()
+    local context_dto = build_context { LINE, 'after' }
+    vim.wo.cursorline = true
+    vim.wo.cursorlineopt = 'both'
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    render(context_dto)
+    local rows = extmark_reader.list(context_dto.buf)[1].details.virt_lines
+      or {}
+    expect.equal(#rows, ART.rows - 1, 'extra rows')
+    for index, row in ipairs(rows) do
+      expect.deep_equal(
+        row[#row - 1],
+        { string.rep(' ', START_COL + ART.columns), '' },
+        'under the picture, row ' .. index
+      )
+      expect.equal(row[#row][2], 'CursorLine', 'band, row ' .. index)
+    end
+    vim.wo.cursorline = false
+  end)
+
+  spec.it('keeps its rows plain when the cursor is elsewhere', function()
+    local context_dto = build_context { LINE, 'after' }
+    vim.wo.cursorline = true
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    render(context_dto)
+    local rows = extmark_reader.list(context_dto.buf)[1].details.virt_lines
+      or {}
+    for _, row in ipairs(rows) do
+      for _, chunk in ipairs(row) do
+        expect.not_equal(chunk[2], 'CursorLine', 'no band')
+      end
+    end
+    vim.wo.cursorline = false
+  end)
+
   spec.it('leaves an image that shares its line with text', function()
     local context_dto = build_context { LINE .. ' and more' }
     expect.falsy(render(context_dto), 'drawn')
@@ -332,5 +367,30 @@ spec.describe('image_block', function()
     stub.replace(image_service, 'request', function() return false end)
     stub.replace(image_service, 'last_drawn', function() return ART end)
     expect.falsy(render(build_context { LINE }), 'drawn')
+  end)
+
+  spec.it('drops a picture drawn inside its own text', function()
+    local context_dto = build_context { LINE }
+    local buf = context_dto.buf
+    for _, col in ipairs { START_COL - 1, START_COL + 4, END_COL } do
+      image_placement_registry.add(
+        buf,
+        { row = 0, col = col, image_id = 1, is_inline = true }
+      )
+    end
+    image_placement_registry.add(
+      buf,
+      { row = 1, col = START_COL + 4, image_id = 2 }
+    )
+    expect.truthy(render(context_dto), 'drawn')
+    ---@type integer[]
+    local inline_cols = {}
+    for _, placement in ipairs(image_placement_registry.list(buf)) do
+      if placement.is_inline then
+        inline_cols[#inline_cols + 1] = placement.col
+      end
+    end
+    expect.deep_equal(inline_cols, { START_COL - 1, END_COL }, 'kept')
+    expect.equal(#image_placement_registry.list(buf), 4, 'other pictures')
   end)
 end)

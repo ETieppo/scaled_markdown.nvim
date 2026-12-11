@@ -1,4 +1,5 @@
 local expect = require 'harness.assertions'
+local generated_cache_folder = require 'helpers.generated_cache_folder'
 local buffer_factory = require 'helpers.buffer_factory'
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
@@ -28,6 +29,9 @@ local SIDEWAYS_EXIF_SEGMENT = '\255\225\0\34Exif\0\0'
   .. '\18\1\3\0\1\0\0\0\6\0\0\0'
   .. '\0\0\0\0'
 local SIXEL_TARGET_PATTERN = '^sixel:(.*)/whole%.six$'
+local COPY_TARGET_PATTERN = '^png:(/.*%.png)$'
+local SETTLE_MS = 150
+local SLICE_ROWS = 4
 
 ---@type string[][]
 local commands = {}
@@ -37,6 +41,12 @@ local commands = {}
 ---@param on_exit fun(result: vim.SystemCompleted)
 local function fake_run_async(command, _, on_exit)
   commands[#commands + 1] = command
+  local copy_path = command[#command]:match(COPY_TARGET_PATTERN)
+  if copy_path then
+    local file = assert(io.open(copy_path, 'wb'))
+    file:write(FAKE_PAYLOAD)
+    file:close()
+  end
   for _, argument in ipairs(command) do
     local directory = argument:match(SIXEL_TARGET_PATTERN)
     if directory then
@@ -56,6 +66,30 @@ local function fake_request(max_columns)
     max_columns = max_columns,
     max_rows = MAX_COLUMNS,
   }
+end
+
+---@param left_column integer
+---@param top_row? integer
+---@return ImageRequestProps
+local function panned_request(left_column, top_row)
+  local request = fake_request(MAX_COLUMNS)
+  request.width_columns = MAX_COLUMNS
+  request.slice = { top_row = top_row or 0, rows = SLICE_ROWS }
+  request.pan = { left_column = left_column, full_columns = MAX_COLUMNS * 2 }
+  return request
+end
+
+---@param flag string
+---@return string[]
+local function values_of(flag)
+  ---@type string[]
+  local values = {}
+  for _, command in ipairs(commands) do
+    for index, argument in ipairs(command) do
+      if argument == flag then values[#values + 1] = command[index + 1] end
+    end
+  end
+  return values
 end
 
 ---@param number integer
@@ -88,6 +122,7 @@ local function write_sideways_orientation(path)
 end
 
 local function start_session()
+  generated_cache_folder.install()
   plugin_session.start {
     renderer = 'plain',
     terminal = {
@@ -206,6 +241,72 @@ spec.describe('image_service', function()
       )
     end
   )
+
+  spec.it('resizes a wide, tall picture once and cuts its parts', function()
+    start_with_fake_magick()
+    image_service.clear_cache()
+    convert(panned_request(0))
+    expect.deep_equal(values_of '-resize', { '1600x' }, 'resized once')
+    expect.deep_equal(
+      values_of '-crop',
+      { '0x80+0+0', '800x80+0+0', '800x20' },
+      'band, part, strips'
+    )
+    commands = {}
+    convert(panned_request(8))
+    convert(panned_request(8, SLICE_ROWS))
+    expect.deep_equal(values_of '-resize', {}, 'not resized again')
+    expect.deep_equal(
+      values_of '-crop',
+      { '800x80+80+0', '800x20', '0x80+0+80', '800x80+80+0', '800x20' },
+      'part of the same band, then the band of the next slice'
+    )
+  end)
+
+  spec.it('converts a moved picture without waiting for a resize', function()
+    start_with_fake_magick()
+    image_service.clear_cache()
+    convert(panned_request(0))
+    local moved = panned_request(8)
+    expect.is_nil(image_service.request(moved), 'pending')
+    vim.wait(
+      SETTLE_MS / 2,
+      function() return image_service.request(moved) ~= nil end
+    )
+    expect.truthy(image_service.request(moved), 'ready before the wait ends')
+  end)
+
+  spec.it('prepares a picture ahead and leaves the one shown', function()
+    start_with_fake_magick()
+    image_service.clear_cache()
+    local shown = convert(panned_request(0))
+    local ahead = panned_request(8)
+    image_service.prepare(ahead)
+    vim.wait(
+      CONVERSION_WAIT_MS,
+      function() return #values_of '-colors' == 2 end
+    )
+    expect.equal(#values_of '-colors', 2, 'converted')
+    expect.equal(
+      image_service.last_drawn('/cat.png', ahead.slice),
+      shown,
+      'last drawn'
+    )
+    commands = {}
+    image_service.prepare(ahead)
+    expect.truthy(image_service.request(ahead), 'ready when asked for')
+    expect.equal(#commands, 0, 'nothing converted twice')
+  end)
+
+  spec.it('finds a converted picture without asking for one', function()
+    start_with_fake_magick()
+    image_service.clear_cache()
+    expect.is_nil(image_service.find(panned_request(0)), 'not converted')
+    expect.equal(#commands, 0, 'nothing started')
+    local shown = convert(panned_request(0))
+    expect.equal(image_service.find(panned_request(0)), shown, 'found')
+    expect.is_nil(image_service.find(panned_request(8)), 'another view')
+  end)
 
   spec.it('has no last picture for a file never drawn', function()
     start_with_fake_magick()
