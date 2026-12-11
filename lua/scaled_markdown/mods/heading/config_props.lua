@@ -10,6 +10,7 @@
 ---@field icon_gap? string
 ---@field icon_position? IconPositionEnum
 ---@field style? HeadingLineStyleEnum
+---@field link_color? boolean
 ---@field pill_caps? PillCapsProps
 ---@field pill_padding? string
 ---@field font? string

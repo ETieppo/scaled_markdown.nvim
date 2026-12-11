@@ -3,6 +3,7 @@ local expect = require 'harness.assertions'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 local spec = require 'harness.spec'
@@ -104,5 +105,55 @@ spec.describe('heading inline text', function()
   spec.it('waits until every picture is ready', function()
     expect.is_nil(add_pictures(build_spans(nil)).inlay_paths, 'pending')
     expect.is_nil(add_pictures(build_spans(false)).inlay_paths, 'failed')
+  end)
+
+  spec.it('flags the characters of link text', function()
+    local _, mask = inline_text.to_plain('see [the **docs**](u) é', {})
+    expect.equal(mask, '000011111111' .. '00', 'link text only')
+    local _, formula_mask = inline_text.to_plain('[a $x$](u)', {
+      {
+        start_index = 4,
+        end_index = 6,
+        text = 'XY',
+        chunks = {},
+        request_picture = function() end,
+      },
+    })
+    expect.equal(formula_mask, '1111', 'formula inside a link')
+  end)
+
+  spec.it('flags link text in the text with pictures', function()
+    local style =
+      { font = 'Sans', line_height_cells = 2, link_color = '#0000ff' }
+    inline_text.add_pictures('[a $x$](u) b', {
+      {
+        start_index = 4,
+        end_index = 6,
+        text = 'X',
+        chunks = {},
+        request_picture = function()
+          return { path = 'x.png', reader = 'png', version = '0' }
+        end,
+      },
+    }, { [RENDERER_ENUM.GRAPHICS] = style })
+    expect.equal(style.inlay_link_mask, '11100', 'mask')
+  end)
+
+  spec.it('colors links in pictures only when the heading has one', function()
+    stub.replace(
+      heading_highlight,
+      'link_color',
+      function() return '#0000ff' end
+    )
+    local style = { font = 'Sans' }
+    inline_text.add_link_color('0110', { [RENDERER_ENUM.GRAPHICS] = style })
+    expect.equal(style.link_color, '#0000ff', 'color')
+    expect.equal(style.link_mask, '0110', 'mask')
+    local plain_style = { font = 'Sans' }
+    inline_text.add_link_color(
+      '000',
+      { [RENDERER_ENUM.GRAPHICS] = plain_style }
+    )
+    expect.is_nil(plain_style.link_color, 'no link')
   end)
 end)

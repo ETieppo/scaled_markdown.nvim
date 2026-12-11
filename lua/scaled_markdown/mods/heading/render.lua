@@ -212,7 +212,12 @@ local function request_art(
   local style_by_renderer = style_resolver.resolve(head_props)
   local source_text = heading_dto.text
   local spans = context_dto.inline_spans(source_text)
-  heading_dto.text = inline_text.to_plain(source_text, spans)
+  local plain_text, link_mask = inline_text.to_plain(source_text, spans)
+  heading_dto.text = plain_text
+  if head_props.link_color then
+    heading_dto.link_mask = link_mask
+    inline_text.add_link_color(link_mask, style_by_renderer)
+  end
   inline_text.add_pictures(source_text, spans, style_by_renderer)
   return text_art_service.request(
     heading_dto.text,
