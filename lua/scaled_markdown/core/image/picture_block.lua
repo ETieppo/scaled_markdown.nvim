@@ -1,3 +1,6 @@
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local image_block = require 'scaled_markdown.core.image.image_block'
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local image_size = require 'scaled_markdown.core.image.image_size'
@@ -8,8 +11,6 @@ local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
-
-local HIDDEN_LINE = ''
 
 ---@class PictureBlockProps
 ---@field first_row integer
@@ -146,10 +147,10 @@ local function render_part(
   if not is_drawn then return false end
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   for row = part.first_row, part.last_row - 1 do
-    writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+    concealed_range.hide_line(writer, row)
   end
   for row = part.last_row + 1, hidden_until_row or part.last_row do
-    writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+    concealed_range.hide_line(writer, row)
   end
   return true
 end
@@ -159,7 +160,9 @@ end
 ---@return boolean
 function picture_block.render(context_dto, block)
   local has_hidden_rows = block.last_row > block.first_row
-  if has_hidden_rows and vim.wo[context_dto.win].conceallevel == 0 then
+  if
+    has_hidden_rows and not concealed_columns.is_concealing(context_dto.win)
+  then
     return false
   end
   if picture_block.is_edited(context_dto, block.first_row, block.last_row) then

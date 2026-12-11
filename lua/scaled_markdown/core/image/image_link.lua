@@ -1,9 +1,9 @@
+local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 
 local LINK_TEXT_NODE_TYPE = 'link_text'
 local LINK_DESTINATION_NODE_TYPE = 'link_destination'
 local IMAGE_NODE_TYPE = 'image'
-local INLINE_LANGUAGE = 'markdown_inline'
 local IMAGE_MARKER = '!['
 local LAST_VISIBLE_PATTERN = '^.*%S'
 
@@ -66,11 +66,9 @@ end
 ---@return string?
 function image_link.read_standalone_source(text)
   if not text:find(IMAGE_MARKER, 1, true) then return nil end
-  local tree =
-    vim.treesitter.get_string_parser(text, INLINE_LANGUAGE):parse()[1]
   ---@type TSNode[]
   local images = {}
-  collect_images(tree:root(), images)
+  collect_images(markdown_tree.inline_root(text), images)
   if #images ~= 1 then return nil end
   local _, start_col, _, end_col = images[1]:range()
   local wrapper = image_link.find_wrapper(images[1])

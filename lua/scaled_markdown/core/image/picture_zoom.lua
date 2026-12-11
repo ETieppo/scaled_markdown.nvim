@@ -1,3 +1,5 @@
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
+
 local OWN_SIZE = 1
 local STEP_RATIO = 1.25
 local SNAP_RATIO = 1.1
@@ -49,7 +51,7 @@ end
 local function count_columns(state, scale)
   if scale >= OWN_SIZE then return state.own_columns end
   if scale <= fitted_scale(state) then return state.room_columns end
-  return math.floor(state.own_columns * scale + 0.5)
+  return number_rounding.round(state.own_columns * scale)
 end
 
 ---@param state PictureZoomStateProps

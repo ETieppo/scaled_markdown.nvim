@@ -1,3 +1,4 @@
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 local png_size = require 'scaled_markdown.core.image.png_size'
 local sized_copy = require 'scaled_markdown.core.image.sized_copy'
@@ -6,7 +7,6 @@ local terminal_image_background =
 
 local COPY_READER = 'png'
 local COPY_COMPRESSION = 'png:compression-level=1'
-local KEY_SEPARATOR = '\31'
 local PALETTE_WRITER = 'png8'
 local MUCH_LARGER = 2
 local DRAWING_KEY = 'drawing'
@@ -52,14 +52,14 @@ end
 ---@param background string
 ---@return string
 local function whole_key(source, box, background)
-  return table.concat({
+  return cache_key.join {
     source.path,
     source.version,
     magick_source.resolve_geometry(box),
     background,
     box.is_drawing and DRAWING_KEY or PHOTO_KEY,
     tostring(box.is_transparent),
-  }, KEY_SEPARATOR)
+  }
 end
 
 ---@param command string[]
@@ -136,7 +136,7 @@ local function resolve_band(band, on_ready)
   local top, height = measure_band(box)
   local function read_whole() on_ready(whole, sized_box(box, box.slice_top)) end
   if not top then return read_whole() end
-  local key = table.concat({ band.whole_key, top, height }, KEY_SEPARATOR)
+  local key = cache_key.join { band.whole_key, top, height }
   local is_urgent = box.roam_height ~= nil and not band.is_ahead
   local waits = not is_urgent or sized_copy.find(key) ~= nil
   sized_copy.request(

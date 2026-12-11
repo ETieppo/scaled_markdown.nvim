@@ -1,4 +1,6 @@
 local config_store = require 'scaled_markdown.core.config.config_store'
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
 
 local VECTOR_DENSITY = '288'
@@ -41,6 +43,13 @@ function magick_source.resolve_geometry(box)
     geometry = ('%dx'):format(box.width)
   end
   return box.is_filled and geometry or geometry .. '>'
+end
+
+---@return boolean
+function magick_source.is_available()
+  local images = config_store.get().images --[[@as ImagesProps]]
+  return images.enabled == true
+    and executable_lookup.exists_cached(images.command)
 end
 
 ---@return string[]

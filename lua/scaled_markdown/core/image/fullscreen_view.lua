@@ -1,3 +1,5 @@
+local number_range = require 'scaled_markdown.core.math.number_range'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local picture_zoom = require 'scaled_markdown.core.image.picture_zoom'
 
 local LARGEST_SCALE = 4
@@ -50,15 +52,8 @@ end
 ---@return integer rows
 local function measure(view)
   local scale = picture_zoom.STEP_RATIO ^ view.level
-  return math.floor((view.fit_columns or 0) * scale + 0.5),
-    math.floor((view.fit_rows or 0) * scale + 0.5)
-end
-
----@param value integer
----@param largest integer
----@return integer
-local function clamp(value, largest)
-  return math.max(0, math.min(value, math.max(0, largest)))
+  return number_rounding.round((view.fit_columns or 0) * scale),
+    number_rounding.round((view.fit_rows or 0) * scale)
 end
 
 ---@param view FullscreenViewProps
@@ -69,8 +64,9 @@ local function derive(view, overrides, screen)
   ---@type FullscreenViewProps
   local derived = vim.tbl_extend('force', {}, view, overrides)
   local columns, rows = measure(derived)
-  derived.left_column = clamp(derived.left_column, columns - screen.columns)
-  derived.top_row = clamp(derived.top_row, rows - screen.rows)
+  derived.left_column =
+    number_range.clamp(derived.left_column, 0, columns - screen.columns)
+  derived.top_row = number_range.clamp(derived.top_row, 0, rows - screen.rows)
   return derived
 end
 
@@ -89,7 +85,7 @@ end
 ---@return FullscreenViewProps? zoomed
 function fullscreen_view.zoom(view, steps, screen)
   local level =
-    math.max(FITTED_LEVEL, math.min(view.level + steps, largest_level(view)))
+    number_range.clamp(view.level + steps, FITTED_LEVEL, largest_level(view))
   if level == view.level then return nil end
   local ratio = picture_zoom.STEP_RATIO ^ (level - view.level)
   local columns, rows = measure(view)
@@ -99,8 +95,10 @@ function fullscreen_view.zoom(view, steps, screen)
   local center_row = view.top_row + shown_rows / 2
   return derive(view, {
     level = level,
-    left_column = math.floor(center_column * ratio - screen.columns / 2 + 0.5),
-    top_row = math.floor(center_row * ratio - screen.rows / 2 + 0.5),
+    left_column = number_rounding.round(
+      center_column * ratio - screen.columns / 2
+    ),
+    top_row = number_rounding.round(center_row * ratio - screen.rows / 2),
   }, screen)
 end
 
@@ -143,7 +141,7 @@ end
 ---@param whole integer
 ---@return integer
 local function measure_part(shown, ratio, whole)
-  return math.max(1, math.min(math.floor(shown / ratio + 0.5), whole))
+  return number_range.clamp(number_rounding.round(shown / ratio), 1, whole)
 end
 
 ---@param view FullscreenViewProps
@@ -174,8 +172,9 @@ function fullscreen_view.preview(view, drawn_level, screen)
   }
   if part_columns < drawn_columns then
     frame.pan = {
-      left_column = clamp(
-        math.floor(view.left_column / ratio + 0.5),
+      left_column = number_range.clamp(
+        number_rounding.round(view.left_column / ratio),
+        0,
         drawn_columns - part_columns
       ),
       full_columns = drawn_columns,
@@ -183,8 +182,9 @@ function fullscreen_view.preview(view, drawn_level, screen)
   end
   if part_rows < drawn_rows then
     frame.slice = {
-      top_row = clamp(
-        math.floor(view.top_row / ratio + 0.5),
+      top_row = number_range.clamp(
+        number_rounding.round(view.top_row / ratio),
+        0,
         drawn_rows - part_rows
       ),
       rows = part_rows,

@@ -1,3 +1,5 @@
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
+
 local BAND_HIGHLIGHT = 'CursorLine'
 local NO_HIGHLIGHT = ''
 local LINE_FLAG = 'line'
@@ -19,8 +21,7 @@ end
 ---@param row integer
 ---@return boolean
 function picture_band.is_on(win, row)
-  return shows_cursor_line(win)
-    and vim.api.nvim_win_get_cursor(win)[1] - 1 == row
+  return shows_cursor_line(win) and window_cursor.row(win) == row
 end
 
 ---@param win integer

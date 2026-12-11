@@ -1,5 +1,7 @@
 local LATEX_RENDERER_ENUM =
   require 'scaled_markdown.mods.latex.latex_renderer_enum'
+local executable_health =
+  require 'scaled_markdown.core.health.executable_health'
 
 local TEXT_RENDERER_MESSAGE =
   "math pictures off (latex.renderer = 'text'): math is drawn as text"
@@ -20,13 +22,19 @@ function latex_health.check(mod_config)
     vim.health.info(TEXT_RENDERER_MESSAGE)
     return
   end
-  local command = latex_config.command
-  if vim.fn.executable(command) == 1 then
-    vim.health.ok(COMMAND_FOUND_FORMAT:format(command))
-  elseif latex_config.renderer == LATEX_RENDERER_ENUM.PICTURE then
-    vim.health.warn(COMMAND_MISSING_FORMAT:format(command), COMMAND_ADVICE)
+  if latex_config.renderer == LATEX_RENDERER_ENUM.PICTURE then
+    executable_health.report(
+      latex_config.command,
+      COMMAND_FOUND_FORMAT,
+      COMMAND_MISSING_FORMAT,
+      COMMAND_ADVICE
+    )
   else
-    vim.health.info(COMMAND_MISSING_FORMAT:format(command))
+    executable_health.report_optional(
+      latex_config.command,
+      COMMAND_FOUND_FORMAT,
+      COMMAND_MISSING_FORMAT
+    )
   end
 end
 

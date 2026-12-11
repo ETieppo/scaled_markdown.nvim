@@ -1,3 +1,4 @@
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local generation_groups = require 'scaled_markdown.core.image.generation_groups'
 local ratex_run = require 'scaled_markdown.core.image.ratex_run'
 
@@ -5,7 +6,6 @@ local GENERATOR_NAME = 'ratex'
 local GENERATOR_VERSION = '1'
 local SETTLE_MS = 20
 local RUN_FOLDER_FORMAT = 'run-%d'
-local GROUP_KEY_FORMAT = '%d\31%s\31%s'
 
 ---@class RatexBatchProps
 ---@field command string
@@ -19,11 +19,11 @@ local ratex_generator = {}
 ---@param options RatexJobOptionsProps
 ---@return string
 local function build_group_key(options)
-  return GROUP_KEY_FORMAT:format(
+  return cache_key.join {
     options.font_size,
     options.color,
-    tostring(options.is_inline)
-  )
+    tostring(options.is_inline),
+  }
 end
 
 ---@param batch RatexBatchProps

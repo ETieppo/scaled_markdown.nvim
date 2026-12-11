@@ -1,3 +1,4 @@
+local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
 local inline_picture_wrap =
   require 'scaled_markdown.core.image.inline_picture_wrap'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -29,13 +30,7 @@ local function column_after_reserved_cells(
   last_cell,
   count_hidden
 )
-  local buf = vim.api.nvim_win_get_buf(win)
-  local line = vim.api.nvim_buf_get_lines(
-    buf,
-    placement.row,
-    placement.row + 1,
-    false
-  )[1] or ''
+  local line = buffer_line.read(vim.api.nvim_win_get_buf(win), placement.row)
   local character = vim.fn.strcharpart(line:sub(placement.col + 1), 0, 1)
   local shown_cells = math.max(1, utf8_text.display_width(character))
   if count_hidden then

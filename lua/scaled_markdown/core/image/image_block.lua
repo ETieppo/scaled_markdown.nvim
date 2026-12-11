@@ -1,5 +1,7 @@
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local image_placement_registry =
@@ -72,7 +74,9 @@ function image_block.render(context_dto, block)
   end
   local limits = image_block.limits(context_dto, block.row, wrapper.start_col)
   local wraps = does_wrap(context_dto, limits.area, line)
-  if wraps and vim.wo[context_dto.win].conceallevel == 0 then return false end
+  if wraps and not concealed_columns.is_concealing(context_dto.win) then
+    return false
+  end
   local prefix = line:sub(1, wrapper.start_col)
   local indent = limits.indent
   local picture_width = limits.picture_width

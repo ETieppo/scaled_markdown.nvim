@@ -1,6 +1,9 @@
 local generated_cache = require 'scaled_markdown.core.image.generated_cache'
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
-local WORK_FILE_FORMAT = '%04d.png'
+local WORK_FILES = numbered_files.define('picture', 'png')
 local MISSING_PICTURE_MESSAGE = 'no picture was written'
 
 ---@class GenerationJobProps
@@ -77,7 +80,7 @@ local function build_jobs(requests, folder)
       key = request.key,
       text = request.text,
       options = request.options,
-      path = vim.fs.joinpath(folder, WORK_FILE_FORMAT:format(index)),
+      path = numbered_files.path(WORK_FILES, folder, index),
     }
   end
   return jobs
@@ -117,7 +120,7 @@ local function drain(generator)
         not is_kept and (message or MISSING_PICTURE_MESSAGE) or nil
       )
     end
-    if folder then generated_cache.remove_work_folder(folder) end
+    if folder then temporary_directory.remove(folder) end
     prune_once(generator, state)
     state.is_running = false
     drain(generator)

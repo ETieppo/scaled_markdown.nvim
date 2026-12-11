@@ -1,4 +1,6 @@
-local KEY_SEPARATOR = '\31'
+local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
+local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 
 ---@class inline_picture_wrap
 local inline_picture_wrap = {}
@@ -13,13 +15,11 @@ local changed_listener = nil
 ---@param col integer
 ---@return string
 local function build_key(win, row, col)
-  local buf = vim.api.nvim_win_get_buf(win)
-  local window = vim.fn.getwininfo(win)[1]
-  return table.concat({
-    vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or '',
+  return cache_key.join {
+    buffer_line.read(vim.api.nvim_win_get_buf(win), row),
     col,
-    window.width - window.textoff,
-  }, KEY_SEPARATOR)
+    window_geometry.text_area_width(win),
+  }
 end
 
 ---@param win integer

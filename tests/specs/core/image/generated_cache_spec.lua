@@ -2,6 +2,8 @@ local expect = require 'harness.assertions'
 local generated_cache = require 'scaled_markdown.core.image.generated_cache'
 local generated_cache_folder = require 'helpers.generated_cache_folder'
 local spec = require 'harness.spec'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
 local GENERATOR = 'latex'
 local PICTURE_BYTES = 24
@@ -44,7 +46,7 @@ spec.describe('generated_cache', function()
     generated_cache_folder.write_png(work_path, 10, 10)
     expect.truthy(generated_cache.keep(work_path, GENERATOR, 'key'), 'kept')
     expect.truthy(is_stored 'key', 'stored')
-    generated_cache.remove_work_folder(folder)
+    temporary_directory.remove(folder)
     expect.is_nil(vim.uv.fs_stat(folder), 'work folder')
   end)
 

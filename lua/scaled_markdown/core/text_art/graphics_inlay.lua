@@ -1,5 +1,5 @@
-local config_store = require 'scaled_markdown.core.config.config_store'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local png_size = require 'scaled_markdown.core.image.png_size'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
@@ -26,12 +26,6 @@ local EMPTY_OUTLINE = { commands = {} }
 
 ---@class graphics_inlay
 local graphics_inlay = {}
-
----@return boolean
-function graphics_inlay.is_available()
-  local images = config_store.get().images --[[@as ImagesProps]]
-  return images.enabled == true and vim.fn.executable(images.command) == 1
-end
 
 ---@param index integer
 ---@return string
@@ -189,7 +183,7 @@ function graphics_inlay.draw_line(bitmap, inlays, placements, scale, baseline)
   for _, placement in ipairs(placements) do
     local inlay = inlays[placement.glyph_index - FIRST_GLYPH_INDEX]
     if inlay then
-      draw(bitmap, inlay, math.floor(placement.x * scale + 0.5), baseline)
+      draw(bitmap, inlay, number_rounding.round(placement.x * scale), baseline)
     end
   end
 end

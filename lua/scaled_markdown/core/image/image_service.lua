@@ -1,6 +1,7 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local conversion_process =
   require 'scaled_markdown.core.image.conversion_process'
@@ -17,6 +18,7 @@ local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 local sixel_converter = require 'scaled_markdown.core.image.sixel_converter'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -31,7 +33,6 @@ local POSTER_FILE = 'poster.png'
 local POSTER_READER = 'png'
 local RESIZE_SETTLE_MS = 150
 local LABEL_OUTCOME = 'keeps its label'
-local DRAWN_ID_SEPARATOR = '\31'
 local PENDING_RESULT = nil
 
 ---@class ImageRequestProps
@@ -70,7 +71,7 @@ local ready_listener = nil
 ---@param slice ImageSliceProps?
 ---@return string
 local function drawn_id(path, slice)
-  return path .. DRAWN_ID_SEPARATOR .. image_size.slice_key(slice)
+  return cache_key.join { path, image_size.slice_key(slice) }
 end
 
 ---@return ImagesProps
@@ -87,10 +88,8 @@ end
 
 ---@return boolean
 function image_service.is_available()
-  local images = images_config()
-  return images.enabled == true
+  return magick_source.is_available()
     and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
-    and executable_lookup.exists_cached(images.command)
 end
 
 ---@param source ImageSourceProps

@@ -18,6 +18,7 @@ local graphics_placeholder_builder =
   require 'scaled_markdown.core.text_art.graphics_placeholder_builder'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -125,7 +126,7 @@ end
 ---@param style_props TextArtStyleProps
 ---@return integer
 function graphics_renderer.font_size(style_props)
-  return math.floor(measure_point_size(style_props) + 0.5)
+  return number_rounding.round(measure_point_size(style_props))
 end
 
 ---@param face FontFaceProps

@@ -1,5 +1,6 @@
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
 local window_option_guard =
   require 'scaled_markdown.core.window.window_option_guard'
 
@@ -34,9 +35,9 @@ end
 
 ---@param buf integer
 function picture_line_conceal.update(buf)
-  local win = vim.api.nvim_get_current_win()
-  if vim.api.nvim_win_get_buf(win) ~= buf then return end
-  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local cursor = window_cursor.find_current(buf)
+  if not cursor then return end
+  local win, row = cursor.win, cursor.row
   if not is_hidden_by_picture(buf, row) then
     picture_line_conceal.release(win)
     return

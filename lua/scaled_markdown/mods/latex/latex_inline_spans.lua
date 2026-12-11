@@ -6,6 +6,7 @@ local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
 local latex_inline_picture =
   require 'scaled_markdown.mods.latex.latex_inline_picture'
 local latex_text_chunks = require 'scaled_markdown.mods.latex.latex_text_chunks'
+local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 
 local DELIMITER = '$'
 
@@ -43,12 +44,11 @@ function latex_inline_spans.read(text, mod_context_dto)
   if not text:find(DELIMITER, 1, true) then return {} end
   ---@type RenderContextProps<LatexConfigProps>
   local context_dto = mod_context_dto
-  local language = LANGUAGE_ENUM.MARKDOWN_INLINE
-  local tree = vim.treesitter.get_string_parser(text, language):parse()[1]
-  local query = vim.treesitter.query.parse(language, LATEX_QUERY)
+  local query =
+    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN_INLINE, LATEX_QUERY)
   ---@type InlineSpanProps[]
   local spans = {}
-  for _, node in query:iter_captures(tree:root(), text) do
+  for _, node in query:iter_captures(markdown_tree.inline_root(text), text) do
     local start_row, start_col, end_row, end_col = node:range()
     local latex_block_dto = latex_block_dto_builder.build({
       name = LATEX_QUERY,

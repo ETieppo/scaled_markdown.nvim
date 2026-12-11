@@ -1,5 +1,5 @@
-local executable_lookup =
-  require 'scaled_markdown.core.process.executable_lookup'
+local executable_health =
+  require 'scaled_markdown.core.health.executable_health'
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
@@ -112,18 +112,6 @@ local function report_terminal()
   end
 end
 
----@param command string
----@param found_format string
----@param missing_format string
----@param advice string|string[]
-local function report_executable(command, found_format, missing_format, advice)
-  if executable_lookup.exists(command) then
-    vim.health.ok(found_format:format(command))
-  else
-    vim.health.warn(missing_format:format(command), advice)
-  end
-end
-
 local function report_pictures()
   local images = config_store.get().images --[[@as ImagesProps]]
   if not images.enabled then
@@ -134,13 +122,13 @@ local function report_pictures()
   if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
     vim.health.info(PICTURES_NEED_SIXEL_FORMAT:format(protocol))
   end
-  report_executable(
+  executable_health.report(
     images.command,
     CONVERTER_FOUND_FORMAT,
     CONVERTER_MISSING_FORMAT,
     CONVERTER_ADVICE
   )
-  report_executable(
+  executable_health.report(
     images.ffmpeg,
     VIDEO_READER_FOUND_FORMAT,
     VIDEO_READER_MISSING_FORMAT,

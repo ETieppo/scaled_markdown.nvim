@@ -1,6 +1,8 @@
 local conversion_process =
   require 'scaled_markdown.core.image.conversion_process'
 local generated_cache = require 'scaled_markdown.core.image.generated_cache'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
 local FOLDER_NAME = 'sized'
 local WORK_FILE = 'copy.png'
@@ -70,7 +72,7 @@ function sized_copy.request(key, build_command, on_done)
         FOLDER_NAME,
         generated_cache.build_key { key }
       )
-    generated_cache.remove_work_folder(work_folder)
+    temporary_directory.remove(work_folder)
     finish(path, is_made)
   end)
 end

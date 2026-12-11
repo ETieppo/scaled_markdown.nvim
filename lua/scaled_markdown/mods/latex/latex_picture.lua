@@ -1,6 +1,7 @@
 local LATEX_RENDERER_ENUM =
   require 'scaled_markdown.mods.latex.latex_renderer_enum'
-local command_lookup = require 'scaled_markdown.core.text_art.command_lookup'
+local executable_lookup =
+  require 'scaled_markdown.core.process.executable_lookup'
 local generated_block = require 'scaled_markdown.core.image.generated_block'
 local latex_formula_line =
   require 'scaled_markdown.mods.latex.latex_formula_line'
@@ -8,6 +9,7 @@ local latex_picture_colors =
   require 'scaled_markdown.mods.latex.latex_picture_colors'
 local latex_symbol_colorizer =
   require 'scaled_markdown.mods.latex.latex_symbol_colorizer'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local ratex_generator = require 'scaled_markdown.core.image.ratex_generator'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
@@ -29,7 +31,7 @@ local generator_by_command = {}
 ---@return boolean
 function latex_picture.is_wanted(mod_config)
   return mod_config.renderer ~= LATEX_RENDERER_ENUM.TEXT
-    and command_lookup.is_executable(mod_config.command)
+    and executable_lookup.exists_cached(mod_config.command)
 end
 
 ---@param command string
@@ -47,8 +49,8 @@ end
 function latex_picture.font_size()
   return math.max(
     MIN_FONT_SIZE,
-    math.floor(
-      terminal_cell_size.resolve().height * FONT_SIZE_PER_CELL_HEIGHT + 0.5
+    number_rounding.round(
+      terminal_cell_size.resolve().height * FONT_SIZE_PER_CELL_HEIGHT
     )
   )
 end

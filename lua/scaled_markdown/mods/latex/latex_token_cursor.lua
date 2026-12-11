@@ -72,34 +72,6 @@ function latex_token_cursor.copy_whitespace(cursor)
 end
 
 ---@param cursor LatexTokenCursorProps
----@return string
-function latex_token_cursor.copy_group(cursor)
-  local token = cursor.tokens[cursor.index]
-  if not token then return '' end
-  if token.kind ~= LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
-    return latex_token_cursor.copy_token(cursor)
-  end
-  local first_inner_index = cursor.index + 1
-  local depth = 0
-  repeat
-    local current = cursor.tokens[cursor.index]
-    if current.kind == LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
-      depth = depth + 1
-    elseif current.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE then
-      depth = depth - 1
-    end
-    latex_token_cursor.copy_token(cursor)
-  until depth == 0 or not cursor.tokens[cursor.index]
-  local last_inner_index = depth == 0 and cursor.index - 2 or cursor.index - 1
-  ---@type string[]
-  local inner = {}
-  for index = first_inner_index, last_inner_index do
-    inner[#inner + 1] = latex_tokenizer.to_source(cursor.tokens[index])
-  end
-  return table.concat(inner)
-end
-
----@param cursor LatexTokenCursorProps
 ---@param character string
 ---@return boolean
 local function is_character(cursor, character)
@@ -110,24 +82,48 @@ local function is_character(cursor, character)
 end
 
 ---@param cursor LatexTokenCursorProps
+---@param closing_character? string
+---@return integer depth
+local function copy_balanced(cursor, closing_character)
+  local depth = 0
+  repeat
+    depth = depth + latex_tokenizer.depth_change(cursor.tokens[cursor.index])
+    local is_closing = depth == 0
+      and (not closing_character or is_character(cursor, closing_character))
+    latex_token_cursor.copy_token(cursor)
+  until is_closing or not cursor.tokens[cursor.index]
+  return depth
+end
+
+---@param cursor LatexTokenCursorProps
+---@return string
+function latex_token_cursor.copy_group(cursor)
+  local token = cursor.tokens[cursor.index]
+  if not token then return '' end
+  if token.kind ~= LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
+    return latex_token_cursor.copy_token(cursor)
+  end
+  local first_inner_index = cursor.index + 1
+  local depth = copy_balanced(cursor)
+  local last_inner_index = depth == 0 and cursor.index - 2 or cursor.index - 1
+  ---@type string[]
+  local inner = {}
+  for index = first_inner_index, last_inner_index do
+    inner[#inner + 1] = latex_tokenizer.to_source(cursor.tokens[index])
+  end
+  return table.concat(inner)
+end
+
+---@param cursor LatexTokenCursorProps
 function latex_token_cursor.copy_star(cursor)
   if is_character(cursor, STAR) then latex_token_cursor.copy_token(cursor) end
 end
 
 ---@param cursor LatexTokenCursorProps
 function latex_token_cursor.copy_optional(cursor)
-  if not is_character(cursor, OPTIONAL_OPEN) then return end
-  local depth = 0
-  repeat
-    local token = cursor.tokens[cursor.index]
-    if token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
-      depth = depth + 1
-    elseif token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE then
-      depth = depth - 1
-    end
-    local is_closing = depth == 0 and is_character(cursor, OPTIONAL_CLOSE)
-    latex_token_cursor.copy_token(cursor)
-  until is_closing or not cursor.tokens[cursor.index]
+  if is_character(cursor, OPTIONAL_OPEN) then
+    copy_balanced(cursor, OPTIONAL_CLOSE)
+  end
 end
 
 ---@param cursor LatexTokenCursorProps

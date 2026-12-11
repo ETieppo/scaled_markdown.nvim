@@ -1,5 +1,6 @@
 local image_block = require 'scaled_markdown.core.image.image_block'
 local image_size = require 'scaled_markdown.core.image.image_size'
+local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local png_size = require 'scaled_markdown.core.image.png_size'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
@@ -28,7 +29,7 @@ local picture_slices = {}
 local function count_rows(plan)
   local width = plan.columns * plan.cell_size.width
   local height =
-    math.floor(plan.picture_height * width / plan.picture_width + 0.5)
+    number_rounding.round(plan.picture_height * width / plan.picture_width)
   return math.ceil(math.max(1, height) / plan.cell_size.height)
 end
 

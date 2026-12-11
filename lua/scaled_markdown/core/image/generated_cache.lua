@@ -1,18 +1,19 @@
-local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local cache_key = require 'scaled_markdown.core.cache.cache_key'
+local plugin_cache_folder =
+  require 'scaled_markdown.core.file.plugin_cache_folder'
+local temporary_directory =
+  require 'scaled_markdown.core.file.temporary_directory'
 
-local CACHE_KIND = 'cache'
 local GENERATED_FOLDER = 'generated'
 local PICTURE_FILE_FORMAT = '%s.png'
 local PICTURE_FILE_PATTERN = '%.png$'
 local WORK_FOLDER_FORMAT = 'work-%d-%d'
 local WORK_FOLDER_PATTERN = '^work%-'
-local KEY_SEPARATOR = '\31'
 local BYTE_BUDGET = 64 * 1024 * 1024
 local STALE_WORK_SECONDS = 3600
 local IN_USE_SECONDS = 60
 local FILE_TYPE = 'file'
 local DIRECTORY_TYPE = 'directory'
-local RECURSIVE_FLAGS = 'rf'
 local PARENTS_FLAG = 'p'
 
 ---@class CachedPictureProps
@@ -27,11 +28,7 @@ local work_folder_count = 0
 
 ---@return string
 function generated_cache.root()
-  return vim.fs.joinpath(
-    vim.fn.stdpath(CACHE_KIND),
-    CORE_CONSTANTS.PLUGIN_NAME,
-    GENERATED_FOLDER
-  )
+  return plugin_cache_folder.path(GENERATED_FOLDER)
 end
 
 ---@param generator_name string
@@ -43,7 +40,7 @@ end
 ---@param parts string[]
 ---@return string
 function generated_cache.build_key(parts)
-  return vim.fn.sha256(table.concat(parts, KEY_SEPARATOR))
+  return vim.fn.sha256(cache_key.join(parts))
 end
 
 ---@param generator_name string
@@ -64,14 +61,9 @@ function generated_cache.create_work_folder(generator_name)
     generated_cache.directory(generator_name),
     WORK_FOLDER_FORMAT:format(vim.fn.getpid(), work_folder_count)
   )
-  generated_cache.remove_work_folder(folder)
+  temporary_directory.remove(folder)
   vim.fn.mkdir(folder, PARENTS_FLAG)
   return folder
-end
-
----@param folder string
-function generated_cache.remove_work_folder(folder)
-  vim.fn.delete(folder, RECURSIVE_FLAGS)
 end
 
 ---@param from string
@@ -116,7 +108,7 @@ local function collect_pictures(directory, now)
       and name:match(WORK_FOLDER_PATTERN)
       and now - stat.mtime.sec > STALE_WORK_SECONDS
     then
-      generated_cache.remove_work_folder(path)
+      temporary_directory.remove(path)
     end
   end
   return pictures

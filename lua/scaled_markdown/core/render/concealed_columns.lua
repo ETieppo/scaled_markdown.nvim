@@ -1,3 +1,4 @@
+local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local ALL_NAMESPACES = -1
@@ -91,7 +92,7 @@ end
 ---@return ConcealedRowProps
 local function read_row(win, level, row)
   local buf = vim.api.nvim_win_get_buf(win)
-  local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ''
+  local line = buffer_line.read(buf, row)
   ---@type ConcealedRangeProps[]
   local ranges = {}
   add_extmarks(ranges, buf, row, #line)
@@ -112,6 +113,12 @@ local function read_row(win, level, row)
     end
   end
   return row_dto
+end
+
+---@param win integer
+---@return boolean
+function concealed_columns.is_concealing(win)
+  return vim.wo[win].conceallevel ~= SHOWN_LEVEL
 end
 
 ---@param win integer

@@ -2,6 +2,7 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 
 ---@class heading_inline_text
 local inline_text = {}
@@ -39,7 +40,7 @@ function inline_text.add_pictures(text, spans, style_by_renderer)
     #spans == 0
     or not style
     or not graphics_renderer.is_available()
-    or not graphics_inlay.is_available()
+    or not magick_source.is_available()
   then
     return
   end

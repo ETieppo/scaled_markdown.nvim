@@ -1,10 +1,10 @@
 local GENERATED_BLOCK_OUTCOME_ENUM =
   require 'scaled_markdown.core.enums.generated_block_outcome_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local latex_picture = require 'scaled_markdown.mods.latex.latex_picture'
 local latex_render = require 'scaled_markdown.mods.latex.render'
 
 local LANGUAGE = 'math'
-local HIDDEN_LINE = ''
 
 ---@class latex_fenced_block
 local latex_fenced_block = {}
@@ -65,7 +65,7 @@ function latex_fenced_block.render(fenced_block_dto, mod_context_dto)
   latex_render.render_without_picture(latex_block_dto, context_dto, outcome)
   if outcome == GENERATED_BLOCK_OUTCOME_ENUM.FAILED then return true end
   for _, row in ipairs { fenced_block_dto.first_row, fenced_block_dto.last_row } do
-    writer.set_extmark(row, 0, { conceal_lines = HIDDEN_LINE })
+    concealed_range.hide_line(writer, row)
   end
   return true
 end

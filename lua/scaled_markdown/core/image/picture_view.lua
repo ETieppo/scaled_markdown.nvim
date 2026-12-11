@@ -2,6 +2,7 @@ local picture_layout = require 'scaled_markdown.core.image.picture_layout'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
 local picture_zoom = require 'scaled_markdown.core.image.picture_zoom'
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
 
 ---@class picture_view
 local picture_view = {}
@@ -46,7 +47,7 @@ end
 local function follow_cursor(place, from_layout, layout)
   local win = place.context_dto.win
   if win ~= vim.api.nvim_get_current_win() then return end
-  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local row = window_cursor.row(win)
   local from_rows = picture_layout.list_rows(place, from_layout)
   local index = find_index(from_rows, row)
   if not index then return end

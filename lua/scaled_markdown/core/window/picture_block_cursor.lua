@@ -1,6 +1,7 @@
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local picture_scroll = require 'scaled_markdown.core.image.picture_scroll'
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
 
 local NORMAL_MODE = 'n'
 
@@ -46,9 +47,9 @@ end
 
 ---@param buf integer
 function picture_block_cursor.on_cursor_moved(buf)
-  local win = vim.api.nvim_get_current_win()
-  if vim.api.nvim_win_get_buf(win) ~= buf then return end
-  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local cursor = window_cursor.find_current(buf)
+  if not cursor then return end
+  local win, row = cursor.win, cursor.row
   local previous_row = previous_row_by_window[win]
   previous_row_by_window[win] = row
   if vim.api.nvim_get_mode().mode ~= NORMAL_MODE then return end

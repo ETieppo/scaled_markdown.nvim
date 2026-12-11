@@ -1,3 +1,5 @@
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
+
 ---@type table<string, boolean>
 local VISUAL_MODES = { v = true, V = true, ['\22'] = true }
 local EDITING_MODE_PATTERN = '^n?[iR]'
@@ -20,7 +22,7 @@ end
 function reveal_range.collect_revealed_rows(win, reveal_config)
   ---@type table<integer, boolean>
   local revealed_rows = {}
-  local cursor_row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local cursor_row = window_cursor.row(win)
   if reveal_config.cursor_line then revealed_rows[cursor_row] = true end
   local is_current_window = vim.api.nvim_get_current_win() == win
   local current_mode = vim.api.nvim_get_mode().mode:sub(1, 1)
@@ -41,7 +43,7 @@ function reveal_range.collect_edited_rows(win)
   if not vim.api.nvim_get_mode().mode:match(EDITING_MODE_PATTERN) then
     return {}
   end
-  return { [vim.api.nvim_win_get_cursor(win)[1] - 1] = true }
+  return { [window_cursor.row(win)] = true }
 end
 
 return reveal_range

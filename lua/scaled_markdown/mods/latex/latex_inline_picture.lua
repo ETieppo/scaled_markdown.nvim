@@ -1,4 +1,7 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local generated_picture = require 'scaled_markdown.core.image.generated_picture'
 local image_placement_registry =
@@ -16,8 +19,8 @@ local latex_picture_colors =
   require 'scaled_markdown.mods.latex.latex_picture_colors'
 local latex_symbol_colorizer =
   require 'scaled_markdown.mods.latex.latex_symbol_colorizer'
+local node_ancestors = require 'scaled_markdown.core.parser.node_ancestors'
 
-local MARKDOWN_LANGUAGE = 'markdown'
 local STRUT_FORMAT = '\\rule[-%gem]{0em}{%gem}'
 local KEY_LABEL = 'inline'
 local UNCOLORED_KEY = ''
@@ -83,14 +86,10 @@ local function is_drawn_elsewhere(buf, row, col)
   local node = vim.treesitter.get_node {
     bufnr = buf,
     pos = { row, col },
-    lang = MARKDOWN_LANGUAGE,
+    lang = LANGUAGE_ENUM.MARKDOWN,
     ignore_injections = true,
   }
-  while node do
-    if DRAWN_ELSEWHERE_NODE_TYPES[node:type()] then return true end
-    node = node:parent()
-  end
-  return false
+  return node_ancestors.has_any_of_types(node, DRAWN_ELSEWHERE_NODE_TYPES)
 end
 
 ---@param latex_block_dto LatexBlockProps
@@ -100,7 +99,7 @@ local function load(latex_block_dto, context_dto)
   local slice = latex_block_dto.row_slices[1]
   if
     #latex_block_dto.row_slices > 1
-    or vim.wo[context_dto.win].conceallevel == 0
+    or not concealed_columns.is_concealing(context_dto.win)
     or not image_service.is_available()
     or inline_picture_wrap.is_split(context_dto.win, slice.row, slice.start_col)
     or is_drawn_elsewhere(context_dto.buf, slice.row, slice.start_col)
