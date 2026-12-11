@@ -1,6 +1,7 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local node_children = require 'scaled_markdown.core.parser.node_children'
+local text_index_range = require 'scaled_markdown.core.text.text_index_range'
 
 local DELIMITER_CAPTURE = 'delimiter'
 local LINK_CAPTURE = 'link'
@@ -81,6 +82,24 @@ function inline_markup.syntax_ranges(text)
     add_capture_ranges(ranges, query.captures[id], node)
   end
   return ranges
+end
+
+---@param text string
+---@return string
+function inline_markup.strip(text)
+  local ranges = inline_markup.syntax_ranges(text)
+  table.sort(ranges, text_index_range.by_position)
+  ---@type string[]
+  local parts = {}
+  local next_index = 1
+  for _, range in ipairs(ranges) do
+    if range.start_index >= next_index then
+      parts[#parts + 1] = text:sub(next_index, range.start_index - 1)
+      next_index = range.end_index + 1
+    end
+  end
+  parts[#parts + 1] = text:sub(next_index)
+  return table.concat(parts)
 end
 
 return inline_markup

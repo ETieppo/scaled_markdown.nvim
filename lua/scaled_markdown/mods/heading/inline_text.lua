@@ -4,19 +4,10 @@ local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
+local text_index_range = require 'scaled_markdown.core.text.text_index_range'
 
 ---@class heading_inline_text
 local inline_text = {}
-
----@param first HeadingTextEditProps
----@param second HeadingTextEditProps
----@return boolean
-local function by_position(first, second)
-  if first.start_index ~= second.start_index then
-    return first.start_index < second.start_index
-  end
-  return first.end_index > second.end_index
-end
 
 ---@param text string
 ---@param spans InlineSpanProps[]
@@ -39,7 +30,7 @@ local function collect_edits(text, spans, replace)
       replacement = '',
     }
   end
-  table.sort(edits, by_position)
+  table.sort(edits, text_index_range.by_position)
   return edits
 end
 
