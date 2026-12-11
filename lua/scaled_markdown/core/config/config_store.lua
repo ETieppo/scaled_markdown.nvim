@@ -96,6 +96,16 @@ local function validate_config(config)
       'a key or false'
     )
   end
+  vim.validate('links', config.links, 'table')
+  vim.validate('links.keys', config.links.keys, 'table')
+  for name in pairs(DEFAULT_CONFIG.links.keys) do
+    vim.validate(
+      'links.keys.' .. name,
+      config.links.keys[name],
+      is_key,
+      'a key or false'
+    )
+  end
   vim.validate('mods', config.mods, 'table')
   vim.validate(
     'terminal.graphics_protocol',

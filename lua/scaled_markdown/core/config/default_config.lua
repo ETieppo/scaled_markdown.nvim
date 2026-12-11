@@ -33,11 +33,17 @@ local DEFAULT_CONFIG = {
     smooth_scroll = true,
     keys = {
       play = '<CR>',
+      open = '<CR>',
       fullscreen = 'f',
       pan_left = 'h',
       pan_right = 'l',
       zoom_in = '+',
       zoom_out = '-',
+    },
+  },
+  links = {
+    keys = {
+      follow = '<CR>',
     },
   },
   mods = {},

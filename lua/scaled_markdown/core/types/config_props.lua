@@ -19,6 +19,7 @@
 
 ---@class ImageKeysProps
 ---@field play? string|false
+---@field open? string|false
 ---@field fullscreen? string|false
 ---@field pan_left? string|false
 ---@field pan_right? string|false
@@ -34,6 +35,12 @@
 ---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
 
+---@class LinkKeysProps
+---@field follow? string|false
+
+---@class LinksProps
+---@field keys? LinkKeysProps
+
 ---@class ConfigProps
 ---@field enabled? boolean
 ---@field file_types? string[]
@@ -44,4 +51,5 @@
 ---@field gradient? GradientProps
 ---@field terminal? TerminalProps
 ---@field images? ImagesProps
+---@field links? LinksProps
 ---@field mods? table<string, ModConfigProps>

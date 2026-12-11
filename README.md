@@ -125,11 +125,17 @@ require('scaled_markdown').setup({
     smooth_scroll = true,
     keys = {
       play = '<CR>',
+      open = '<CR>',
       fullscreen = 'f',
       pan_left = 'h',
       pan_right = 'l',
       zoom_in = '+',
       zoom_out = '-',
+    },
+  },
+  links = {
+    keys = {
+      follow = '<CR>',
     },
   },
   mods = {},
@@ -148,6 +154,7 @@ Optional keys:
 - `images.animate` / `images.ffmpeg`: play animated GIFs and videos; see [Pictures](#pictures).
 - `images.video_frame_rate`: how many frames of a video play each second, from 1 to 50; see [Pictures](#pictures).
 - `images.smooth_scroll`: scroll past pictures a row at a time; see [Pictures](#pictures).
+- `links.keys.follow`: the key that follows the link under the cursor; see [Links](#links).
 
 ## Renderers
 
@@ -207,7 +214,19 @@ On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `
 - When ImageMagick or ffmpeg fails on a file, for example when the temporary directory is full, a warning names the file and the error, once per file until `:ScaledMarkdown refresh`.
 - An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too. Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name. A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate. Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
 - On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
+- On the line of a still picture, `<CR>` opens its file with the system's viewer (`vim.ui.open`). `images.keys = { open = ... }` changes the key, and `false` turns it off. A picture inside a link, such as a badge, follows the link instead, as a click does on GitHub; see [Links](#links).
 - A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing. Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays. Playing sends one frame at a time, only while the whole picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed. A picture that is scrolled partly off, covered by a window or the popup menu, or under the command line or a long message pauses. Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do. A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. `images.animate = false` keeps every picture still.
+
+### Links
+
+While the cursor is on a link in a rendered buffer, `<CR>` follows it, the way a click does on GitHub. The key is mapped only while the cursor is on a link, so it keeps its meaning everywhere else, and a mapping of your own for it comes back when the cursor leaves.
+
+- `#anchor` jumps to the heading with that anchor, made the way GitHub makes them (`## Getting Started` is `#getting-started`, and a second `## Setup` is `#setup-1`), or to an HTML element with that `id` or `name`. The jump goes into the jump list, so `<C-o>` comes back.
+- A path opens that file in Neovim, relative to the document or, with a leading `/`, to the repository root, as on GitHub. `other.md#usage` opens the file and jumps to its heading. A binary file, such as a picture or a PDF, opens with the system's viewer instead.
+- An address with a scheme (`https:`, `mailto:`, …) and an autolink open with the system's handler through `vim.ui.open`.
+- Reference links (`[text][label]`, `[label][]`, `[label]`) follow their definition.
+
+`links.keys = { follow = ... }` changes the key, and `false` turns it off.
 
 ### Inside tmux
 

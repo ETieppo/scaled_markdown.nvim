@@ -61,6 +61,7 @@ The kernel never knows which mods exist. It only knows the `ModProps` contract.
 | `text_art/`, `font/`, `raster/`, `symbolize/` | Scaled text: renderers, pure Lua font engine, rasterizer, symbol art |
 | `terminal/`                            | Terminal capabilities, Kitty graphics, sixel, tmux passthrough        |
 | `image/`                               | Pictures: finding the file, converting it, sizing it to the windows   |
+| `link/`                                | Following links: the link under the cursor, anchors, opening targets  |
 | `cache/`, `file/`                      | Recency tracking for caches, reading files                            |
 | `html/`, `border/`, `layout/`, `text/` | Shared building blocks used by more than one mod                      |
 | `enums/`, `types/`                     | Shared enums and LuaCATS data structures                              |
