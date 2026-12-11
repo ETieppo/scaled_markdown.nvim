@@ -4,6 +4,7 @@ local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 
@@ -43,7 +44,7 @@ end
 spec.describe('heading inline text', function()
   spec.before_each(function()
     stub.replace(graphics_renderer, 'is_available', function() return true end)
-    stub.replace(graphics_inlay, 'is_available', function() return true end)
+    stub.replace(magick_source, 'is_available', function() return true end)
   end)
 
   spec.it('replaces formulas with their text', function()
