@@ -46,6 +46,7 @@ local text_art_service = {}
 local pending_keys = {}
 ---@type (fun())?
 local ready_listener = nil
+local cache_generation = 0
 
 ---@param preferred_renderer RendererEnum
 ---@return RendererEnum[]
@@ -68,6 +69,7 @@ end
 local function start_render(key, renderer, text, style_props, width)
   if pending_keys[key] then return end
   pending_keys[key] = true
+  local started_generation = cache_generation
   RENDERER_BY_ENUM[renderer].render_async(
     text,
     style_props,
@@ -76,6 +78,10 @@ local function start_render(key, renderer, text, style_props, width)
     function(art_lines)
       if art_lines then art_lines.renderer = renderer end
       vim.schedule(function()
+        if started_generation ~= cache_generation then
+          graphics_image_registry.release(art_lines)
+          return
+        end
         pending_keys[key] = nil
         graphics_image_registry.release(text_art_cache.store(key, art_lines))
         if ready_listener then ready_listener() end
@@ -212,6 +218,8 @@ function text_art_service.set_ready_listener(listener) ready_listener = listener
 function text_art_service.has_pending() return next(pending_keys) ~= nil end
 
 function text_art_service.clear_cache()
+  cache_generation = cache_generation + 1
+  pending_keys = {}
   text_art_cache.clear()
   graphics_image_registry.release_all()
 end
