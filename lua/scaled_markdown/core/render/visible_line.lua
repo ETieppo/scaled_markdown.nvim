@@ -1,5 +1,6 @@
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 
 ---@class VisibleLineProps
 ---@field text string
@@ -35,7 +36,9 @@ local function collect_changes(line, row, entries)
       local first_col = entry.row == row and entry.col or 0
       local end_col = end_row == row and options.end_col or #line
       for col = first_col, end_col - 1 do
-        replacement_by_col[col] = col == first_col and options.conceal or ''
+        replacement_by_col[col] = col == first_col
+            and concealed_range.replacement_text(options.conceal)
+          or ''
       end
     end
     if entry.row == row then

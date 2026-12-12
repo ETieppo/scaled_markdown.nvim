@@ -1,5 +1,6 @@
 local plugin_notifier =
   require 'scaled_markdown.core.notification.plugin_notifier'
+local process_output = require 'scaled_markdown.core.process.process_output'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local MESSAGE_FORMAT = '%s %s: %s'
@@ -17,11 +18,7 @@ local reported_paths = {}
 ---@param result vim.SystemCompleted
 ---@return string
 function conversion_warning.describe(command, result)
-  ---@type string?
-  local last_line = nil
-  for line in (result.stderr or ''):gmatch '[^\r\n]+' do
-    if vim.trim(line) ~= '' then last_line = vim.trim(line) end
-  end
+  local last_line = process_output.last_line(result.stderr or '')
   if last_line then
     return (last_line:gsub(MAGICK_ERROR_LOCATION_PATTERN, ''))
   end

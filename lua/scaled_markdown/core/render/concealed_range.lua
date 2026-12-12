@@ -4,6 +4,12 @@ local HIDDEN_LINE = ''
 ---@class concealed_range
 local concealed_range = {}
 
+---@param conceal string|true
+---@return string
+function concealed_range.replacement_text(conceal)
+  return conceal == true and HIDDEN_TEXT or conceal --[[@as string]]
+end
+
 ---@param writer ExtmarkWriterProps
 ---@param start_row integer
 ---@param start_col integer
