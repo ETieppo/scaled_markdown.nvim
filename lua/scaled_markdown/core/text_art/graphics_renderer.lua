@@ -296,6 +296,11 @@ function graphics_renderer.is_available()
     and terminal_capability.protocol() ~= GRAPHICS_PROTOCOL_ENUM.NONE
 end
 
+---@return boolean
+function graphics_renderer.is_pending()
+  return font_resolver.is_available() and terminal_capability.is_detecting()
+end
+
 ---@param text string
 ---@param style_props TextArtStyleProps
 ---@param width integer
