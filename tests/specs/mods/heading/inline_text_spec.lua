@@ -52,6 +52,40 @@ spec.describe('heading inline text', function()
     expect.equal(inline_text.to_plain(TEXT, {}), TEXT, 'no formulas')
   end)
 
+  spec.it('drops markdown syntax around the text', function()
+    expect.equal(
+      inline_text.to_plain(
+        'Currently [@codegig-br](https://github.com/codegig-br)',
+        {}
+      ),
+      'Currently @codegig-br',
+      'link'
+    )
+    expect.equal(
+      inline_text.to_plain('plain **bold** and `code`', {}),
+      'plain bold and code',
+      'emphasis and code'
+    )
+    expect.equal(
+      inline_text.to_plain('**[link](https://a.b)** end', {}),
+      'link end',
+      'nested'
+    )
+  end)
+
+  spec.it('drops syntax around formulas', function()
+    local spans = {
+      {
+        start_index = 4,
+        end_index = 6,
+        text = 'X',
+        chunks = {},
+        request_picture = function() end,
+      },
+    }
+    expect.equal(inline_text.to_plain('a *$x$* b', spans), 'a X b', 'text')
+  end)
+
   spec.it('marks the place of each picture', function()
     local style = add_pictures(
       build_spans { path = 'y.png', reader = 'png', version = '0' }

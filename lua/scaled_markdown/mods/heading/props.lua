@@ -6,3 +6,6 @@
 ---@field row integer
 ---@field start_col integer
 ---@field underline_row integer
+
+---@class HeadingTextEditProps: TextIndexRangeProps
+---@field replacement string
