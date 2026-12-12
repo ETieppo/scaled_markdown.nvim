@@ -2,6 +2,7 @@ local INLINE_CODE_CAPTURE_ENUM =
   require 'scaled_markdown.mods.inline_code.inline_code_capture_enum'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local drawn_elsewhere = require 'scaled_markdown.core.parser.drawn_elsewhere'
 local gradient_decoration =
   require 'scaled_markdown.core.highlight.gradient_decoration'
 local inline_code_highlight =
@@ -151,7 +152,16 @@ local function render_code_span(capture_dto, context_dto)
       }
     )
   end
-  if padding_width == 0 then return end
+  if
+    padding_width == 0
+    or drawn_elsewhere.is_at(
+      context_dto.buf,
+      capture_dto.start_row,
+      capture_dto.start_col
+    )
+  then
+    return
+  end
   add_padding(
     content_range.start_row,
     content_range.start_col,
