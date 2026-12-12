@@ -92,16 +92,22 @@ function inline_text.add_pictures(text, spans, style_by_renderer)
     graphics_inlay.picture_options(graphics_renderer.font_size(style))
   ---@type string[]
   local paths = {}
+  ---@type table<InlineSpanProps, integer>
+  local picture_index_by_span = {}
   for _, span in ipairs(spans) do
-    local source = span.request_picture(options)
-    if source then paths[#paths + 1] = source.path end
+    if span.request_picture then
+      local source = span.request_picture(options)
+      if not source then return end
+      paths[#paths + 1] = source.path
+      picture_index_by_span[span] = #paths
+    end
   end
-  if #paths < #spans then return end
-  local inlay_text, inlay_link_mask = substitute(
-    text,
-    spans,
-    function(_, index) return graphics_inlay.character(index) end
-  )
+  if #paths == 0 then return end
+  local inlay_text, inlay_link_mask = substitute(text, spans, function(span)
+    local picture_index = picture_index_by_span[span]
+    return picture_index and graphics_inlay.character(picture_index)
+      or span.text
+  end)
   style.inlay_paths = paths
   style.inlay_text = inlay_text
   if style.link_color then style.inlay_link_mask = inlay_link_mask end

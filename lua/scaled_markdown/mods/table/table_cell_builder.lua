@@ -70,6 +70,7 @@ local function compose_with_pictures(text, spans, limits, buf)
   ---@type ImageArtProps?
   local tall_art = nil
   local cell_dto = compose(text, spans, function(cell_dto, span)
+    if not span.request_picture then return append_as_text(cell_dto, span) end
     local art = inline_picture.load(
       buf,
       span.request_picture(),

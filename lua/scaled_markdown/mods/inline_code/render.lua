@@ -5,39 +5,18 @@ local VIRTUAL_TEXT_POSITION_ENUM =
 local drawn_elsewhere = require 'scaled_markdown.core.parser.drawn_elsewhere'
 local gradient_decoration =
   require 'scaled_markdown.core.highlight.gradient_decoration'
+local inline_code_chunks =
+  require 'scaled_markdown.mods.inline_code.inline_code_chunks'
+local inline_code_content =
+  require 'scaled_markdown.mods.inline_code.inline_code_content'
 local inline_code_highlight =
   require 'scaled_markdown.mods.inline_code.highlight'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
-local virtual_text_chunks =
-  require 'scaled_markdown.core.render.virtual_text_chunks'
-
-local OPENING_DELIMITER_PATTERN = '^`+'
-local CLOSING_DELIMITER_PATTERN = '`+$'
 
 ---@alias InlineCodeContextProps RenderContextProps<InlineCodeConfigProps>
 
 ---@class inline_code_render
 local inline_code_render = {}
-
----@param capture_dto CaptureProps
----@param context_dto InlineCodeContextProps
----@return TextRangeProps
-local function resolve_content_range(capture_dto, context_dto)
-  local first_line = context_dto.line_at(capture_dto.start_row)
-  local last_line = context_dto.line_at(capture_dto.end_row)
-  local opening_delimiter = first_line
-    :sub(capture_dto.start_col + 1)
-    :match(OPENING_DELIMITER_PATTERN) or ''
-  local closing_delimiter = last_line
-    :sub(1, capture_dto.end_col)
-    :match(CLOSING_DELIMITER_PATTERN) or ''
-  return {
-    start_row = capture_dto.start_row,
-    start_col = capture_dto.start_col + #opening_delimiter,
-    end_row = capture_dto.end_row,
-    end_col = capture_dto.end_col - #closing_delimiter,
-  }
-end
 
 ---@param content_range TextRangeProps
 ---@param context_dto InlineCodeContextProps
@@ -72,19 +51,6 @@ local function measure_characters(characters)
   return width
 end
 
----@param column integer
----@param total_width integer
----@param context_dto InlineCodeContextProps
----@return string
-local function group_at(column, total_width, context_dto)
-  return gradient_decoration.group_at(
-    inline_code_highlight.GROUPS.CODE_SPAN,
-    context_dto.mod_config,
-    column,
-    total_width
-  )
-end
-
 ---@param row integer
 ---@param col integer
 ---@param first_column integer
@@ -93,17 +59,13 @@ end
 local function add_padding(row, col, first_column, total_width, context_dto)
   ---@type [string, string][]
   local chunks = {}
-  local column = first_column
-  for _, character in
-    ipairs(utf8_text.split_characters(context_dto.mod_config.padding))
-  do
-    virtual_text_chunks.append(
-      chunks,
-      character,
-      group_at(column, total_width, context_dto)
-    )
-    column = column + utf8_text.display_width(character)
-  end
+  inline_code_chunks.append(
+    chunks,
+    context_dto.mod_config.padding,
+    first_column,
+    total_width,
+    context_dto.mod_config
+  )
   context_dto.writer.set_extmark(row, col, {
     virt_text = chunks,
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
@@ -125,7 +87,11 @@ local function highlight_gradient(
     context_dto.writer.set_extmark(character.row, character.col, {
       end_row = character.row,
       end_col = character.col + #character.text,
-      hl_group = group_at(column, total_width, context_dto),
+      hl_group = inline_code_chunks.group_at(
+        context_dto.mod_config,
+        column,
+        total_width
+      ),
     })
     column = column + utf8_text.display_width(character.text)
   end
@@ -134,7 +100,8 @@ end
 ---@param capture_dto CaptureProps
 ---@param context_dto InlineCodeContextProps
 local function render_code_span(capture_dto, context_dto)
-  local content_range = resolve_content_range(capture_dto, context_dto)
+  local content_range =
+    inline_code_content.range(capture_dto, context_dto.line_at)
   local characters = collect_characters(content_range, context_dto)
   local padding_width = utf8_text.display_width(context_dto.mod_config.padding)
   local content_width = measure_characters(characters)

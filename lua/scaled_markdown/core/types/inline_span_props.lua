@@ -9,4 +9,4 @@
 ---@class InlineSpanProps: TextIndexRangeProps
 ---@field text string
 ---@field chunks [string, string][]
----@field request_picture fun(options?: InlinePictureOptionsProps): ImageSourceProps|false|nil
+---@field request_picture? fun(options?: InlinePictureOptionsProps): ImageSourceProps|false|nil
