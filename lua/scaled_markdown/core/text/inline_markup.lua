@@ -27,6 +27,19 @@ local MARKUP_QUERY = ([[
   AUTOLINK_CAPTURE,
   ESCAPE_CAPTURE
 )
+local LINK_TEXT_CAPTURE = 'link_text'
+local LINK_PATTERN = '[%[<]'
+local LINK_TEXT_QUERY = ([[
+(inline_link (link_text) @%s)
+(full_reference_link (link_text) @%s)
+(uri_autolink) @%s
+(email_autolink) @%s
+]]):format(
+  LINK_TEXT_CAPTURE,
+  LINK_TEXT_CAPTURE,
+  AUTOLINK_CAPTURE,
+  AUTOLINK_CAPTURE
+)
 
 ---@class inline_markup
 local inline_markup = {}
@@ -79,6 +92,30 @@ function inline_markup.syntax_ranges(text)
   local root = markdown_tree.inline_root(text)
   for id, node in query:iter_captures(root, text) do
     add_capture_ranges(ranges, query.captures[id], node)
+  end
+  return ranges
+end
+
+---@param text string
+---@return TextIndexRangeProps[]
+function inline_markup.link_text_ranges(text)
+  ---@type TextIndexRangeProps[]
+  local ranges = {}
+  if not text:find(LINK_PATTERN) then return ranges end
+  local query =
+    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN_INLINE, LINK_TEXT_QUERY)
+  local root = markdown_tree.inline_root(text)
+  for id, node in query:iter_captures(root, text) do
+    local _, start_col, _, end_col = node:range()
+    if query.captures[id] == AUTOLINK_CAPTURE then
+      add_range(
+        ranges,
+        start_col + AUTOLINK_DELIMITER_WIDTH,
+        end_col - AUTOLINK_DELIMITER_WIDTH
+      )
+    else
+      add_range(ranges, start_col, end_col)
+    end
   end
   return ranges
 end

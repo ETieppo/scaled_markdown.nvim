@@ -268,6 +268,7 @@ Every mod, and every variant inside it, also takes `fg` (text color) and `bg` (b
 mods = {
   heading = {
     style = 'pill',
+    link_color = false,
     fg = { '#89b4fa', '#cba6f7' },
     icon_gap = ' ',
     icon_position = 'middle',
@@ -331,6 +332,8 @@ mods = {
 ```
 
 `heading` takes the same keys at the top and inside `h1`…`h6`: `icon`, `fg` (one hex color, or a list of them for a gradient: `fg = { '#ffff00', '#ff0000' }`), `bg` (background behind the heading: on a pill it replaces the gradient fill, and the pill text takes `fg`), `style` (`pill`, `accent` or `muted`), `pill_caps` (`{ left, right }`), `pill_padding` (text on each side of a pill label), `icon_gap` (text between the icon and the heading), `icon_position` (`top`, `middle` or `bottom`: the row of a scaled heading the icon sits on), `fill_foreground` (text color on a pill), `enabled` and one table per renderer, which takes all of these keys too: `graphics = { icon, fg, font, line_height }`, `typeface = { icon, fg, bg, font, symbols, rows }`, `toilet = { icon, fg, bg, font }`, `figlet = { icon, fg, bg, font }` and `plain = { icon, fg, bg }`. A key at the top applies to every level, and the same key inside `hN` overrides it for that level only, so `{ icon = '#', h6 = { typeface = { rows = 3 } } }` gives `h6` the shared icon and its own size. `icon`, `fg` and `bg` outside a renderer table apply to every renderer of that level, while a renderer's own `icon`, `fg` or `bg` only apply when that renderer draws the heading; `plain` is used whenever a heading is drawn at text size (with the `plain` renderer, or when the active renderer has no size for that level). By default only `plain` has icons (`󰉫`…`󰉰`), so scaled headings show none; `icon = ''` hides one. A level is scaled when the renderer has what it needs (a font, plus `rows` or `line_height`). Without `fg`, headings use `gradient.colors`.
+
+A heading drops its markdown syntax, so `### Built with [Neovim](https://neovim.io)` reads "Built with Neovim". With `link_color = true` (off by default), the text of a link is drawn in the link color, as GitHub does, and the rest of the heading keeps its gradient. The color is `ScaledMarkdownHeadingLink`, which takes the colorscheme's link color (`@markup.link.label`, then `@markup.link`, then `Identifier`) and can be overridden with `vim.api.nvim_set_hl`. It applies to the `graphics` renderer and to the `accent` and `muted` styles. A pill keeps its colors, since link text on the gradient fill would be hard to read, and the `typeface`, `toilet` and `figlet` renderers draw a heading in one gradient.
 
 `quote` takes `bar`, `icon`, `title`, `color` and `enabled`, at the top for every quote and inside an upper-case key for one `[!TYPE]` callout (the marker is case-insensitive). `color` is the highlight group used for the title and the bar; plain quotes without it use the gradient. GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and Obsidian callouts (`ABSTRACT`, `SUMMARY`, `TLDR`, `INFO`, `TODO`, `HINT`, `SUCCESS`, `CHECK`, `DONE`, `QUESTION`, `HELP`, `FAQ`, `ATTENTION`, `FAILURE`, `FAIL`, `MISSING`, `DANGER`, `ERROR`, `BUG`, `EXAMPLE`, `QUOTE`, `CITE`) come built in. Override any field, or add new types with upper-case letter-only keys such as `STAR`.
 

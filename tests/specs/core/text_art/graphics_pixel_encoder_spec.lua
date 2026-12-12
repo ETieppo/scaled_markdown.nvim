@@ -62,4 +62,29 @@ spec.describe('graphics_pixel_encoder', function()
     expect.deep_equal(pixel_at(pixels, 3), { 0, 0, 0, 0 }, 'beyond ink')
     expect.deep_equal(pixel_at(pixels, 4), { 0, 0, 0, 0 }, 'padding row')
   end)
+
+  spec.it('colors link ink with the link color', function()
+    local pixels = graphics_pixel_encoder.encode_rgba(
+      build_full_coverage_row(3),
+      3,
+      3,
+      1,
+      METALLIC_COLORS,
+      {
+        coverage = { width = 3, height = 1, values = { 0, 1, 0 } },
+        color = '#0000ff',
+      }
+    )
+    expect.deep_equal(
+      pixel_at(pixels, 1),
+      { 32, 32, 32, OPAQUE_ALPHA },
+      'gradient before the link'
+    )
+    expect.deep_equal(pixel_at(pixels, 2), { 0, 0, 255, OPAQUE_ALPHA }, 'link')
+    expect.deep_equal(
+      pixel_at(pixels, 3),
+      { 32, 32, 32, OPAQUE_ALPHA },
+      'gradient after the link'
+    )
+  end)
 end)

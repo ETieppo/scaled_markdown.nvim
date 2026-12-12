@@ -46,6 +46,26 @@ spec.describe('inline_markup', function()
     expect.deep_equal(hidden_texts [[1\. not a list]], { '\\' }, 'escape')
   end)
 
+  spec.it('finds the text of each link', function()
+    ---@param text string
+    ---@return string[]
+    local function link_texts(text)
+      ---@type string[]
+      local texts = {}
+      for _, range in ipairs(inline_markup.link_text_ranges(text)) do
+        texts[#texts + 1] = text:sub(range.start_index, range.end_index)
+      end
+      return texts
+    end
+    expect.deep_equal(
+      link_texts 'a [b **c**](u) and [d][ref] at <https://e.f>',
+      { 'b **c**', 'd', 'https://e.f' },
+      'links'
+    )
+    expect.deep_equal(link_texts '[WIP] notes', {}, 'shortcut')
+    expect.deep_equal(link_texts 'plain', {}, 'plain')
+  end)
+
   spec.it('leaves brackets that are not a link', function()
     expect.deep_equal(hidden_texts '[WIP] notes', {}, 'shortcut')
     expect.deep_equal(hidden_texts 'plain words', {}, 'plain')

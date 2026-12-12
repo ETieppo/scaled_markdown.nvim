@@ -8,6 +8,8 @@ local font_resolver = require 'scaled_markdown.core.text_art.font_resolver'
 local glyph_run_rasterizer =
   require 'scaled_markdown.core.raster.glyph_run_rasterizer'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
+local graphics_link_ink =
+  require 'scaled_markdown.core.text_art.graphics_link_ink'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local graphics_pixel_encoder =
@@ -39,6 +41,7 @@ local NO_INK_WIDTH = 0
 
 ---@class GraphicsImageProps
 ---@field bitmap CoverageBitmapProps
+---@field link_coverage? CoverageBitmapProps
 ---@field ink_width integer
 ---@field width integer
 ---@field height integer
@@ -73,8 +76,10 @@ end
 ---@param lines string[]
 ---@param scale number
 ---@param inlays GraphicsInlayProps[]
----@return CoverageBitmapProps
-local function rasterize_lines(face, lines, scale, inlays)
+---@param line_masks? string[]
+---@return CoverageBitmapProps bitmap
+---@return CoverageBitmapProps? link_coverage
+local function rasterize_lines(face, lines, scale, inlays, line_masks)
   local inlay_ascent, inlay_descent = graphics_inlay.measure(inlays)
   local ascent = math.max(inlay_ascent, math.ceil(face.ascender * scale))
   local descent = math.max(inlay_descent, -math.floor(face.descender * scale))
@@ -90,10 +95,9 @@ local function rasterize_lines(face, lines, scale, inlays)
   for _, layout in ipairs(layouts) do
     widest_advance = math.max(widest_advance, layout.advance_width)
   end
-  local canvas = coverage_rasterizer.create_canvas(
-    math.ceil(widest_advance * scale) + CANVAS_PADDING_PIXELS,
-    #lines * line_height
-  )
+  local canvas_width = math.ceil(widest_advance * scale) + CANVAS_PADDING_PIXELS
+  local canvas =
+    coverage_rasterizer.create_canvas(canvas_width, #lines * line_height)
   for line_index, layout in ipairs(layouts) do
     glyph_run_rasterizer.draw(canvas, face, layout.placements, {
       scale_x = scale,
@@ -112,7 +116,17 @@ local function rasterize_lines(face, lines, scale, inlays)
       ascent + (line_index - 1) * line_height
     )
   end
-  return bitmap
+  local link_coverage = line_masks
+    and graphics_link_ink.draw({
+      face = face,
+      layouts = layouts,
+      scale = scale,
+      ascent = ascent,
+      line_height = line_height,
+      width = canvas_width,
+      height = #lines * line_height,
+    }, line_masks)
+  return bitmap, link_coverage
 end
 
 ---@param style_props TextArtStyleProps
@@ -165,11 +179,18 @@ local function render_image(text, style_props, width, cell_size)
     resolve_inlays(font_face, text, style_props, scale, max_width)
   local lines = text_word_wrapper.wrap(face, shown_text, max_width / scale)
   if #lines == 0 then return nil end
-  local bitmap = rasterize_lines(face, lines, scale, inlays)
+  local bitmap, link_coverage = rasterize_lines(
+    face,
+    lines,
+    scale,
+    inlays,
+    graphics_link_ink.line_masks(style_props, shown_text, lines)
+  )
   local ink_width = measure_ink_width(bitmap)
   if ink_width == NO_INK_WIDTH then return nil end
   return {
     bitmap = bitmap,
+    link_coverage = link_coverage,
     ink_width = ink_width,
     width = round_up_to_multiple(ink_width, cell_size.width),
     height = round_up_to_multiple(bitmap.height, cell_size.height),
@@ -190,6 +211,14 @@ end
 
 ---@param image GraphicsImageProps
 ---@param style_props TextArtStyleProps
+---@return GraphicsLinkInkProps?
+local function build_link_ink(image, style_props)
+  if not image.link_coverage or not style_props.link_color then return nil end
+  return { coverage = image.link_coverage, color = style_props.link_color }
+end
+
+---@param image GraphicsImageProps
+---@param style_props TextArtStyleProps
 ---@param columns integer
 ---@param rows integer
 ---@return TextArtProps
@@ -200,7 +229,8 @@ local function place_sixel_image(image, style_props, columns, rows)
     image.width,
     image.height,
     style_props.gradient_colors,
-    terminal_image_background.resolve()
+    terminal_image_background.resolve(),
+    build_link_ink(image, style_props)
   )
   return {
     lines = build_blank_lines(columns, rows),
@@ -233,7 +263,8 @@ local function place_image(image, style_props, cell_size, protocol)
       image.ink_width,
       image.width,
       image.height,
-      style_props.gradient_colors
+      style_props.gradient_colors,
+      build_link_ink(image, style_props)
     ),
     pixel_width = image.width,
     pixel_height = image.height,

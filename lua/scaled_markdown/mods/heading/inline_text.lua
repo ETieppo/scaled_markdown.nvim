@@ -2,7 +2,9 @@ local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
+local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
+local link_mask = require 'scaled_markdown.core.text.link_mask'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 
 ---@class heading_inline_text
@@ -43,28 +45,55 @@ local function collect_edits(text, spans, replace)
   return edits
 end
 
----@param text string
----@param spans InlineSpanProps[]
----@param replace fun(span: InlineSpanProps, index: integer): string
----@return string
-local function substitute(text, spans, replace)
-  ---@type string[]
-  local parts = {}
-  local next_index = 1
-  for _, edit in ipairs(collect_edits(text, spans, replace)) do
-    if edit.start_index >= next_index then
-      parts[#parts + 1] = text:sub(next_index, edit.start_index - 1)
-      parts[#parts + 1] = edit.replacement
-      next_index = edit.end_index + 1
+---@param ranges TextIndexRangeProps[]
+---@param index integer
+---@return boolean
+local function is_inside(ranges, index)
+  for _, range in ipairs(ranges) do
+    if index >= range.start_index and index <= range.end_index then
+      return true
     end
   end
-  parts[#parts + 1] = text:sub(next_index)
-  return table.concat(parts)
+  return false
+end
+
+---@param result HeadingPlainTextProps
+---@param piece string
+---@param is_link boolean
+local function append(result, piece, is_link)
+  result.parts[#result.parts + 1] = piece
+  result.mask_parts[#result.mask_parts + 1] = link_mask.of(piece, is_link)
 end
 
 ---@param text string
 ---@param spans InlineSpanProps[]
----@return string
+---@param replace fun(span: InlineSpanProps, index: integer): string
+---@return string text
+---@return string link_mask
+local function substitute(text, spans, replace)
+  local link_ranges = inline_markup.link_text_ranges(text)
+  ---@type HeadingPlainTextProps
+  local result = { parts = {}, mask_parts = {} }
+  local next_index = 1
+  for _, edit in ipairs(collect_edits(text, spans, replace)) do
+    if edit.start_index >= next_index then
+      append(
+        result,
+        text:sub(next_index, edit.start_index - 1),
+        is_inside(link_ranges, next_index)
+      )
+      append(result, edit.replacement, is_inside(link_ranges, edit.start_index))
+      next_index = edit.end_index + 1
+    end
+  end
+  append(result, text:sub(next_index), is_inside(link_ranges, next_index))
+  return table.concat(result.parts), table.concat(result.mask_parts)
+end
+
+---@param text string
+---@param spans InlineSpanProps[]
+---@return string text
+---@return string link_mask
 function inline_text.to_plain(text, spans)
   return substitute(text, spans, function(span) return span.text end)
 end
@@ -91,12 +120,26 @@ function inline_text.add_pictures(text, spans, style_by_renderer)
     if source then paths[#paths + 1] = source.path end
   end
   if #paths < #spans then return end
-  style.inlay_paths = paths
-  style.inlay_text = substitute(
+  local inlay_text, inlay_link_mask = substitute(
     text,
     spans,
     function(_, index) return graphics_inlay.character(index) end
   )
+  style.inlay_paths = paths
+  style.inlay_text = inlay_text
+  if style.link_color then style.inlay_link_mask = inlay_link_mask end
+end
+
+---@param link_mask_text string
+---@param style_by_renderer table<RendererEnum, TextArtStyleProps>
+function inline_text.add_link_color(link_mask_text, style_by_renderer)
+  local style = style_by_renderer[RENDERER_ENUM.GRAPHICS]
+  local color = heading_highlight.link_color()
+  if not style or not color or not link_mask.has_link(link_mask_text) then
+    return
+  end
+  style.link_color = color
+  style.link_mask = link_mask_text
 end
 
 return inline_text

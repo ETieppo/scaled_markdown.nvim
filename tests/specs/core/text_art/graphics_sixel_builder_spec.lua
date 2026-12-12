@@ -55,6 +55,26 @@ spec.describe('graphics_sixel_builder', function()
     )
   end)
 
+  spec.it('paints link ink from registers after the gradient', function()
+    local sixel = graphics_sixel_builder.build(
+      { width = 2, height = 1, values = { 1, 1 } },
+      2,
+      2,
+      1,
+      GRADIENT,
+      BACKGROUND,
+      {
+        coverage = { width = 2, height = 1, values = { 0, 1 } },
+        color = '#0000ff',
+      }
+    )
+    expect.deep_equal(
+      color_definitions(sixel),
+      { BACKGROUND_DEFINITION, '#8;2;0;0;0', '#254;2;0;0;100' },
+      'gradient start and the link below the background register'
+    )
+  end)
+
   spec.it('paints empty pixels and padding with the background', function()
     local sixel = graphics_sixel_builder.build(
       { width = 1, height = 1, values = { 0 } },

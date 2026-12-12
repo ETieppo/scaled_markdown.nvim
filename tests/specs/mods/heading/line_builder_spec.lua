@@ -7,6 +7,7 @@ local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local spec = require 'harness.spec'
 
 local MUTED_GROUP = 'ScaledMarkdownHeadingMuted'
+local LINK_GROUP = 'ScaledMarkdownHeadingLink'
 local FILL_GROUP_PATTERN = '^ScaledMarkdownGradientFill%d+$'
 local FOREGROUND_GROUP_PATTERN = '^ScaledMarkdownGradient%d+$'
 local CUSTOM_GROUP_PATTERN = '^ScaledMarkdownGradient_ff0000_0000ff_'
@@ -139,6 +140,32 @@ spec.describe('line_builder', function()
       tonumber('123456', 16),
       'fill foreground'
     )
+  end)
+
+  spec.it('draws link text in the link color', function()
+    local heading = build_heading(ACCENT_LEVEL)
+    heading.text = 'See docs'
+    heading.link_mask = '00001111'
+    local props = plain_props(ACCENT_LEVEL)
+    props.icon = ''
+    local chunks = line_builder.build(heading, props)
+    expect.deep_equal(chunks[#chunks], { 'docs', LINK_GROUP }, 'accent link')
+    expect.matches(chunks[1][2], FOREGROUND_GROUP_PATTERN, 'gradient text')
+    local muted_props = plain_props(MUTED_LEVEL)
+    muted_props.icon = ''
+    expect.deep_equal(
+      line_builder.build(heading, muted_props),
+      { { 'See ', MUTED_GROUP }, { 'docs', LINK_GROUP } },
+      'muted link'
+    )
+  end)
+
+  spec.it('keeps the pill colors over link text', function()
+    local heading = build_heading(PILL_LEVEL)
+    heading.link_mask = '11111'
+    for _, chunk in ipairs(line_builder.build(heading, plain_props(PILL_LEVEL))) do
+      expect.not_equal(chunk[2], LINK_GROUP, 'no link group')
+    end
   end)
 
   spec.it('colors muted levels with the first level color', function()
