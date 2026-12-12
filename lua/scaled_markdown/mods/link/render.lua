@@ -1,3 +1,4 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
@@ -7,7 +8,6 @@ local node_range = require 'scaled_markdown.core.parser.node_range'
 local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.link_capture_enum'
 local link_highlight = require 'scaled_markdown.mods.link.highlight'
 
-local AUTOLINK_DELIMITER_WIDTH = 1
 local LINK_TEXT_NODE_TYPE = 'link_text'
 
 ---@alias LinkContextProps RenderContextProps<LinkConfigProps>
@@ -44,9 +44,10 @@ local function render_autolink(capture_dto, context_dto)
     capture_dto,
     {
       start_row = row,
-      start_col = capture_dto.start_col + AUTOLINK_DELIMITER_WIDTH,
+      start_col = capture_dto.start_col
+        + CORE_CONSTANTS.AUTOLINK_DELIMITER_WIDTH,
       end_row = row,
-      end_col = capture_dto.end_col - AUTOLINK_DELIMITER_WIDTH,
+      end_col = capture_dto.end_col - CORE_CONSTANTS.AUTOLINK_DELIMITER_WIDTH,
     },
     autolink_props.icon,
     highlight_override.group(link_highlight.GROUPS.ICON, autolink_props),

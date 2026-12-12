@@ -6,26 +6,17 @@ local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local link_mask = require 'scaled_markdown.core.text.link_mask'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
+local text_edits = require 'scaled_markdown.core.text.text_edits'
 
 ---@class heading_inline_text
 local inline_text = {}
 
----@param first HeadingTextEditProps
----@param second HeadingTextEditProps
----@return boolean
-local function by_position(first, second)
-  if first.start_index ~= second.start_index then
-    return first.start_index < second.start_index
-  end
-  return first.end_index > second.end_index
-end
-
 ---@param text string
 ---@param spans InlineSpanProps[]
 ---@param replace fun(span: InlineSpanProps, index: integer): string
----@return HeadingTextEditProps[]
+---@return TextEditProps[]
 local function collect_edits(text, spans, replace)
-  ---@type HeadingTextEditProps[]
+  ---@type TextEditProps[]
   local edits = {}
   for index, span in ipairs(spans) do
     edits[#edits + 1] = {
@@ -34,15 +25,7 @@ local function collect_edits(text, spans, replace)
       replacement = replace(span, index),
     }
   end
-  for _, range in ipairs(inline_markup.syntax_ranges(text)) do
-    edits[#edits + 1] = {
-      start_index = range.start_index,
-      end_index = range.end_index,
-      replacement = '',
-    }
-  end
-  table.sort(edits, by_position)
-  return edits
+  return vim.list_extend(edits, inline_markup.removal_edits(text))
 end
 
 ---@param ranges TextIndexRangeProps[]
@@ -74,19 +57,13 @@ local function substitute(text, spans, replace)
   local link_ranges = inline_markup.link_text_ranges(text)
   ---@type HeadingPlainTextProps
   local result = { parts = {}, mask_parts = {} }
-  local next_index = 1
-  for _, edit in ipairs(collect_edits(text, spans, replace)) do
-    if edit.start_index >= next_index then
-      append(
-        result,
-        text:sub(next_index, edit.start_index - 1),
-        is_inside(link_ranges, next_index)
-      )
-      append(result, edit.replacement, is_inside(link_ranges, edit.start_index))
-      next_index = edit.end_index + 1
+  text_edits.apply(
+    text,
+    collect_edits(text, spans, replace),
+    function(piece, start_index)
+      append(result, piece, is_inside(link_ranges, start_index))
     end
-  end
-  append(result, text:sub(next_index), is_inside(link_ranges, next_index))
+  )
   return table.concat(result.parts), table.concat(result.mask_parts)
 end
 

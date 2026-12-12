@@ -1,3 +1,4 @@
+local cursor_keys = require 'scaled_markdown.core.buffer.cursor_keys'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
@@ -5,7 +6,6 @@ local inline_picture_wrap =
   require 'scaled_markdown.core.image.inline_picture_wrap'
 local picture_block_cursor =
   require 'scaled_markdown.core.window.picture_block_cursor'
-local picture_keys = require 'scaled_markdown.core.image.picture_keys'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local picture_line_conceal =
   require 'scaled_markdown.core.window.picture_line_conceal'
@@ -32,7 +32,7 @@ function picture_lifecycle.commit(buf, batch)
   picture_scroll.keep_view(buf, view)
   image_file_watcher.sync()
   picture_line_conceal.update(buf)
-  picture_keys.update(buf)
+  cursor_keys.update(buf)
   picture_scroll.update(buf)
   render_diagnostics.commit(buf)
 end
@@ -48,7 +48,7 @@ end
 function picture_lifecycle.on_cursor_moved(buf)
   picture_block_cursor.on_cursor_moved(buf)
   picture_line_conceal.update(buf)
-  picture_keys.update(buf)
+  cursor_keys.update(buf)
   picture_scroll.on_cursor_moved(buf)
 end
 
@@ -63,7 +63,7 @@ function picture_lifecycle.release(buf)
     picture_line_conceal.release(win)
     picture_block_cursor.release(win)
   end
-  picture_keys.release(buf)
+  cursor_keys.release(buf)
   inline_picture_wrap.release(buf)
   picture_pan.release(buf)
   picture_zoom.release(buf)

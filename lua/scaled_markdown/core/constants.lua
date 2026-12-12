@@ -14,6 +14,7 @@ local NORMAL_HIGHLIGHT = 'Normal'
 ---@field VIEWPORT_MARGIN_LINES integer
 ---@field TEXT_ART_TIMEOUT_MS integer
 ---@field UNBOUNDED_TEXT_ART_WIDTH integer
+---@field AUTOLINK_DELIMITER_WIDTH integer
 
 ---@type CoreConstantsProps
 local CORE_CONSTANTS = {
@@ -30,6 +31,7 @@ local CORE_CONSTANTS = {
   VIEWPORT_MARGIN_LINES = 40,
   TEXT_ART_TIMEOUT_MS = 3000,
   UNBOUNDED_TEXT_ART_WIDTH = 4000,
+  AUTOLINK_DELIMITER_WIDTH = 1,
 }
 
 return CORE_CONSTANTS

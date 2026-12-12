@@ -1,12 +1,14 @@
 local STOP_SIGNAL = 'sigterm'
 local STOP_TIMEOUT_MS = 500
+local TIMEOUT_EXIT_CODE = 124
 
 ---@type vim.SystemCompleted
 local FAILED_PROCESS_RESULT =
   { code = -1, signal = 0, stdout = nil, stderr = nil }
 
 ---@class process_runner
-local process_runner = {}
+---@field TIMEOUT_EXIT_CODE integer
+local process_runner = { TIMEOUT_EXIT_CODE = TIMEOUT_EXIT_CODE }
 
 ---@type table<vim.SystemObj, true>
 local running_processes = {}

@@ -1,9 +1,9 @@
+local file_writer = require 'scaled_markdown.core.file.file_writer'
 local puppeteer_config = require 'scaled_markdown.core.diagram.puppeteer_config'
 
 local MERMAID_CONFIG_FORMAT = 'mermaid-%d.json'
 local PUPPETEER_CONFIG_FORMAT = 'puppeteer-%d.json'
 local UNWRITABLE_FORMAT = 'cannot write %s'
-local WRITE_MODE = 'wb'
 
 ---@class MermaidOptionsProps
 ---@field command string
@@ -18,11 +18,8 @@ local mermaid_work_files = {}
 ---@param content string
 ---@return string? message
 function mermaid_work_files.write(path, content)
-  local file = io.open(path, WRITE_MODE)
-  if not file then return UNWRITABLE_FORMAT:format(path) end
-  file:write(content)
-  file:close()
-  return nil
+  if file_writer.write(path, content) then return nil end
+  return UNWRITABLE_FORMAT:format(path)
 end
 
 ---@param options MermaidOptionsProps

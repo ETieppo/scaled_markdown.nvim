@@ -25,6 +25,15 @@ end
 
 ---@param node TSNode
 ---@param child_type string
+---@param source integer|string
+---@return string?
+function node_children.read_text_by_type(node, child_type, source)
+  local child = node_children.find_by_type(node, child_type)
+  return child and vim.treesitter.get_node_text(child, source) or nil
+end
+
+---@param node TSNode
+---@param child_type string
 ---@return TSNode[]
 function node_children.filter_by_type(node, child_type)
   ---@type TSNode[]

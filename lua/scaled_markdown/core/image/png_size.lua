@@ -1,4 +1,5 @@
-local READ_BINARY_MODE = 'rb'
+local file_reader = require 'scaled_markdown.core.file.file_reader'
+
 local SIGNATURE = '\137PNG\r\n\26\n'
 local HEADER_LENGTH = 24
 local WIDTH_OFFSET = 17
@@ -23,11 +24,7 @@ end
 ---@return integer? width
 ---@return integer? height
 function png_size.read(path)
-  local file = io.open(path, READ_BINARY_MODE)
-  if not file then return nil end
-  ---@type string
-  local header = file:read(HEADER_LENGTH) or ''
-  file:close()
+  local header = file_reader.read_prefix(path, HEADER_LENGTH) or ''
   if #header < HEADER_LENGTH or header:sub(1, #SIGNATURE) ~= SIGNATURE then
     return nil
   end

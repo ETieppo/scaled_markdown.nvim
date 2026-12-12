@@ -33,6 +33,7 @@ local DEFAULT_CONFIG = {
     smooth_scroll = true,
     keys = {
       play = '<CR>',
+      open = '<CR>',
       fullscreen = 'f',
       pan_left = 'h',
       pan_right = 'l',
@@ -44,6 +45,11 @@ local DEFAULT_CONFIG = {
     mermaid = {
       enabled = true,
       command = 'mmdc',
+    },
+  },
+  links = {
+    keys = {
+      follow = '<CR>',
     },
   },
   mods = {},

@@ -19,6 +19,7 @@
 
 ---@class ImageKeysProps
 ---@field play? string|false
+---@field open? string|false
 ---@field fullscreen? string|false
 ---@field pan_left? string|false
 ---@field pan_right? string|false
@@ -39,6 +40,12 @@
 ---@field command? string
 ---@field puppeteer_config? string
 
+---@class LinkKeysProps
+---@field follow? string|false
+
+---@class LinksProps
+---@field keys? LinkKeysProps
+
 ---@class ConfigProps
 ---@field enabled? boolean
 ---@field file_types? string[]
@@ -50,4 +57,5 @@
 ---@field terminal? TerminalProps
 ---@field images? ImagesProps
 ---@field diagrams? table<string, DiagramProps>
+---@field links? LinksProps
 ---@field mods? table<string, ModConfigProps>

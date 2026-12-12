@@ -3,12 +3,15 @@ local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local link_opener = require 'scaled_markdown.core.link.link_opener'
 local picture_fullscreen =
   require 'scaled_markdown.core.image.picture_fullscreen'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local picture_zoom = require 'scaled_markdown.core.image.picture_zoom'
+local window_cursor = require 'scaled_markdown.core.window.window_cursor'
 
 local PLAY_DESCRIPTION = 'Play or pause the picture'
+local OPEN_DESCRIPTION = 'Open the picture with the system viewer'
 local FULLSCREEN_DESCRIPTION = 'Show the picture full screen'
 local PAN_LEFT_DESCRIPTION = 'Show more of the picture on its left'
 local PAN_RIGHT_DESCRIPTION = 'Show more of the picture on its right'
@@ -60,8 +63,7 @@ end
 ---@param buf integer
 ---@return ImagePlacementProps?
 local function find_picture(buf)
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  local row, col = cursor[1] - 1, cursor[2]
+  local row, col = window_cursor.position(0)
   ---@type ImagePlacementProps?
   local first = nil
   for _, placement in ipairs(image_placement_registry.list_written_on(buf, row)) do
@@ -123,6 +125,12 @@ local function map_all(buf, abilities)
       PLAY_DESCRIPTION,
       function(placement) animation_player.toggle(placement.image_id) end
     )
+  else
+    map(buf, keymap, keys.open, OPEN_DESCRIPTION, function(placement)
+      link_opener.open_externally(
+        (placement.picture --[[@as PlacedPictureProps]]).source.path
+      )
+    end)
   end
   map(buf, keymap, keys.fullscreen, FULLSCREEN_DESCRIPTION, function(placement)
     picture_fullscreen.open(placement.picture --[[@as PlacedPictureProps]])
@@ -170,6 +178,10 @@ local function map_all(buf, abilities)
     keymap = keymap,
   }
 end
+
+---@param buf integer
+---@return boolean
+function picture_keys.has_picture(buf) return find_picture(buf) ~= nil end
 
 ---@param buf integer
 function picture_keys.release(buf)

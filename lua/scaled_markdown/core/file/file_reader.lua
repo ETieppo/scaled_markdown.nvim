@@ -5,14 +5,26 @@ local READ_ALL_FORMAT = '*a'
 local file_reader = {}
 
 ---@param path string
+---@param amount string|integer
 ---@return string?
-function file_reader.read(path)
+local function read_amount(path, amount)
   local file = io.open(path, READ_BINARY_MODE)
   if not file then return nil end
   ---@type string?
-  local content = file:read(READ_ALL_FORMAT)
+  local content = file:read(amount)
   file:close()
   return content
+end
+
+---@param path string
+---@return string?
+function file_reader.read(path) return read_amount(path, READ_ALL_FORMAT) end
+
+---@param path string
+---@param byte_count integer
+---@return string?
+function file_reader.read_prefix(path, byte_count)
+  return read_amount(path, byte_count)
 end
 
 ---@param directory string

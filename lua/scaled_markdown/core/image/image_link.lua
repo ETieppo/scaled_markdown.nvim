@@ -44,10 +44,11 @@ end
 ---@param source integer|string
 ---@return string?
 function image_link.read_source(image_node, source)
-  local destination_node =
-    node_children.find_by_type(image_node, LINK_DESTINATION_NODE_TYPE)
-  return destination_node
-    and vim.treesitter.get_node_text(destination_node, source)
+  return node_children.read_text_by_type(
+    image_node,
+    LINK_DESTINATION_NODE_TYPE,
+    source
+  )
 end
 
 ---@param node TSNode

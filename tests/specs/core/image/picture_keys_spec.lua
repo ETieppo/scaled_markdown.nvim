@@ -67,6 +67,12 @@ local function is_mapped(key)
   return vim.fn.maparg(key, 'n', false, true).buffer == 1
 end
 
+---@return boolean
+local function is_play_mapped()
+  return vim.fn.maparg('<CR>', 'n', false, true).desc
+    == 'Play or pause the picture'
+end
+
 spec.describe('picture_keys', function()
   spec.before_each(function() plugin_session.start { renderer = 'plain' } end)
 
@@ -160,7 +166,7 @@ spec.describe('picture_keys', function()
     local buf = open_picture(PICTURE)
     move_to(buf, PICTURE_ROW)
     expect.truthy(is_mapped 'f', 'full screen')
-    expect.falsy(is_mapped '<CR>', 'play')
+    expect.falsy(is_play_mapped(), 'play')
     picture_keys.release(buf)
   end)
 
@@ -173,10 +179,10 @@ spec.describe('picture_keys', function()
     )
     local buf = open_picture(VIDEO)
     move_to(buf, PICTURE_ROW)
-    expect.falsy(is_mapped '<CR>', 'before')
+    expect.falsy(is_play_mapped(), 'before')
     is_ready = true
     picture_keys.update(buf)
-    expect.truthy(is_mapped '<CR>', 'after')
+    expect.truthy(is_play_mapped(), 'after')
     picture_keys.release(buf)
   end)
 

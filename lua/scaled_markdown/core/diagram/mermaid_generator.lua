@@ -53,11 +53,10 @@ local function run_singles(jobs, files, message_by_key, on_done)
   local started_count = 0
   local running_count = 0
   local is_done = false
-  ---@type fun()
-  local start_more
 
   ---@param job GenerationJobProps
-  local function start(job)
+  ---@param on_finished fun()
+  local function start(job, on_finished)
     local input = vim.fn.fnamemodify(job.path, ROOT_MODIFIER)
       .. SINGLE_INPUT_EXTENSION
     local write_message = mermaid_work_files.write(input, job.text)
@@ -75,15 +74,15 @@ local function run_singles(jobs, files, message_by_key, on_done)
             mermaid_error.describe(files.command, result, TIMEOUT_MS)
         end
         running_count = running_count - 1
-        start_more()
+        on_finished()
       end
     )
   end
 
-  function start_more()
+  local function start_more()
     while running_count < SINGLE_CONCURRENCY and started_count < #jobs do
       started_count = started_count + 1
-      start(jobs[started_count])
+      start(jobs[started_count], start_more)
     end
     if is_done or running_count > 0 or started_count < #jobs then return end
     is_done = true

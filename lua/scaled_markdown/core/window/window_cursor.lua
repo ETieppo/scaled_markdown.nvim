@@ -2,8 +2,16 @@
 local window_cursor = {}
 
 ---@param win integer
+---@return integer row
+---@return integer col
+function window_cursor.position(win)
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  return cursor[1] - 1, cursor[2]
+end
+
+---@param win integer
 ---@return integer
-function window_cursor.row(win) return vim.api.nvim_win_get_cursor(win)[1] - 1 end
+function window_cursor.row(win) return (window_cursor.position(win)) end
 
 ---@param buf integer
 ---@return WindowCursorProps?

@@ -1,4 +1,5 @@
-local TIMEOUT_EXIT_CODE = 124
+local process_runner = require 'scaled_markdown.core.text_art.process_runner'
+
 local TIMEOUT_FORMAT = '%s took longer than %d s and was stopped'
 local EXIT_FORMAT = '%s exited with code %d'
 local ANSI_ESCAPE_PATTERN = '\27%[[%d;]*%a'
@@ -71,7 +72,7 @@ end
 ---@param timeout_ms integer
 ---@return string
 function mermaid_error.describe(command, result, timeout_ms)
-  if result.code == TIMEOUT_EXIT_CODE then
+  if result.code == process_runner.TIMEOUT_EXIT_CODE then
     return TIMEOUT_FORMAT:format(
       command,
       math.floor(timeout_ms / MILLISECONDS_PER_SECOND)

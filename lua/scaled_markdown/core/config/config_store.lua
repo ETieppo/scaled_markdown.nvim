@@ -53,6 +53,21 @@ local function is_key(value)
   return value == false or (type(value) == 'string' and value ~= '')
 end
 
+---@param name string
+---@param keys table<string, string|false>
+---@param default_keys table<string, string|false>
+local function validate_keys(name, keys, default_keys)
+  vim.validate(name, keys, 'table')
+  for key_name in pairs(default_keys) do
+    vim.validate(
+      name .. '.' .. key_name,
+      keys[key_name],
+      is_key,
+      'a key or false'
+    )
+  end
+end
+
 ---@param diagrams table<string, DiagramProps>
 local function validate_diagrams(diagrams)
   vim.validate('diagrams', diagrams, 'table')
@@ -105,16 +120,18 @@ local function validate_config(config)
     )
   )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
-  vim.validate('images.keys', config.images.keys, 'table')
-  for name in pairs(DEFAULT_CONFIG.images.keys) do
-    vim.validate(
-      'images.keys.' .. name,
-      config.images.keys[name],
-      is_key,
-      'a key or false'
-    )
-  end
+  validate_keys(
+    'images.keys',
+    config.images.keys --[[@as table<string, string|false>]],
+    DEFAULT_CONFIG.images.keys --[[@as table<string, string|false>]]
+  )
   validate_diagrams(config.diagrams --[[@as table<string, DiagramProps>]])
+  vim.validate('links', config.links, 'table')
+  validate_keys(
+    'links.keys',
+    config.links.keys --[[@as table<string, string|false>]],
+    DEFAULT_CONFIG.links.keys --[[@as table<string, string|false>]]
+  )
   vim.validate('mods', config.mods, 'table')
   vim.validate(
     'terminal.graphics_protocol',

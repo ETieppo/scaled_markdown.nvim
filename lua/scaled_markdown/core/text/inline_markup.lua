@@ -1,13 +1,15 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local node_children = require 'scaled_markdown.core.parser.node_children'
+local text_edits = require 'scaled_markdown.core.text.text_edits'
 
 local DELIMITER_CAPTURE = 'delimiter'
 local LINK_CAPTURE = 'link'
 local AUTOLINK_CAPTURE = 'autolink'
 local ESCAPE_CAPTURE = 'escape'
 local LINK_TEXT_NODE_TYPE = 'link_text'
-local AUTOLINK_DELIMITER_WIDTH = 1
+local AUTOLINK_DELIMITER_WIDTH = CORE_CONSTANTS.AUTOLINK_DELIMITER_WIDTH
 local ESCAPE_WIDTH = 1
 local MARKUP_CHARACTERS_PATTERN = '[*_~`%[<\\]'
 local MARKUP_QUERY = ([[
@@ -118,6 +120,34 @@ function inline_markup.link_text_ranges(text)
     end
   end
   return ranges
+end
+
+---@param text string
+---@return TextEditProps[]
+function inline_markup.removal_edits(text)
+  ---@type TextEditProps[]
+  local edits = {}
+  for _, range in ipairs(inline_markup.syntax_ranges(text)) do
+    edits[#edits + 1] = {
+      start_index = range.start_index,
+      end_index = range.end_index,
+      replacement = '',
+    }
+  end
+  return edits
+end
+
+---@param text string
+---@return string
+function inline_markup.strip(text)
+  ---@type string[]
+  local parts = {}
+  text_edits.apply(
+    text,
+    inline_markup.removal_edits(text),
+    function(piece) parts[#parts + 1] = piece end
+  )
+  return table.concat(parts)
 end
 
 return inline_markup

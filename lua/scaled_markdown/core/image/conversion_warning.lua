@@ -1,10 +1,10 @@
 local plugin_notifier =
   require 'scaled_markdown.core.notification.plugin_notifier'
+local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local MESSAGE_FORMAT = '%s %s: %s'
 local TIMED_OUT_FORMAT = '%s timed out'
 local EXIT_CODE_FORMAT = '%s exited with code %d'
-local TIMEOUT_EXIT_CODE = 124
 local MAGICK_ERROR_LOCATION_PATTERN = '%s+@%s+%S+$'
 
 ---@class conversion_warning
@@ -26,7 +26,7 @@ function conversion_warning.describe(command, result)
     return (last_line:gsub(MAGICK_ERROR_LOCATION_PATTERN, ''))
   end
   local program = vim.fs.basename(command[1] or '')
-  if result.code == TIMEOUT_EXIT_CODE then
+  if result.code == process_runner.TIMEOUT_EXIT_CODE then
     return TIMED_OUT_FORMAT:format(program)
   end
   return EXIT_CODE_FORMAT:format(program, result.code)
