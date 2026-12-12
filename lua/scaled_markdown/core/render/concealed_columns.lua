@@ -1,4 +1,5 @@
 local buffer_line = require 'scaled_markdown.core.buffer.buffer_line'
+local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local ALL_NAMESPACES = -1
@@ -40,7 +41,7 @@ local function add_extmarks(ranges, buf, row, line_length)
       ranges[#ranges + 1] = {
         start_col = extmark[2] < row and 0 or extmark[3],
         end_col = details.end_row == row and details.end_col or line_length,
-        replacement = details.conceal,
+        replacement = concealed_range.replacement_text(details.conceal),
       }
     end
   end
@@ -70,7 +71,7 @@ local function add_highlights(ranges, buf, row, line_length)
         ranges[#ranges + 1] = {
           start_col = start_row < row and 0 or start_col,
           end_col = end_row > row and line_length or end_col,
-          replacement = replacement,
+          replacement = concealed_range.replacement_text(replacement),
         }
       end
     end

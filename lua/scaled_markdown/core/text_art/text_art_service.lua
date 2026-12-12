@@ -187,7 +187,15 @@ function text_art_service.request(text, style_by_renderer, width)
   local preferred_renderer = config_store.get().renderer --[[@as RendererEnum]]
   for _, renderer in ipairs(resolve_renderer_order(preferred_renderer)) do
     local style_props = style_by_renderer[renderer]
-    if style_props and RENDERER_BY_ENUM[renderer].is_available() then
+    local renderer_props = RENDERER_BY_ENUM[renderer]
+    if
+      style_props
+      and renderer_props.is_pending
+      and renderer_props.is_pending()
+    then
+      return PENDING_RESULT
+    end
+    if style_props and renderer_props.is_available() then
       local art_lines =
         request_with_renderer(renderer, style_props, width, text)
       if type(art_lines) == 'table' then return art_lines end

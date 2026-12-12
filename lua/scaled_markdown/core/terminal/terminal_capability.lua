@@ -215,6 +215,16 @@ function terminal_capability.protocol()
 end
 
 ---@return boolean
+function terminal_capability.is_detecting()
+  if read_configured_protocol() ~= GRAPHICS_PROTOCOL_ENUM.AUTO then
+    return false
+  end
+  return vim.o.termguicolors
+    and terminal_query.is_awaiting_answer()
+    and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.NONE
+end
+
+---@return boolean
 function terminal_capability.shows_jpeg()
   local capability = terminal_capability.detect()
   return read_configured_protocol() == GRAPHICS_PROTOCOL_ENUM.AUTO

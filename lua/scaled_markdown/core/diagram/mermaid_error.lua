@@ -1,3 +1,4 @@
+local process_output = require 'scaled_markdown.core.process.process_output'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local TIMEOUT_FORMAT = '%s took longer than %d s and was stopped'
@@ -55,18 +56,6 @@ function mermaid_error.extract(stderr)
   return message ~= '' and message or nil
 end
 
----@param stderr string
----@return string?
-local function last_line(stderr)
-  local lines = vim.tbl_filter(
-    ---@param line string
-    ---@return boolean
-    function(line) return vim.trim(line) ~= '' and not is_stack_line(line) end,
-    split_lines(stderr)
-  )
-  return lines[#lines] and vim.trim(lines[#lines]) or nil
-end
-
 ---@param command string
 ---@param result vim.SystemCompleted
 ---@param timeout_ms integer
@@ -80,7 +69,10 @@ function mermaid_error.describe(command, result, timeout_ms)
   end
   local stderr = result.stderr or ''
   return mermaid_error.extract(stderr)
-    or last_line(stderr)
+    or process_output.last_line(
+      (stderr:gsub(ANSI_ESCAPE_PATTERN, '')),
+      is_stack_line
+    )
     or EXIT_FORMAT:format(command, result.code)
 end
 

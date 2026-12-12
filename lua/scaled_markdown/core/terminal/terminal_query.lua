@@ -17,6 +17,7 @@ local SIXEL_ATTRIBUTE = '4'
 local ATTRIBUTE_SEPARATOR = ';'
 local AUGROUP_NAME = CORE_CONSTANTS.AUGROUP_NAME .. 'TerminalQuery'
 local TERM_RESPONSE_EVENT = 'TermResponse'
+local ANSWER_TIMEOUT_MS = 1000
 
 ---@class terminal_query
 local terminal_query = { PRIMARY_ATTRIBUTES_QUERY = PRIMARY_ATTRIBUTES_QUERY }
@@ -25,6 +26,7 @@ local terminal_query = { PRIMARY_ATTRIBUTES_QUERY = PRIMARY_ATTRIBUTES_QUERY }
 local identity = {}
 ---@type (fun())?
 local change_listener = nil
+local is_awaiting_answer = false
 
 ---@param attributes string
 ---@return boolean
@@ -95,6 +97,7 @@ function terminal_query.handle_response(sequence)
   end
   local attributes = sequence:match(PRIMARY_ATTRIBUTES_PATTERN)
   if attributes then
+    is_awaiting_answer = false
     local has_sixel = contains_sixel_attribute(attributes)
     if identity.has_sixel == has_sixel then return false end
     identity.has_sixel = has_sixel
@@ -126,6 +129,15 @@ function terminal_query.on_attributes_answer(on_answer, group)
   })
 end
 
+---@return boolean
+function terminal_query.is_awaiting_answer() return is_awaiting_answer end
+
+local function stop_awaiting_answer()
+  if not is_awaiting_answer then return end
+  is_awaiting_answer = false
+  if change_listener then change_listener() end
+end
+
 ---@return TerminalIdentityProps
 function terminal_query.identity() return vim.deepcopy(identity) end
 
@@ -146,14 +158,19 @@ function terminal_query.start(on_change)
       end
     end,
   })
-  if #vim.api.nvim_list_uis() > 0 then
-    pcall(
-      vim.api.nvim_ui_send,
-      VERSION_QUERY .. BACKGROUND_QUERY .. PRIMARY_ATTRIBUTES_QUERY
-    )
+  if #vim.api.nvim_list_uis() == 0 then return end
+  is_awaiting_answer = pcall(
+    vim.api.nvim_ui_send,
+    VERSION_QUERY .. BACKGROUND_QUERY .. PRIMARY_ATTRIBUTES_QUERY
+  )
+  if is_awaiting_answer then
+    vim.defer_fn(stop_awaiting_answer, ANSWER_TIMEOUT_MS)
   end
 end
 
-function terminal_query.reset() identity = {} end
+function terminal_query.reset()
+  identity = {}
+  is_awaiting_answer = false
+end
 
 return terminal_query
