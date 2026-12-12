@@ -12,7 +12,7 @@ local INLINE_CODE_MOD = {
   language = LANGUAGE_ENUM.MARKDOWN_INLINE,
   query = INLINE_CODE_QUERY,
   default_config = DEFAULT_INLINE_CODE_CONFIG,
-  highlights = inline_code_highlight.DEFINITIONS,
+  highlights = inline_code_highlight.build_definitions,
   render = inline_code_render.render,
 }
 
