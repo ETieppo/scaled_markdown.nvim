@@ -3,15 +3,15 @@ local VIRTUAL_TEXT_POSITION_ENUM =
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local node_width = require 'scaled_markdown.core.render.node_width'
 
----@alias ThematicBreakContextProps RenderContextProps<ThematicBreakConfigProps>
+---@alias ThematicBreakContextDto RenderContextDto<ThematicBreakConfigProps>
 
 ---@class thematic_break_render
 local thematic_break_render = {}
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function thematic_break_render.render(capture_dto, mod_context_dto)
-  ---@type ThematicBreakContextProps
+  ---@type ThematicBreakContextDto
   local context_dto = mod_context_dto
   local width =
     node_width.resolve(context_dto.text_area_width, context_dto.mod_config)

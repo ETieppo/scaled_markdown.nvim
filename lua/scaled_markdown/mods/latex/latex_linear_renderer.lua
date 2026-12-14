@@ -1,5 +1,5 @@
 local LATEX_NODE_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_node_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_node_kind_enum'
 local latex_script_formatter =
   require 'scaled_markdown.mods.latex.latex_script_formatter'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -43,8 +43,6 @@ local COMPOUND_MARKERS = {
 ---@class latex_linear_renderer
 local latex_linear_renderer = {}
 
-local render_node
-
 ---@param text string
 ---@return string
 local function group_when_compound(text)
@@ -68,7 +66,7 @@ end
 ---@param marker string
 ---@return string
 local function render_script_part(node, to_script, marker)
-  local text = render_node(node)
+  local text = latex_linear_renderer.render(node)
   return to_script(text) or marker .. group_when_multiple_characters(text)
 end
 
@@ -96,14 +94,14 @@ local function render_script(node)
       subscript_part
     )
   end
-  return render_node(node.base) .. table.concat(parts)
+  return latex_linear_renderer.render(node.base) .. table.concat(parts)
 end
 
 ---@param node LatexNodeProps
 ---@return string
 local function render_fraction(node)
-  local numerator = render_node(node.numerator)
-  local denominator = render_node(node.denominator)
+  local numerator = latex_linear_renderer.render(node.numerator)
+  local denominator = latex_linear_renderer.render(node.denominator)
   local superscript_numerator = latex_script_formatter.to_superscript(numerator)
   local subscript_denominator = latex_script_formatter.to_subscript(denominator)
   if superscript_numerator and subscript_denominator then
@@ -118,7 +116,7 @@ end
 ---@return string
 function latex_linear_renderer.root_symbol(index_node)
   if not index_node then return DEFAULT_ROOT_SYMBOL end
-  local index = render_node(index_node)
+  local index = latex_linear_renderer.render(index_node)
   return ROOT_SYMBOLS_BY_INDEX[index]
     or (latex_script_formatter.to_superscript(index) or '')
       .. DEFAULT_ROOT_SYMBOL
@@ -132,7 +130,9 @@ local function render_root(node)
   ---@type string[]
   local overlined_characters = {}
   for _, character in
-    ipairs(utf8_text.split_characters(render_node(node.radicand)))
+    ipairs(
+      utf8_text.split_characters(latex_linear_renderer.render(node.radicand))
+    )
   do
     overlined_characters[#overlined_characters + 1] = character
       .. ROOT_OVERLINE_MARK
@@ -164,7 +164,7 @@ local function render_table(node)
     ---@type string[]
     local cell_texts = {}
     for _, cell in ipairs(cells) do
-      cell_texts[#cell_texts + 1] = render_node(cell)
+      cell_texts[#cell_texts + 1] = latex_linear_renderer.render(cell)
     end
     row_texts[#row_texts + 1] =
       utf8_text.trim(table.concat(cell_texts, CELL_SEPARATOR))
@@ -180,14 +180,14 @@ local function render_children(children)
   ---@type string[]
   local parts = {}
   for _, child in ipairs(children) do
-    parts[#parts + 1] = render_node(child)
+    parts[#parts + 1] = latex_linear_renderer.render(child)
   end
   return table.concat(parts)
 end
 
 ---@param node LatexNodeProps
 ---@return string
-render_node = function(node)
+function latex_linear_renderer.render(node)
   local kind = node.kind
   if
     kind == LATEX_NODE_KIND_ENUM.TEXT
@@ -202,25 +202,23 @@ render_node = function(node)
   if kind == LATEX_NODE_KIND_ENUM.FRACTION then return render_fraction(node) end
   if kind == LATEX_NODE_KIND_ENUM.BINOMIAL then
     return BINOMIAL_FORMAT:format(
-      render_node(node.numerator),
-      render_node(node.denominator)
+      latex_linear_renderer.render(node.numerator),
+      latex_linear_renderer.render(node.denominator)
     )
   end
   if kind == LATEX_NODE_KIND_ENUM.ROOT then return render_root(node) end
   if kind == LATEX_NODE_KIND_ENUM.ACCENT then
     return latex_linear_renderer.apply_accent(
-      render_node(node.body),
+      latex_linear_renderer.render(node.body),
       node.accent_mark
     )
   end
   if kind == LATEX_NODE_KIND_ENUM.DELIMITED then
-    return node.left_delimiter .. render_node(node.body) .. node.right_delimiter
+    return node.left_delimiter
+      .. latex_linear_renderer.render(node.body)
+      .. node.right_delimiter
   end
   return render_table(node)
 end
-
----@param node LatexNodeProps
----@return string
-function latex_linear_renderer.render(node) return render_node(node) end
 
 return latex_linear_renderer

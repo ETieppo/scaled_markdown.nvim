@@ -23,13 +23,13 @@ local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
----@alias HeadingContextProps RenderContextProps<HeadingConfigProps>
+---@alias HeadingContextDto RenderContextDto<HeadingConfigProps>
 
 ---@class heading_render
 local heading_render = {}
 
----@param heading_dto HeadingProps
----@param context_dto HeadingContextProps
+---@param heading_dto HeadingDto
+---@param context_dto HeadingContextDto
 local function hide_setext_underline(heading_dto, context_dto)
   if heading_dto.underline_row then
     concealed_range.hide_line(context_dto.writer, heading_dto.underline_row)
@@ -60,9 +60,9 @@ local function build_art_line_chunks(icon_chunks, art_chunks, start_col)
   return vim.list_extend(chunks, art_chunks)
 end
 
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param style_props HeadProps
----@param context_dto HeadingContextProps
+---@param context_dto HeadingContextDto
 ---@param content_width integer
 ---@return integer
 local function center_offset(
@@ -95,10 +95,10 @@ local function append_padding(chunks, covered_width, target_width)
   return chunks
 end
 
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param text_art_dto TextArtProps
 ---@param head_props HeadProps
----@param context_dto HeadingContextProps
+---@param context_dto HeadingContextDto
 local function render_text_art(
   heading_dto,
   text_art_dto,
@@ -158,9 +158,9 @@ local function render_text_art(
   end
 end
 
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param head_props HeadProps
----@param context_dto HeadingContextProps
+---@param context_dto HeadingContextDto
 local function render_single_line_text(heading_dto, head_props, context_dto)
   local plain_props = renderer_style.plain(head_props)
   if not config_toggle.is_enabled(plain_props) then return end
@@ -189,8 +189,8 @@ local function render_single_line_text(heading_dto, head_props, context_dto)
   hide_setext_underline(heading_dto, context_dto)
 end
 
----@param heading_dto HeadingProps
----@param context_dto HeadingContextProps
+---@param heading_dto HeadingDto
+---@param context_dto HeadingContextDto
 ---@return TextArtProps?
 local function recall_revealed_art(heading_dto, context_dto)
   if not context_dto.writer.is_revealed(heading_dto.row) then return nil end
@@ -198,10 +198,10 @@ local function recall_revealed_art(heading_dto, context_dto)
   return art_store.recall(context_dto.buf, heading_dto.row)
 end
 
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param head_props HeadProps
 ---@param available_width integer
----@param context_dto HeadingContextProps
+---@param context_dto HeadingContextDto
 ---@return TextArtProps?
 local function request_art(
   heading_dto,
@@ -226,10 +226,10 @@ local function request_art(
   )
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function heading_render.render(capture_dto, mod_context_dto)
-  ---@type HeadingContextProps
+  ---@type HeadingContextDto
   local context_dto = mod_context_dto
   local heading_dto = dto_builder.build(capture_dto, context_dto.buf)
   if not heading_dto or heading_dto.text == '' then return end

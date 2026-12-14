@@ -26,7 +26,7 @@ local function by_start(first, second)
 end
 
 ---@param registered_mods RegisteredModProps[]
----@param build_mod_context fun(mod_config: ModConfigProps): RenderContextProps<ModConfigProps>
+---@param build_mod_context fun(mod_config: ModConfigProps): RenderContextDto<ModConfigProps>
 ---@return fun(text: string): InlineSpanProps[]
 function inline_span_reader.new(registered_mods, build_mod_context)
   return function(text)

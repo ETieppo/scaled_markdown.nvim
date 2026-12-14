@@ -6,7 +6,7 @@ local spec = require 'harness.spec'
 
 local FAKE_MOD_NAME = 'fake_fence_mod'
 local DISABLED_MOD_NAME = 'heading'
----@type FencedBlockProps
+---@type FencedBlockDto
 local FENCED_BLOCK = {
   language = 'math',
   first_row = 0,
@@ -18,7 +18,7 @@ local FENCED_BLOCK = {
   read_text = function() return 'x^2' end,
 }
 
----@param render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean
+---@param render_fenced_block? fun(fenced_block_dto: FencedBlockDto, context_dto: RenderContextDto<ModConfigProps>): boolean
 ---@param name? string
 ---@return RegisteredModProps
 local function fake_mod(render_fenced_block, name)
@@ -36,7 +36,7 @@ local function fake_mod(render_fenced_block, name)
 end
 
 ---@param registered_mods RegisteredModProps[]
----@return fun(fenced_block_dto: FencedBlockProps): boolean
+---@return fun(fenced_block_dto: FencedBlockDto): boolean
 local function build_renderer(registered_mods)
   return fenced_block_renderer.new(
     registered_mods,

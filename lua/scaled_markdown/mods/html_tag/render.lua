@@ -10,7 +10,7 @@ local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
 local HTML_TAG_QUERY = '(html_tag) @html_tag'
 local CODE_SPAN_QUERY = '(code_span) @code_span'
 
----@alias HtmlTagContextProps RenderContextProps<HtmlTagConfigProps>
+---@alias HtmlTagContextDto RenderContextDto<HtmlTagConfigProps>
 
 ---@class html_tag_render
 local html_tag_render = {}
@@ -139,10 +139,10 @@ local function recover_openings(node, buf, tags)
   table.sort(tags, starts_before)
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function html_tag_render.render(capture_dto, mod_context_dto)
-  ---@type HtmlTagContextProps
+  ---@type HtmlTagContextDto
   local context_dto = mod_context_dto
   local tags = collect_tags(capture_dto.node, context_dto.buf)
   if #tags == 0 then return end

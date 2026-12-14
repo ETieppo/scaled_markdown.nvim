@@ -28,6 +28,9 @@ local FORMAT_PRIORITY = {
 ---@class font_character_map
 local font_character_map = {}
 
+---@type table<integer, fun(data: string, offset: integer, codepoint: integer): integer>
+local LOOKUP_BY_FORMAT = {}
+
 ---@param data string
 ---@param offset integer
 ---@param codepoint integer
@@ -116,13 +119,10 @@ local function lookup_segmented_coverage(data, offset, codepoint)
   return MISSING_GLYPH_INDEX
 end
 
----@type table<integer, fun(data: string, offset: integer, codepoint: integer): integer>
-local LOOKUP_BY_FORMAT = {
-  [BYTE_ENCODING_FORMAT] = lookup_byte_encoding,
-  [SEGMENT_MAPPING_FORMAT] = lookup_segment_mapping,
-  [TRIMMED_TABLE_FORMAT] = lookup_trimmed_table,
-  [SEGMENTED_COVERAGE_FORMAT] = lookup_segmented_coverage,
-}
+LOOKUP_BY_FORMAT[BYTE_ENCODING_FORMAT] = lookup_byte_encoding
+LOOKUP_BY_FORMAT[SEGMENT_MAPPING_FORMAT] = lookup_segment_mapping
+LOOKUP_BY_FORMAT[TRIMMED_TABLE_FORMAT] = lookup_trimmed_table
+LOOKUP_BY_FORMAT[SEGMENTED_COVERAGE_FORMAT] = lookup_segmented_coverage
 
 ---@param platform_id integer
 ---@param format integer

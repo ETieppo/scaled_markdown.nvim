@@ -4,8 +4,8 @@ local config_store = require 'scaled_markdown.core.config.config_store'
 local fenced_block_renderer = {}
 
 ---@param registered_mods RegisteredModProps[]
----@param build_mod_context fun(mod_config: ModConfigProps): RenderContextProps<ModConfigProps>
----@return fun(fenced_block_dto: FencedBlockProps): boolean
+---@param build_mod_context fun(mod_config: ModConfigProps): RenderContextDto<ModConfigProps>
+---@return fun(fenced_block_dto: FencedBlockDto): boolean
 function fenced_block_renderer.new(registered_mods, build_mod_context)
   return function(fenced_block_dto)
     for _, registered_mod in ipairs(registered_mods) do

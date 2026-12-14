@@ -31,7 +31,7 @@ local TAB_WIDTH = 8
 ---@param lines string[]
 ---@param revealed_rows? table<integer, boolean>
 ---@param edited_rows? table<integer, boolean>
----@return RenderContextProps<ModConfigProps>
+---@return RenderContextDto<ModConfigProps>
 local function build_context(lines, revealed_rows, edited_rows)
   local buf = buffer_factory.from_lines(lines)
   local writer = extmark_writer.new(
@@ -48,7 +48,7 @@ local function build_context(lines, revealed_rows, edited_rows)
   return context_dto
 end
 
----@param context_dto RenderContextProps<ModConfigProps>
+---@param context_dto RenderContextDto<ModConfigProps>
 ---@return boolean
 local function render(context_dto)
   return image_block.render(context_dto, {

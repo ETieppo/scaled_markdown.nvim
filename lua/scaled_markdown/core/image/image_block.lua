@@ -26,7 +26,7 @@ local virtual_text_chunks =
 ---@class image_block
 local image_block = {}
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param area SharedTextAreaProps
 ---@param line string
 ---@return boolean
@@ -42,7 +42,7 @@ end
 ---@field max_columns integer
 ---@field max_rows integer
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param row integer
 ---@param start_col integer
 ---@return ImageBlockLimitsProps
@@ -60,7 +60,7 @@ function image_block.limits(context_dto, row, start_col)
   }
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block ImageBlockProps
 ---@return boolean
 function image_block.render(context_dto, block)

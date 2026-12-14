@@ -9,18 +9,21 @@ local DEFAULT_BACKGROUND_BLEND_RATIO = 0.15
 ---@class InlineCodeHighlightGroupsProps
 ---@field CODE_SPAN string
 
----@class InlineCodeHighlightProps
----@field GROUPS InlineCodeHighlightGroupsProps
----@field build_definitions fun(mod_config: InlineCodeConfigProps): HighlightDefinitionsProps
-
 ---@type InlineCodeHighlightGroupsProps
 local INLINE_CODE_HIGHLIGHT_GROUPS = {
   CODE_SPAN = 'ScaledMarkdownInlineCode',
 }
 
+---@class InlineCodeHighlightProps
+---@field GROUPS InlineCodeHighlightGroupsProps
+---@field build_definitions fun(mod_config: InlineCodeConfigProps): HighlightDefinitionsProps
+local INLINE_CODE_HIGHLIGHT = {
+  GROUPS = INLINE_CODE_HIGHLIGHT_GROUPS,
+}
+
 ---@param mod_config InlineCodeConfigProps
 ---@return HighlightDefinitionsProps
-local function build_definitions(mod_config)
+function INLINE_CODE_HIGHLIGHT.build_definitions(mod_config)
   local code_span_source =
     vim.api.nvim_get_hl(0, { name = CODE_SPAN_SOURCE_HIGHLIGHT, link = false }) --[[@as vim.api.keyset.highlight]]
   ---@type HighlightDefinitionsProps
@@ -41,11 +44,5 @@ local function build_definitions(mod_config)
   )
   return definitions
 end
-
----@type InlineCodeHighlightProps
-local INLINE_CODE_HIGHLIGHT = {
-  GROUPS = INLINE_CODE_HIGHLIGHT_GROUPS,
-  build_definitions = build_definitions,
-}
 
 return INLINE_CODE_HIGHLIGHT

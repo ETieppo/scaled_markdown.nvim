@@ -11,7 +11,7 @@ local function indent_width(line, left_col)
   return #line:sub(1, left_col):match(INDENT_PATTERN)
 end
 
----@param code_block_dto CodeBlockProps
+---@param code_block_dto CodeBlockDto
 ---@param line_at fun(row: integer): string
 ---@return string
 local function read_text(code_block_dto, line_at)
@@ -25,9 +25,9 @@ local function read_text(code_block_dto, line_at)
   return table.concat(lines, LINE_SEPARATOR)
 end
 
----@param code_block_dto CodeBlockProps
+---@param code_block_dto CodeBlockDto
 ---@param line_at fun(row: integer): string
----@return FencedBlockProps?
+---@return FencedBlockDto?
 function fenced_block_dto_builder.build(code_block_dto, line_at)
   local first_row = code_block_dto.opening_fence_row
   local last_row = code_block_dto.closing_fence_row

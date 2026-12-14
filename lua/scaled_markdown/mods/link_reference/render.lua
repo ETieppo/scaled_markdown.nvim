@@ -15,15 +15,15 @@ local HIGHLIGHT_GROUP_BY_NODE_TYPE = {
   link_title = link_reference_highlight.GROUPS.TITLE,
 }
 
----@alias LinkReferenceContextProps RenderContextProps<LinkReferenceConfigProps>
+---@alias LinkReferenceContextDto RenderContextDto<LinkReferenceConfigProps>
 
 ---@class link_reference_render
 local link_reference_render = {}
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function link_reference_render.render(capture_dto, mod_context_dto)
-  ---@type LinkReferenceContextProps
+  ---@type LinkReferenceContextDto
   local context_dto = mod_context_dto
   local writer = context_dto.writer
   inline_virtual_text.add(

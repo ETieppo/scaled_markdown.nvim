@@ -1,7 +1,7 @@
 local LATEX_FUNCTION_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_function_symbols'
 local LATEX_SYMBOL_CLASS_ENUM =
-  require 'scaled_markdown.mods.latex.latex_symbol_class_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_symbol_class_enum'
 local LATEX_SYMBOL_CLASSES =
   require 'scaled_markdown.mods.latex.latex_symbol_classes'
 local latex_highlight = require 'scaled_markdown.mods.latex.highlight'

@@ -3,7 +3,7 @@ local picture_request = require 'scaled_markdown.core.image.picture_request'
 local picture_slices = require 'scaled_markdown.core.image.picture_slices'
 
 ---@class PicturePlaceProps
----@field context_dto RenderContextProps<MaxWidthProps>
+---@field context_dto RenderContextDto<MaxWidthProps>
 ---@field block PictureBlockProps
 ---@field start_col integer
 ---@field anchor_row integer

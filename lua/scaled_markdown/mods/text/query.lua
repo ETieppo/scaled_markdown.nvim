@@ -1,4 +1,4 @@
-local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.text_capture_enum'
+local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.enums.capture_enum'
 
 local TEXT_QUERY = ([[
 (emphasis) @%s

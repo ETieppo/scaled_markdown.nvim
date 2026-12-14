@@ -17,11 +17,6 @@
 
 ---@alias TablePictureLoaderProps fun(cell_text: string): picture: TableCellPictureProps?, is_hidden: boolean?
 
----@class TableCellProps
+---@class TableCellHighlightsProps
 ---@field text string
----@field segments TableCellSegmentProps[]
----@field picture? TableCellPictureProps
----@field inline_pictures? TableInlinePictureProps[]
----@field text_only? TableCellProps
----@field start_col? integer
----@field end_col? integer
+---@field code string

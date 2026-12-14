@@ -41,12 +41,6 @@ local DEFAULT_CONFIG = {
       zoom_out = '-',
     },
   },
-  diagrams = {
-    mermaid = {
-      enabled = true,
-      command = 'mmdc',
-    },
-  },
   links = {
     keys = {
       follow = '<CR>',

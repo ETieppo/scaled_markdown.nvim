@@ -45,7 +45,7 @@ local function join_segments(segments)
 end
 
 ---@param source_text string
----@return TableCellProps
+---@return TableCellDto
 function table_cell_parser.parse(source_text)
   ---@type TableCellSegmentProps[]
   local segments = {}

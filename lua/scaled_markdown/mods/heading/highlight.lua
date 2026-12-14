@@ -14,19 +14,22 @@ local LINK_SOURCE_HIGHLIGHTS = {
 ---@field MUTED string
 ---@field LINK string
 
----@class HeadingHighlightProps
----@field GROUPS HeadingHighlightGroupsProps
----@field build_definitions fun(): HighlightDefinitionsProps
----@field link_color fun(): string?
-
 ---@type HeadingHighlightGroupsProps
 local HEADING_HIGHLIGHT_GROUPS = {
   MUTED = 'ScaledMarkdownHeadingMuted',
   LINK = 'ScaledMarkdownHeadingLink',
 }
 
+---@class HeadingHighlightProps
+---@field GROUPS HeadingHighlightGroupsProps
+---@field build_definitions fun(): HighlightDefinitionsProps
+---@field link_color fun(): string?
+local HEADING_HIGHLIGHT = {
+  GROUPS = HEADING_HIGHLIGHT_GROUPS,
+}
+
 ---@return HighlightDefinitionsProps
-local function build_definitions()
+function HEADING_HIGHLIGHT.build_definitions()
   local muted_source =
     vim.api.nvim_get_hl(0, { name = MUTED_SOURCE_HIGHLIGHT, link = false })
   return {
@@ -39,17 +42,10 @@ local function build_definitions()
 end
 
 ---@return string?
-local function link_color()
+function HEADING_HIGHLIGHT.link_color()
   return theme_color_resolver.resolve_foreground {
     HEADING_HIGHLIGHT_GROUPS.LINK,
   }
 end
-
----@type HeadingHighlightProps
-local HEADING_HIGHLIGHT = {
-  GROUPS = HEADING_HIGHLIGHT_GROUPS,
-  build_definitions = build_definitions,
-  link_color = link_color,
-}
 
 return HEADING_HIGHLIGHT

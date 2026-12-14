@@ -5,7 +5,7 @@ local spec = require 'harness.spec'
 
 ---@param lines string[]
 ---@param code_block_dto table<string, any>
----@return FencedBlockProps?
+---@return FencedBlockDto?
 local function build(lines, code_block_dto)
   return fenced_block_dto_builder.build(
     vim.tbl_extend('force', {
@@ -71,14 +71,14 @@ spec.describe('fenced_block_dto_builder', function()
       last_content_row = 0,
       closing_fence_row = 1,
     }
-    ---@type table<string, FencedBlockProps?>
+    ---@type table<string, FencedBlockDto?>
     local blocks_by_case = {
       ['no closing fence'] = fenced_block_dto_builder.build(
-        open_block --[[@as CodeBlockProps]],
+        open_block --[[@as CodeBlockDto]],
         line_at
       ),
       ['no opening fence'] = fenced_block_dto_builder.build(
-        unopened_block --[[@as CodeBlockProps]],
+        unopened_block --[[@as CodeBlockDto]],
         line_at
       ),
       ['nothing inside'] = build({ '```math', '```' }, {}),

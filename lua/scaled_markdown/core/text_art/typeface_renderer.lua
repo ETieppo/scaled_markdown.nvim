@@ -93,15 +93,6 @@ end
 ---@return boolean
 function typeface_renderer.is_available() return font_resolver.is_available() end
 
----@param text string
----@param style_props TextArtStyleProps
----@param width integer
----@param on_done fun(art: TextArtProps?)
-function typeface_renderer.render_async(text, style_props, width, on_done)
-  text_art_job_queue.enqueue(
-    function() return render(text, style_props, width) end,
-    on_done
-  )
-end
+typeface_renderer.render_async = text_art_job_queue.async_renderer(render)
 
 return typeface_renderer

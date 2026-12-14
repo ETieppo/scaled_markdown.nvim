@@ -5,7 +5,7 @@ local INLINE_CODE_QUERY = require 'scaled_markdown.mods.inline_code.query'
 local inline_code_highlight =
   require 'scaled_markdown.mods.inline_code.highlight'
 local inline_code_inline_spans =
-  require 'scaled_markdown.mods.inline_code.inline_code_inline_spans'
+  require 'scaled_markdown.mods.inline_code.inline_spans'
 local inline_code_render = require 'scaled_markdown.mods.inline_code.render'
 
 ---@type ModProps

@@ -3,11 +3,16 @@ local language_config =
   require 'scaled_markdown.mods.code_block.language_config'
 
 local UNKNOWN_LANGUAGE_ICON = '\u{F121} '
+local DIAGRAM_COMMAND = 'mmdc'
 
 ---@type CodeBlockConfigProps
 local DEFAULT_CODE_BLOCK_CONFIG = {
   min_width = 40,
   horizontal_padding = 1,
+  diagram = {
+    enabled = true,
+    command = DIAGRAM_COMMAND,
+  },
   languages = vim.tbl_extend(
     'force',
     vim.tbl_map(

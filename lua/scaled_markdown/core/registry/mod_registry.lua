@@ -51,6 +51,24 @@ local function validate_mod_props(mod_props)
     true
   )
   vim.validate(
+    'mod_props.read_inline_spans',
+    mod_props.read_inline_spans,
+    'function',
+    true
+  )
+  vim.validate(
+    'mod_props.render_fenced_block',
+    mod_props.render_fenced_block,
+    'function',
+    true
+  )
+  vim.validate(
+    'mod_props.finish_render',
+    mod_props.finish_render,
+    'function',
+    true
+  )
+  vim.validate(
     'mod_props.check_health',
     mod_props.check_health,
     'function',

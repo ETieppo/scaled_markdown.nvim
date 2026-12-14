@@ -27,4 +27,15 @@ function text_art_job_queue.enqueue(render, on_done)
   vim.defer_fn(run_next_job, YIELD_DELAY_MS)
 end
 
+---@param render fun(text: string, style_props: TextArtStyleProps, width: integer): TextArtProps?
+---@return fun(text: string, style_props: TextArtStyleProps, width: integer, on_done: fun(art: TextArtProps?))
+function text_art_job_queue.async_renderer(render)
+  return function(text, style_props, width, on_done)
+    text_art_job_queue.enqueue(
+      function() return render(text, style_props, width) end,
+      on_done
+    )
+  end
+end
+
 return text_art_job_queue

@@ -5,7 +5,7 @@ local latex_highlight = require 'scaled_markdown.mods.latex.highlight'
 ---@class latex_failed_source
 local latex_failed_source = {}
 
----@param latex_block_dto LatexBlockProps
+---@param latex_block_dto LatexBlockDto
 ---@param writer ExtmarkWriterProps
 function latex_failed_source.render(latex_block_dto, writer)
   for _, row_slice in ipairs(latex_block_dto.row_slices) do

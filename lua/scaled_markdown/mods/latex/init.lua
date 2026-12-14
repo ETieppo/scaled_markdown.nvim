@@ -3,10 +3,9 @@ local DEFAULT_LATEX_CONFIG = require 'scaled_markdown.mods.latex.default_config'
 local LATEX_QUERY = require 'scaled_markdown.mods.latex.query'
 local latex_fenced_block =
   require 'scaled_markdown.mods.latex.latex_fenced_block'
-local latex_health = require 'scaled_markdown.mods.latex.latex_health'
+local latex_health = require 'scaled_markdown.mods.latex.health'
 local latex_highlight = require 'scaled_markdown.mods.latex.highlight'
-local latex_inline_spans =
-  require 'scaled_markdown.mods.latex.latex_inline_spans'
+local latex_inline_spans = require 'scaled_markdown.mods.latex.inline_spans'
 local latex_render = require 'scaled_markdown.mods.latex.render'
 
 ---@type ModProps

@@ -1,4 +1,4 @@
-local LIST_CAPTURE_ENUM = require 'scaled_markdown.mods.list.list_capture_enum'
+local LIST_CAPTURE_ENUM = require 'scaled_markdown.mods.list.enums.capture_enum'
 
 local LIST_QUERY = ([[
 (list_marker_minus) @%s

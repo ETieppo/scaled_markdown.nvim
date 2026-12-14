@@ -9,9 +9,9 @@ local LANGUAGE = 'math'
 ---@class latex_fenced_block
 local latex_fenced_block = {}
 
----@param fenced_block_dto FencedBlockProps
----@param context_dto LatexContextProps
----@return LatexBlockProps
+---@param fenced_block_dto FencedBlockDto
+---@param context_dto LatexContextDto
+---@return LatexBlockDto
 local function build_block(fenced_block_dto, context_dto)
   ---@type LatexRowSliceProps[]
   local row_slices = {}
@@ -35,7 +35,7 @@ local function build_block(fenced_block_dto, context_dto)
   }
 end
 
----@param fenced_block_dto FencedBlockProps
+---@param fenced_block_dto FencedBlockDto
 ---@param writer ExtmarkWriterProps
 ---@return boolean
 local function is_revealed(fenced_block_dto, writer)
@@ -45,12 +45,12 @@ local function is_revealed(fenced_block_dto, writer)
   return false
 end
 
----@param fenced_block_dto FencedBlockProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param fenced_block_dto FencedBlockDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 ---@return boolean
 function latex_fenced_block.render(fenced_block_dto, mod_context_dto)
   if (fenced_block_dto.language or ''):lower() ~= LANGUAGE then return false end
-  ---@type LatexContextProps
+  ---@type LatexContextDto
   local context_dto = mod_context_dto
   local writer = context_dto.writer
   local latex_block_dto = build_block(fenced_block_dto, context_dto)

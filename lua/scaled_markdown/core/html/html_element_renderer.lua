@@ -203,7 +203,7 @@ local function render_element(state, element)
 end
 
 ---@param tags HtmlTagProps[]
----@param context_dto RenderContextProps<HtmlRenderConfigProps>
+---@param context_dto RenderContextDto<HtmlRenderConfigProps>
 function html_element_renderer.render(tags, context_dto)
   ---@type HtmlRenderStateProps
   local state = {

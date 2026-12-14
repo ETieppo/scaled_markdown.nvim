@@ -25,7 +25,7 @@ local GENERATOR = {
 }
 
 ---@param edited_rows? table<integer, boolean>
----@return RenderContextProps<ModConfigProps>
+---@return RenderContextDto<ModConfigProps>
 local function build_context(edited_rows)
   local buf = buffer_factory.from_lines { '$$', 'x^2', '$$' }
   local writer = extmark_writer.new(
@@ -42,7 +42,7 @@ local function build_context(edited_rows)
   return context_dto
 end
 
----@param context_dto RenderContextProps<ModConfigProps>
+---@param context_dto RenderContextDto<ModConfigProps>
 ---@return GeneratedBlockOutcomeEnum
 local function render(context_dto)
   return generated_block.render(context_dto, {

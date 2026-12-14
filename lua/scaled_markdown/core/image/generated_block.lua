@@ -47,7 +47,7 @@ local function build_enlarge(block)
   end
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block GeneratedBlockProps
 ---@return GeneratedBlockOutcomeEnum
 function generated_block.render(context_dto, block)

@@ -55,17 +55,16 @@ The kernel never knows which mods exist. It only knows the `ModProps` contract.
 | `registry/`                            | Validates and registers mods, parses their queries, collects defaults |
 | `config/`                              | Merges user config with the defaults collected from every mod         |
 | `buffer/`, `autocmd/`                  | Attaching to buffers and scheduling renders                           |
-| `parser/`                              | Iterates tree-sitter captures and builds `CaptureProps`               |
+| `parser/`                              | Iterates tree-sitter captures and builds `CaptureDto`                 |
 | `render/`                              | Render pipeline, extmark writer, conceal, reveal, viewport            |
 | `highlight/`                           | Color math, gradients, theme-aware highlight groups                   |
 | `text_art/`, `font/`, `raster/`, `symbolize/` | Scaled text: renderers, pure Lua font engine, rasterizer, symbol art |
 | `terminal/`                            | Terminal capabilities, Kitty graphics, sixel, tmux passthrough        |
 | `image/`                               | Pictures: finding the file, converting it, sizing it to the windows   |
-| `diagram/`                             | Diagram languages and the commands that draw them as pictures         |
 | `link/`                                | Following links: the link under the cursor, anchors, opening targets  |
-| `cache/`, `file/`                      | Recency tracking for caches, reading files                            |
+| `cache/`, `file/`, `collection/`       | Recency tracking for caches, reading files, list and map helpers      |
 | `html/`, `border/`, `layout/`, `text/` | Shared building blocks used by more than one mod                      |
-| `enums/`, `types/`                     | Shared enums and LuaCATS data structures                              |
+| `enums/`, `types/`, `dtos/`            | Shared enums, LuaCATS data structures and DTOs                        |
 
 ### The plug-ins (`mods/`)
 
@@ -79,15 +78,16 @@ Each mod exports a `ModProps` table from its `init.lua`:
 ---@field default_config ModConfigProps
 ---@field config_schema? ModConfigSchemaProps
 ---@field highlights? HighlightDefinitionsProps|(fun(mod_config: ModConfigProps): HighlightDefinitionsProps)
----@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
+---@field render fun(capture_dto: CaptureDto, context_dto: RenderContextDto<ModConfigProps>)
 ---@field release? fun(buf: integer)
----@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
----@field read_inline_spans? fun(text: string, context_dto: RenderContextProps<ModConfigProps>): InlineSpanProps[]
----@field render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean
+---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextDto<ModConfigProps>): [string, string][]?
+---@field read_inline_spans? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[]
+---@field render_fenced_block? fun(fenced_block_dto: FencedBlockDto, context_dto: RenderContextDto<ModConfigProps>): boolean
+---@field finish_render? fun(context_dto: RenderContextDto<ModConfigProps>, entries: ExtmarkBatchEntryProps[], start_row: integer, end_row: integer)
 ---@field check_health? fun(mod_config: ModConfigProps)
 ```
 
-The kernel registers the mod, runs its tree-sitter `query` against the buffer, and calls `render` once per capture with a `RenderContextProps` that carries the buffer, window, extmark writer, text area width and the mod's own resolved config (`mod_config`). The user configures a mod under a key equal to its `name`, and `enabled = false` turns it off. A mod that keeps state per buffer drops it in `release`, which the kernel calls when the buffer is detached or its rendering is cleared.
+The kernel registers the mod, runs its tree-sitter `query` against the buffer, and calls `render` once per capture with a `RenderContextDto` that carries the buffer, window, extmark writer, text area width and the mod's own resolved config (`mod_config`). The user configures a mod under a key equal to its `name`, and `enabled = false` turns it off. A mod that keeps state per buffer drops it in `release`, which the kernel calls when the buffer is detached or its rendering is cleared. `finish_render` runs once per render after every mod drew its captures, with the extmarks written so far. A `config_schema` can `migrate` legacy keys (it receives the mod's user config and the whole user config) and `validate` the resolved config.
 
 ### Plug-in rules
 
@@ -104,8 +104,13 @@ The kernel registers the mod, runs its tree-sitter `query` against the buffer, a
 | `default_config.lua` | The mod's default configuration                               |
 | `config_props.lua`   | LuaCATS class for the config, extending `ModConfigProps`      |
 | `highlight.lua`      | Highlight group definitions, when the mod has its own groups  |
-| `*_capture_enum.lua` | Capture names used by the query                               |
-| `*_dto_builder.lua`  | Turns raw captures into the mod's DTOs, when needed           |
+| `enums/`             | The mod's enums; `enums/capture_enum.lua` names the captures  |
+| `dtos/`              | The mod's DTOs, named `*_dto.lua` with classes ending in `Dto` |
+| `dto_builder.lua`    | Turns raw captures into the mod's DTOs, when needed           |
+| `inline_spans.lua`   | Reads the mod's inline spans for other mods (`read_inline_spans`) |
+| `health.lua`         | The mod's `:checkhealth` report (`check_health`)              |
+| `config_schema.lua`  | Cascade axes, legacy migration and validation of the config   |
+| `legacy_config.lua`  | Migrates old config keys to the cascaded shape                |
 
 5. **Small files.** Split by responsibility instead of growing a file.
 
@@ -128,9 +133,9 @@ If the mod needs something the kernel does not offer yet, add it to `core/` as a
 - **Formatting** follows `stylua.toml`: 2 spaces, 80 columns, single quotes, no call parentheses for single string or table arguments.
 - **Types.** Plain Lua with LuaCATS. `make lint` must report zero diagnostics.
 - **Naming:**
-  - Data structures end with `Props` (`HeadingConfigProps`, `CaptureProps`).
-  - Enums end with `Enum` and live in `enums/` (or `*_enum.lua` inside a mod).
-  - DTOs end with `Dto`, and variables holding them end with `_dto`.
+  - Data structures end with `Props` (`HeadingConfigProps`).
+  - Enums end with `Enum` and live in `enums/`, in `core/` and inside each mod.
+  - DTOs end with `Dto`, live in `dtos/` (`CaptureDto`), and variables holding them end with `_dto`.
   - Constants are `UPPER_SNAKE_CASE`.
   - File and folder names use `snake_case` with `_`, never `-`.
   - Names must be self-explanatory; avoid abbreviations.

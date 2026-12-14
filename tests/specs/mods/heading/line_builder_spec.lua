@@ -19,7 +19,7 @@ local MUTED_LEVEL = 6
 local UNKNOWN_LINE_STYLE = 'unknown'
 
 ---@param level integer
----@return HeadingProps
+---@return HeadingDto
 local function build_heading(level)
   return { level = level, text = HEADING_TEXT, row = 0, start_col = 0 }
 end

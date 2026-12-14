@@ -5,18 +5,18 @@ local highlight_override =
 local decorated_label = require 'scaled_markdown.core.render.decorated_label'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 local node_range = require 'scaled_markdown.core.parser.node_range'
-local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.link_capture_enum'
+local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.enums.capture_enum'
 local link_highlight = require 'scaled_markdown.mods.link.highlight'
 
 local LINK_TEXT_NODE_TYPE = 'link_text'
 
----@alias LinkContextProps RenderContextProps<LinkConfigProps>
+---@alias LinkContextDto RenderContextDto<LinkConfigProps>
 
 ---@class link_render
 local link_render = {}
 
----@param link_capture_dto CaptureProps
----@param context_dto LinkContextProps
+---@param link_capture_dto CaptureDto
+---@param context_dto LinkContextDto
 local function render_labeled_link(link_capture_dto, context_dto)
   if not config_toggle.is_enabled(context_dto.mod_config) then return end
   local text_node =
@@ -32,8 +32,8 @@ local function render_labeled_link(link_capture_dto, context_dto)
   )
 end
 
----@param capture_dto CaptureProps
----@param context_dto LinkContextProps
+---@param capture_dto CaptureDto
+---@param context_dto LinkContextDto
 local function render_autolink(capture_dto, context_dto)
   local autolink_props = context_dto.mod_config.autolink
     or context_dto.mod_config
@@ -55,10 +55,10 @@ local function render_autolink(capture_dto, context_dto)
   )
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function link_render.render(capture_dto, mod_context_dto)
-  ---@type LinkContextProps
+  ---@type LinkContextDto
   local context_dto = mod_context_dto
   if capture_dto.name == LINK_CAPTURE_ENUM.AUTOLINK then
     render_autolink(capture_dto, context_dto)

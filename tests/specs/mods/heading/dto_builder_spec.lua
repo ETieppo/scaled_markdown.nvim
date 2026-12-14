@@ -10,10 +10,10 @@ local ATX_TEXT_FORMAT = 'Level %d'
 local ROWS_PER_HEADING = 2
 
 ---@param lines string[]
----@return HeadingProps[]
+---@return HeadingDto[]
 local function build_heading_dtos(lines)
   local captures, buf = capture_builder.from_lines(lines, HEADING_QUERY)
-  ---@type HeadingProps[]
+  ---@type HeadingDto[]
   local heading_dtos = {}
   for _, capture_dto in ipairs(captures) do
     heading_dtos[#heading_dtos + 1] = dto_builder.build(capture_dto, buf)

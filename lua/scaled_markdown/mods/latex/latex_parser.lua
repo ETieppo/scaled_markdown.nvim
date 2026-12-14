@@ -7,12 +7,14 @@ local LATEX_FONT_ALPHABETS =
 local LATEX_LIMIT_OPERATORS =
   require 'scaled_markdown.mods.latex.latex_limit_operators'
 local LATEX_NODE_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_node_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_node_kind_enum'
 local latex_node_predicates =
   require 'scaled_markdown.mods.latex.latex_node_predicates'
 local LATEX_TOKEN_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_token_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_token_kind_enum'
 local latex_font_styler = require 'scaled_markdown.mods.latex.latex_font_styler'
+local latex_token_stream =
+  require 'scaled_markdown.mods.latex.latex_token_stream'
 local latex_tokenizer = require 'scaled_markdown.mods.latex.latex_tokenizer'
 
 local OPTION_OPEN = '['
@@ -76,8 +78,6 @@ local DELIMITER_SIZING_COMMANDS = {
 ---@class latex_parser
 local latex_parser = {}
 
-local parse_atom
-
 ---@param text string
 ---@return LatexNodeProps
 local function text_node(text)
@@ -88,18 +88,6 @@ end
 ---@return LatexNodeProps
 local function row_node(children)
   return { kind = LATEX_NODE_KIND_ENUM.ROW, children = children }
-end
-
----@param state LatexParserStateProps
----@return LatexTokenProps?
-local function peek(state) return state.tokens[state.position] end
-
----@param state LatexParserStateProps
----@return LatexTokenProps
-local function advance(state)
-  local token = state.tokens[state.position]
-  state.position = state.position + 1
-  return token
 end
 
 ---@param token LatexTokenProps?
@@ -114,8 +102,10 @@ end
 
 ---@param state LatexParserStateProps
 local function skip_whitespace(state)
-  while is_token(peek(state), LATEX_TOKEN_KIND_ENUM.WHITESPACE) do
-    advance(state)
+  while
+    is_token(latex_token_stream.peek(state), LATEX_TOKEN_KIND_ENUM.WHITESPACE)
+  do
+    latex_token_stream.advance(state)
   end
 end
 
@@ -147,7 +137,7 @@ end
 ---@return LatexNodeProps?
 local function parse_argument(state)
   skip_whitespace(state)
-  local token = peek(state)
+  local token = latex_token_stream.peek(state)
   if
     not token
     or token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE
@@ -156,7 +146,7 @@ local function parse_argument(state)
   then
     return nil
   end
-  return parse_atom(state)
+  return latex_parser.parse_atom(state)
 end
 
 ---@param children LatexNodeProps[]
@@ -192,13 +182,13 @@ end
 local function parse_row(state, should_stop)
   ---@type LatexNodeProps[]
   local children = {}
-  local token = peek(state)
+  local token = latex_token_stream.peek(state)
   while token and not should_stop(token) do
     if
       token.kind == LATEX_TOKEN_KIND_ENUM.SUPERSCRIPT
       or token.kind == LATEX_TOKEN_KIND_ENUM.SUBSCRIPT
     then
-      advance(state)
+      latex_token_stream.advance(state)
       local argument = parse_argument(state)
       if argument then
         attach_script(children, token, argument)
@@ -206,9 +196,9 @@ local function parse_row(state, should_stop)
         children[#children + 1] = text_node(token.value)
       end
     else
-      children[#children + 1] = parse_atom(state)
+      children[#children + 1] = latex_parser.parse_atom(state)
     end
-    token = peek(state)
+    token = latex_token_stream.peek(state)
   end
   return row_node(children)
 end
@@ -217,8 +207,10 @@ end
 ---@return LatexNodeProps
 local function parse_group_body(state)
   local body = parse_row(state, is_group_close)
-  if is_token(peek(state), LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE) then
-    advance(state)
+  if
+    is_token(latex_token_stream.peek(state), LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE)
+  then
+    latex_token_stream.advance(state)
   end
   return body
 end
@@ -227,24 +219,24 @@ end
 ---@return string?
 local function parse_raw_argument(state)
   skip_whitespace(state)
-  local token = peek(state)
+  local token = latex_token_stream.peek(state)
   if not token or token.kind == LATEX_TOKEN_KIND_ENUM.GROUP_CLOSE then
     return nil
   end
-  advance(state)
+  latex_token_stream.advance(state)
   if token.kind ~= LATEX_TOKEN_KIND_ENUM.GROUP_OPEN then
     return latex_tokenizer.to_source(token)
   end
   ---@type string[]
   local parts = {}
   local depth = 1
-  token = peek(state)
+  token = latex_token_stream.peek(state)
   while token do
-    advance(state)
+    latex_token_stream.advance(state)
     depth = depth + latex_tokenizer.depth_change(token)
     if depth == 0 then break end
     parts[#parts + 1] = latex_tokenizer.to_source(token)
-    token = peek(state)
+    token = latex_token_stream.peek(state)
   end
   return table.concat(parts)
 end
@@ -266,14 +258,14 @@ local function parse_table_rows(state, should_stop)
   local cells = {}
   while true do
     cells[#cells + 1] = parse_row(state, ends_cell)
-    local token = peek(state)
+    local token = latex_token_stream.peek(state)
     if token and is_cell_separator(token) then
-      advance(state)
+      latex_token_stream.advance(state)
     else
       rows[#rows + 1] = cells
       cells = {}
       if not token or not is_row_separator(token) then break end
-      advance(state)
+      latex_token_stream.advance(state)
     end
   end
   return rows
@@ -304,8 +296,14 @@ local function parse_environment(state)
       return is_token(token, LATEX_TOKEN_KIND_ENUM.COMMAND, END_COMMAND)
     end
   )
-  if is_token(peek(state), LATEX_TOKEN_KIND_ENUM.COMMAND, END_COMMAND) then
-    advance(state)
+  if
+    is_token(
+      latex_token_stream.peek(state),
+      LATEX_TOKEN_KIND_ENUM.COMMAND,
+      END_COMMAND
+    )
+  then
+    latex_token_stream.advance(state)
     parse_raw_argument(state)
   end
   return {
@@ -319,7 +317,7 @@ end
 ---@return string
 local function parse_delimiter(state)
   skip_whitespace(state)
-  local token = peek(state)
+  local token = latex_token_stream.peek(state)
   if
     not token
     or token.kind == LATEX_TOKEN_KIND_ENUM.WHITESPACE
@@ -328,7 +326,7 @@ local function parse_delimiter(state)
   then
     return ''
   end
-  advance(state)
+  latex_token_stream.advance(state)
   if token.kind == LATEX_TOKEN_KIND_ENUM.COMMAND then
     return state.command_symbols[token.value]
       or latex_tokenizer.to_source(token)
@@ -348,8 +346,14 @@ local function parse_delimited(state)
     end
   )
   local right_delimiter = ''
-  if is_token(peek(state), LATEX_TOKEN_KIND_ENUM.COMMAND, RIGHT_COMMAND) then
-    advance(state)
+  if
+    is_token(
+      latex_token_stream.peek(state),
+      LATEX_TOKEN_KIND_ENUM.COMMAND,
+      RIGHT_COMMAND
+    )
+  then
+    latex_token_stream.advance(state)
     right_delimiter = parse_delimiter(state)
   end
   return {
@@ -380,11 +384,23 @@ local function parse_root(state)
   skip_whitespace(state)
   ---@type LatexNodeProps?
   local index
-  if is_token(peek(state), LATEX_TOKEN_KIND_ENUM.CHARACTER, OPTION_OPEN) then
-    advance(state)
+  if
+    is_token(
+      latex_token_stream.peek(state),
+      LATEX_TOKEN_KIND_ENUM.CHARACTER,
+      OPTION_OPEN
+    )
+  then
+    latex_token_stream.advance(state)
     index = parse_row(state, is_option_close)
-    if is_token(peek(state), LATEX_TOKEN_KIND_ENUM.CHARACTER, OPTION_CLOSE) then
-      advance(state)
+    if
+      is_token(
+        latex_token_stream.peek(state),
+        LATEX_TOKEN_KIND_ENUM.CHARACTER,
+        OPTION_CLOSE
+      )
+    then
+      latex_token_stream.advance(state)
     end
   end
   return {
@@ -481,8 +497,8 @@ end
 
 ---@param state LatexParserStateProps
 ---@return LatexNodeProps
-parse_atom = function(state)
-  local token = advance(state)
+function latex_parser.parse_atom(state)
+  local token = latex_token_stream.advance(state)
   if token.kind == LATEX_TOKEN_KIND_ENUM.WHITESPACE then
     return text_node ' '
   end
@@ -505,7 +521,7 @@ function latex_parser.parse(source, command_symbols)
   ---@type LatexParserStateProps
   local state = {
     tokens = latex_tokenizer.tokenize(source),
-    position = 1,
+    index = 1,
     command_symbols = command_symbols,
   }
   local rows = parse_table_rows(state, function() return false end)

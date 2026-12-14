@@ -1,5 +1,5 @@
 local LATEX_SYMBOL_CLASS_ENUM =
-  require 'scaled_markdown.mods.latex.latex_symbol_class_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_symbol_class_enum'
 
 ---@class LatexHighlightGroupsProps
 ---@field MATH string

@@ -65,7 +65,7 @@ function picture_slices.plan(plan)
   return slices
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@param start_col integer
 ---@param anchor_rows integer[]

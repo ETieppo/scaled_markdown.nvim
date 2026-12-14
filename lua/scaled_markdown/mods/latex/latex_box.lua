@@ -1,5 +1,5 @@
 local LATEX_COLUMN_ALIGNMENT_ENUM =
-  require 'scaled_markdown.mods.latex.latex_column_alignment_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_column_alignment_enum'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 ---@class latex_box

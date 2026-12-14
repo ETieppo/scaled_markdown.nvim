@@ -1,5 +1,5 @@
 local LATEX_TOKEN_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_token_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_token_kind_enum'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local COMMAND_PREFIX = '\\'

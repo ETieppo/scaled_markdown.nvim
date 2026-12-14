@@ -1,4 +1,5 @@
-local CALLOUT_TYPE_ENUM = require 'scaled_markdown.mods.quote.callout_type_enum'
+local CALLOUT_TYPE_ENUM =
+  require 'scaled_markdown.mods.quote.enums.callout_type_enum'
 
 ---@type QuoteConfigProps
 local DEFAULT_QUOTE_CONFIG = {

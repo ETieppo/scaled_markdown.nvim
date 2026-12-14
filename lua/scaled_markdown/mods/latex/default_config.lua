@@ -11,7 +11,7 @@ local LATEX_OPERATOR_SYMBOLS =
 local LATEX_RELATION_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_relation_symbols'
 local LATEX_RENDERER_ENUM =
-  require 'scaled_markdown.mods.latex.latex_renderer_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_renderer_enum'
 local LATEX_SPACING_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_spacing_symbols'
 

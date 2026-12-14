@@ -7,4 +7,5 @@
 
 ---@class ModConfigSchemaProps
 ---@field axes ConfigAxisProps[]
----@field migrate? fun(user_config: ModConfigProps): ModConfigProps
+---@field migrate? fun(user_config: ModConfigProps, root_user_config: ConfigProps): ModConfigProps
+---@field validate? fun(mod_config: ModConfigProps)

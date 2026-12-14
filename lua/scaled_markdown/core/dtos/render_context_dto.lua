@@ -1,0 +1,12 @@
+---@meta
+
+---@class RenderContextDto<C>
+---@field buf integer
+---@field win integer
+---@field writer ExtmarkWriterProps
+---@field text_area_width integer
+---@field line_at fun(row: integer): string
+---@field decorate_line_prefix fun(row: integer, prefix_col: integer): [string, string][]
+---@field inline_spans fun(text: string): InlineSpanProps[]
+---@field render_fenced_block fun(fenced_block_dto: FencedBlockDto): boolean
+---@field mod_config C

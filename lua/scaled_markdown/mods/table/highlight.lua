@@ -17,11 +17,6 @@ local STRIPE_FALLBACK_GROUP = 'CursorLine'
 ---@field ROW_UNDERLINE string
 ---@field ROW_STRIPE string
 
----@class TableHighlightProps
----@field GROUPS TableHighlightGroupsProps
----@field build_definitions fun(mod_config: TableConfigProps): HighlightDefinitionsProps
----@field group_at fun(base_group: string, decoration_props?: TableRowDecorationProps, column: integer, width: integer): string
-
 ---@type TableHighlightGroupsProps
 local TABLE_HIGHLIGHT_GROUPS = {
   HEADER_CELL = 'ScaledMarkdownTableHeaderCell',
@@ -29,6 +24,15 @@ local TABLE_HIGHLIGHT_GROUPS = {
   INLINE_CODE = 'ScaledMarkdownTableInlineCode',
   ROW_UNDERLINE = 'ScaledMarkdownTableRowUnderline',
   ROW_STRIPE = 'ScaledMarkdownTableRowStripe',
+}
+
+---@class TableHighlightProps
+---@field GROUPS TableHighlightGroupsProps
+---@field build_definitions fun(mod_config: TableConfigProps): HighlightDefinitionsProps
+---@field group_at fun(base_group: string, decoration_props?: TableRowDecorationProps, column: integer, width: integer): string
+local TABLE_HIGHLIGHT = {
+  group_at = gradient_decoration.group_at,
+  GROUPS = TABLE_HIGHLIGHT_GROUPS,
 }
 
 ---@param fg? string
@@ -55,7 +59,7 @@ end
 
 ---@param mod_config TableConfigProps
 ---@return HighlightDefinitionsProps
-local function build_definitions(mod_config)
+function TABLE_HIGHLIGHT.build_definitions(mod_config)
   ---@type HighlightDefinitionsProps
   local definitions = {
     [TABLE_HIGHLIGHT_GROUPS.HEADER_CELL] = { link = '@markup.heading.markdown' },
@@ -80,12 +84,5 @@ local function build_definitions(mod_config)
   )
   return definitions
 end
-
----@type TableHighlightProps
-local TABLE_HIGHLIGHT = {
-  GROUPS = TABLE_HIGHLIGHT_GROUPS,
-  build_definitions = build_definitions,
-  group_at = gradient_decoration.group_at,
-}
 
 return TABLE_HIGHLIGHT

@@ -1,5 +1,5 @@
 local LATEX_ATOM_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_atom_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_atom_kind_enum'
 
 local COLOR_OPENING_FORMAT = '\\textcolor{%s}{'
 local GROUP_OPENING = '{'

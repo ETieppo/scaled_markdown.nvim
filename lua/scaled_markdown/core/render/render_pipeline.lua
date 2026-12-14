@@ -6,8 +6,6 @@ local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local extmark_batch = require 'scaled_markdown.core.render.extmark_batch'
 local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
-local html_centered_text =
-  require 'scaled_markdown.core.html.html_centered_text'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local fenced_block_renderer =
@@ -51,7 +49,7 @@ end
 
 ---@param registered_mod RegisteredModProps
 ---@param trees_by_language table<string, TSTree[]>
----@param base_context_dto RenderContextProps<ModConfigProps>
+---@param base_context_dto RenderContextDto<ModConfigProps>
 ---@param start_row integer
 ---@param end_row integer
 local function render_mod(
@@ -74,8 +72,36 @@ local function render_mod(
     base_context_dto.buf,
     start_row,
     end_row,
-    ---@param capture_dto CaptureProps
+    ---@param capture_dto CaptureDto
     function(capture_dto) registered_mod.props.render(capture_dto, context_dto) end
+  )
+  if not ok then report_mod_failure(mod_name, tostring(error_message)) end
+end
+
+---@param registered_mod RegisteredModProps
+---@param base_context_dto RenderContextDto<ModConfigProps>
+---@param entries ExtmarkBatchEntryProps[]
+---@param start_row integer
+---@param end_row integer
+local function finish_mod_render(
+  registered_mod,
+  base_context_dto,
+  entries,
+  start_row,
+  end_row
+)
+  local finish_render = registered_mod.props.finish_render
+  if not finish_render then return end
+  local mod_name = registered_mod.props.name
+  local mod_config = config_store.get_mod_config(mod_name)
+  if not config_toggle.is_enabled(mod_config) then return end
+  ---@type boolean, any
+  local ok, error_message = pcall(
+    finish_render,
+    render_context_builder.with_mod_config(base_context_dto, mod_config),
+    entries,
+    start_row,
+    end_row
   )
   if not ok then report_mod_failure(mod_name, tostring(error_message)) end
 end
@@ -136,7 +162,7 @@ function render_pipeline.render(buf)
   )
   local base_context_dto = render_context_builder.build(buf, win, writer)
   ---@param mod_config ModConfigProps
-  ---@return RenderContextProps<ModConfigProps>
+  ---@return RenderContextDto<ModConfigProps>
   local function build_mod_context(mod_config)
     return render_context_builder.with_mod_config(base_context_dto, mod_config)
   end
@@ -158,7 +184,15 @@ function render_pipeline.render(buf)
       end_row
     )
   end
-  html_centered_text.render(base_context_dto, batch.list(), start_row, end_row)
+  for _, registered_mod in ipairs(mod_registry.list()) do
+    finish_mod_render(
+      registered_mod,
+      base_context_dto,
+      batch.list(),
+      start_row,
+      end_row
+    )
+  end
   picture_lifecycle.commit(buf, batch)
   positioned_image_painter.schedule()
 end

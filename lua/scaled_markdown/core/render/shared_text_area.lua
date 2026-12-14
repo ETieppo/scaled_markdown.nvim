@@ -7,7 +7,7 @@ local window_geometry = require 'scaled_markdown.core.render.window_geometry'
 ---@class shared_text_area
 local shared_text_area = {}
 
----@param context_dto RenderContextProps<ModConfigProps>
+---@param context_dto RenderContextDto<ModConfigProps>
 ---@return SharedTextAreaProps
 function shared_text_area.resolve(context_dto)
   local area = {

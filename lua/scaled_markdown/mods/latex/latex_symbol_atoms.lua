@@ -1,7 +1,7 @@
 local LATEX_ARROW_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_arrow_symbols'
 local LATEX_ATOM_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_atom_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_atom_kind_enum'
 local LATEX_FUNCTION_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_function_symbols'
 local LATEX_GREEK_SYMBOLS =
@@ -17,7 +17,7 @@ local LATEX_RELATION_SYMBOLS =
 local LATEX_SPACING_SYMBOLS =
   require 'scaled_markdown.mods.latex.latex_spacing_symbols'
 local LATEX_SYMBOL_CLASS_ENUM =
-  require 'scaled_markdown.mods.latex.latex_symbol_class_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_symbol_class_enum'
 local LATEX_SYMBOL_CLASSES =
   require 'scaled_markdown.mods.latex.latex_symbol_classes'
 

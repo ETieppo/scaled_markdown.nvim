@@ -61,7 +61,7 @@ end
 
 ---@param lines string[]
 ---@param edited_rows? table<integer, boolean>
----@return RenderContextProps<ModConfigProps>
+---@return RenderContextDto<ModConfigProps>
 local function build_context(lines, edited_rows)
   local buf = buffer_factory.from_lines(lines)
   vim.wo.conceallevel = 2
@@ -79,7 +79,7 @@ local function build_context(lines, edited_rows)
   return context_dto
 end
 
----@param context_dto RenderContextProps<ModConfigProps>
+---@param context_dto RenderContextDto<ModConfigProps>
 ---@param first_row? integer
 ---@return boolean
 local function render(context_dto, first_row)
@@ -299,7 +299,7 @@ spec.describe('picture_block', function()
       return { path = path, reader = 'png', version = '1' }
     end
 
-    ---@param context_dto RenderContextProps<ModConfigProps>
+    ---@param context_dto RenderContextDto<ModConfigProps>
     ---@param source ImageSourceProps
     ---@param width? string
     ---@param starts_fitted? boolean
@@ -437,7 +437,7 @@ spec.describe('picture_block', function()
   end)
 
   spec.describe('taller than the window', function()
-    ---@param context_dto RenderContextProps<ModConfigProps>
+    ---@param context_dto RenderContextDto<ModConfigProps>
     ---@param source ImageSourceProps
     ---@return boolean
     local function render_tall(context_dto, source)
