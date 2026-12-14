@@ -1,4 +1,3 @@
-local config_store = require 'scaled_markdown.core.config.config_store'
 local diagram_languages =
   require 'scaled_markdown.mods.code_block.diagram_languages'
 local executable_lookup =
@@ -10,16 +9,13 @@ local spec = require 'harness.spec'
 
 local MISSING_COMMAND = 'scaled-markdown-missing-mmdc'
 
----@param mermaid CodeBlockDiagramProps
-local function configure(mermaid)
-  config_store.setup({ diagrams = { mermaid = mermaid } }, {})
-  executable_lookup.clear_cache()
-end
-
 spec.describe('diagram_languages', function()
+  spec.before_each(function() executable_lookup.clear_cache() end)
+
   spec.it('draws a mermaid fence when its command exists', function()
-    configure { command = vim.v.progpath }
-    local request = diagram_languages.request 'mermaid'
+    ---@type CodeBlockDiagramProps
+    local diagram = { command = vim.v.progpath }
+    local request = diagram_languages.request('mermaid', diagram)
     expect.truthy(request, 'request')
     expect.equal(
       (request --[[@as DiagramRequestProps]]).generator,
@@ -31,34 +27,60 @@ spec.describe('diagram_languages', function()
       vim.v.progpath,
       'command'
     )
-    expect.truthy(diagram_languages.request 'Mermaid', 'any case')
+    expect.truthy(diagram_languages.request('Mermaid', diagram), 'any case')
   end)
 
   spec.it('draws nothing for other languages', function()
-    configure { command = vim.v.progpath }
-    expect.is_nil(diagram_languages.request 'lua', 'lua')
-    expect.is_nil(diagram_languages.request(nil), 'no language')
+    ---@type CodeBlockDiagramProps
+    local diagram = { command = vim.v.progpath }
+    expect.is_nil(diagram_languages.request('lua', diagram), 'lua')
+    expect.is_nil(diagram_languages.request(nil, diagram), 'no language')
   end)
 
-  spec.it('draws nothing when mermaid is turned off', function()
-    configure { command = vim.v.progpath, enabled = false }
-    expect.is_nil(diagram_languages.request 'mermaid', 'off')
+  spec.it('draws nothing without diagram settings', function()
+    expect.is_nil(diagram_languages.request 'mermaid', 'no settings')
+    expect.is_nil(diagram_languages.request('mermaid', {}), 'no command')
   end)
 
-  spec.it('draws nothing when the command is missing', function()
-    configure { command = MISSING_COMMAND }
-    expect.is_nil(diagram_languages.request 'mermaid', 'missing')
-  end)
+  spec.it(
+    'draws nothing when mermaid is turned off',
+    function()
+      expect.is_nil(
+        diagram_languages.request(
+          'mermaid',
+          { command = vim.v.progpath, enabled = false }
+        ),
+        'off'
+      )
+    end
+  )
+
+  spec.it(
+    'draws nothing when the command is missing',
+    function()
+      expect.is_nil(
+        diagram_languages.request('mermaid', { command = MISSING_COMMAND }),
+        'missing'
+      )
+    end
+  )
 
   spec.it('looks for the command again after a clear', function()
     local command = vim.fn.tempname()
     vim.fn.writefile({ '#!/bin/sh' }, command)
-    configure { command = command }
-    expect.is_nil(diagram_languages.request 'mermaid', 'not executable')
+    ---@type CodeBlockDiagramProps
+    local diagram = { command = command }
+    expect.is_nil(
+      diagram_languages.request('mermaid', diagram),
+      'not executable'
+    )
     vim.uv.fs_chmod(command, tonumber('755', 8))
-    expect.is_nil(diagram_languages.request 'mermaid', 'remembered')
+    expect.is_nil(diagram_languages.request('mermaid', diagram), 'remembered')
     executable_lookup.clear_cache()
-    expect.truthy(diagram_languages.request 'mermaid', 'found after a clear')
+    expect.truthy(
+      diagram_languages.request('mermaid', diagram),
+      'found after a clear'
+    )
   end)
 
   spec.it(
