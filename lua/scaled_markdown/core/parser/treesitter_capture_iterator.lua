@@ -42,7 +42,7 @@ end
 ---@param buf integer
 ---@param start_row integer
 ---@param end_row integer
----@param callback fun(capture: CaptureProps)
+---@param callback fun(capture: CaptureDto)
 function treesitter_capture_iterator.for_each_capture(
   trees_by_language,
   registered_mod,

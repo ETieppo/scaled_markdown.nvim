@@ -20,7 +20,7 @@ local function span(text)
   }
 end
 
----@param read_inline_spans? fun(text: string, context_dto: RenderContextProps<ModConfigProps>): InlineSpanProps[]
+---@param read_inline_spans? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[]
 ---@param name? string
 ---@return RegisteredModProps
 local function fake_mod(read_inline_spans, name)

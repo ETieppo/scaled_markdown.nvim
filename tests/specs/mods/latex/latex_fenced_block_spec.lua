@@ -24,17 +24,17 @@ local function start(latex, reveal)
 end
 
 ---@param outcome GeneratedBlockOutcomeEnum?
----@return LatexBlockProps[] blocks
+---@return LatexBlockDto[] blocks
 ---@return GeneratedBlockOutcomeEnum[] outcomes_without_picture
 local function answer(outcome)
-  ---@type LatexBlockProps[]
+  ---@type LatexBlockDto[]
   local blocks = {}
   ---@type GeneratedBlockOutcomeEnum[]
   local outcomes_without_picture = {}
   stub.replace(
     latex_picture,
     'render',
-    ---@param block LatexBlockProps
+    ---@param block LatexBlockDto
     function(block)
       blocks[#blocks + 1] = block
       return outcome

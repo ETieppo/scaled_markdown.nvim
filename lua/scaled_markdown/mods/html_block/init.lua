@@ -4,6 +4,7 @@ local HTML_CONFIG_SCHEMA =
 local DEFAULT_HTML_BLOCK_CONFIG =
   require 'scaled_markdown.mods.html_block.default_config'
 local HTML_BLOCK_QUERY = require 'scaled_markdown.mods.html_block.query'
+local centered_text = require 'scaled_markdown.mods.html_block.centered_text'
 local html_highlight = require 'scaled_markdown.core.html.html_highlight'
 local html_block_render = require 'scaled_markdown.mods.html_block.render'
 
@@ -16,6 +17,7 @@ local HTML_BLOCK_MOD = {
   config_schema = HTML_CONFIG_SCHEMA,
   highlights = html_highlight.DEFINITIONS,
   render = html_block_render.render,
+  finish_render = centered_text.render,
 }
 
 return HTML_BLOCK_MOD

@@ -2,18 +2,18 @@ local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local CHECKBOX_CAPTURE_ENUM =
-  require 'scaled_markdown.mods.checkbox.checkbox_capture_enum'
+  require 'scaled_markdown.mods.checkbox.enums.capture_enum'
 local checkbox_highlight = require 'scaled_markdown.mods.checkbox.highlight'
 
----@alias CheckboxContextProps RenderContextProps<CheckboxConfigProps>
+---@alias CheckboxContextDto RenderContextDto<CheckboxConfigProps>
 
 ---@class checkbox_render
 local checkbox_render = {}
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function checkbox_render.render(capture_dto, mod_context_dto)
-  ---@type CheckboxContextProps
+  ---@type CheckboxContextDto
   local context_dto = mod_context_dto
   local is_checked = capture_dto.name == CHECKBOX_CAPTURE_ENUM.CHECKED
   local mod_config = context_dto.mod_config

@@ -1,6 +1,12 @@
 ---@meta
 
+---@class CodeBlockDiagramProps
+---@field enabled? boolean
+---@field command? string
+---@field puppeteer_config? string
+
 ---@class CodeBlockLanguageProps: ModConfigProps, GradientPaletteProps, MaxWidthProps
+---@field diagram? CodeBlockDiagramProps
 ---@field icon? string
 ---@field min_width? integer
 ---@field horizontal_padding? integer

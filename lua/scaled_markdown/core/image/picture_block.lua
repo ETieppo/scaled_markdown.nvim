@@ -33,7 +33,7 @@ local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 ---@class picture_block
 local picture_block = {}
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param first_row integer
 ---@param last_row integer
 ---@return boolean
@@ -45,7 +45,7 @@ function picture_block.is_edited(context_dto, first_row, last_row)
   return false
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@return string
 local function resolve_prefix(context_dto, block)
@@ -54,7 +54,7 @@ local function resolve_prefix(context_dto, block)
   return line:sub(1, image_prefix.measure(line))
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@param prefix string
 ---@return integer[] rows
@@ -91,7 +91,7 @@ local function count_full_columns(block)
   return math.ceil(picture_width / terminal_cell_size.resolve().width)
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@param parts PictureBlockPartProps[]
 ---@param start_col integer
@@ -114,7 +114,7 @@ local function are_ready(context_dto, block, parts, start_col, pan)
   return is_ready
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@param part PictureBlockPartProps
 ---@param start_col integer
@@ -155,7 +155,7 @@ local function render_part(
   return true
 end
 
----@param context_dto RenderContextProps<MaxWidthProps>
+---@param context_dto RenderContextDto<MaxWidthProps>
 ---@param block PictureBlockProps
 ---@return boolean
 function picture_block.render(context_dto, block)

@@ -35,11 +35,6 @@
 ---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
 
----@class DiagramProps
----@field enabled? boolean
----@field command? string
----@field puppeteer_config? string
-
 ---@class LinkKeysProps
 ---@field follow? string|false
 
@@ -56,6 +51,5 @@
 ---@field gradient? GradientProps
 ---@field terminal? TerminalProps
 ---@field images? ImagesProps
----@field diagrams? table<string, DiagramProps>
 ---@field links? LinksProps
 ---@field mods? table<string, ModConfigProps>

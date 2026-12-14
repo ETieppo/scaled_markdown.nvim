@@ -1,28 +1,16 @@
 local LATEX_SCRIPT_CHARACTERS =
   require 'scaled_markdown.mods.latex.latex_script_characters'
+local identity_entries =
+  require 'scaled_markdown.core.collection.identity_entries'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+
+local SUPERSCRIPT_CHARACTERS =
+  identity_entries.add(LATEX_SCRIPT_CHARACTERS.SUPERSCRIPT)
+local SUBSCRIPT_CHARACTERS =
+  identity_entries.add(LATEX_SCRIPT_CHARACTERS.SUBSCRIPT)
 
 ---@class latex_script_formatter
 local latex_script_formatter = {}
-
----@param script_characters table<string, string>
----@return table<string, string>
-local function with_identity_entries(script_characters)
-  ---@type table<string, string>
-  local extended_characters = {}
-  for _, script_character in pairs(script_characters) do
-    extended_characters[script_character] = script_character
-  end
-  for character, script_character in pairs(script_characters) do
-    extended_characters[character] = script_character
-  end
-  return extended_characters
-end
-
-local SUPERSCRIPT_CHARACTERS =
-  with_identity_entries(LATEX_SCRIPT_CHARACTERS.SUPERSCRIPT)
-local SUBSCRIPT_CHARACTERS =
-  with_identity_entries(LATEX_SCRIPT_CHARACTERS.SUBSCRIPT)
 
 ---@param text string
 ---@param script_characters table<string, string>

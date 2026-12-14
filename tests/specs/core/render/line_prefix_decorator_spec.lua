@@ -10,7 +10,7 @@ local PREFIX_COL = 4
 ---@type [string, string][]
 local DECORATED_CHUNKS = { { '▌', 'Decorated' } }
 
----@param decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
+---@param decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextDto<ModConfigProps>): [string, string][]?
 ---@return RegisteredModProps
 local function fake_mod(decorate_line_prefix)
   return {

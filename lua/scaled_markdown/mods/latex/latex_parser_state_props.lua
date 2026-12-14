@@ -1,6 +1,4 @@
 ---@meta
 
----@class LatexParserStateProps
----@field tokens LatexTokenProps[]
----@field position integer
+---@class LatexParserStateProps: LatexTokenStreamProps
 ---@field command_symbols table<string, string>

@@ -304,7 +304,7 @@ spec.describe('latex render', function()
         local calls = answer 'drawn'
         plugin_session.render_only(MOD_NAME, { line })
         expect.at_least(#calls, 1, line)
-        ---@type LatexBlockProps
+        ---@type LatexBlockDto
         local block = calls[#calls][1]
         expect.equal(block.marker_prefix, line:match '^[^$]*', 'marker')
       end
@@ -313,7 +313,7 @@ spec.describe('latex render', function()
     spec.it('names no marker for a formula with only a quote before', function()
       local calls = answer 'drawn'
       plugin_session.render_only(MOD_NAME, { '> $$x$$' })
-      ---@type LatexBlockProps
+      ---@type LatexBlockDto
       local block = calls[1][1]
       expect.is_nil(block.marker_prefix, 'marker')
     end)

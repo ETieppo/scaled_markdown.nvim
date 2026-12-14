@@ -1,7 +1,7 @@
 local GRADIENT_VARIANT_ENUM =
   require 'scaled_markdown.core.enums.gradient_variant_enum'
 local HEADING_LINE_STYLE_ENUM =
-  require 'scaled_markdown.mods.heading.line_style_enum'
+  require 'scaled_markdown.mods.heading.enums.line_style_enum'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local highlight_override =
@@ -23,6 +23,9 @@ local BUILDER_NAME_BY_LINE_STYLE = {
 ---@class heading_line_builder
 local line_builder = {}
 
+---@type table<string, LineStyleBuilderProps>
+local LINE_STYLE_BUILDERS = {}
+
 ---@param label_runs LinkRunProps[]
 ---@return string
 local function join_runs(label_runs)
@@ -37,7 +40,7 @@ end
 ---@param label_runs LinkRunProps[]
 ---@param plain_props HeadProps
 ---@return [string, string][]
-local function build_pill(label_runs, plain_props)
+function LINE_STYLE_BUILDERS.build_pill(label_runs, plain_props)
   local pill_caps = plain_props.pill_caps or { left = '', right = '' }
   local padding = plain_props.pill_padding or ''
   local leading_padding = renderer_style.icon(plain_props) and padding or ''
@@ -54,7 +57,7 @@ end
 ---@param label_runs LinkRunProps[]
 ---@param plain_props HeadProps
 ---@return [string, string][]
-local function build_accent(label_runs, plain_props)
+function LINE_STYLE_BUILDERS.build_accent(label_runs, plain_props)
   ---@type GradientSegmentProps[]
   local segments = {}
   for index, run in ipairs(label_runs) do
@@ -69,7 +72,7 @@ end
 ---@param label_runs LinkRunProps[]
 ---@param plain_props HeadProps
 ---@return [string, string][]
-local function build_muted(label_runs, plain_props)
+function LINE_STYLE_BUILDERS.build_muted(label_runs, plain_props)
   local muted_group =
     highlight_override.group(heading_highlight.GROUPS.MUTED, plain_props)
   ---@type [string, string][]
@@ -84,14 +87,7 @@ local function build_muted(label_runs, plain_props)
   return chunks
 end
 
----@type table<string, LineStyleBuilderProps>
-local line_style_builders = {
-  build_pill = build_pill,
-  build_accent = build_accent,
-  build_muted = build_muted,
-}
-
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param plain_props HeadProps
 ---@return LinkRunProps[]
 local function build_label_runs(heading_dto, plain_props)
@@ -114,13 +110,13 @@ local function build_label_runs(heading_dto, plain_props)
   return label_runs
 end
 
----@param heading_dto HeadingProps
+---@param heading_dto HeadingDto
 ---@param plain_props HeadProps
 ---@return [string, string][]
 function line_builder.build(heading_dto, plain_props)
   local builder_name = BUILDER_NAME_BY_LINE_STYLE[plain_props.style]
     or BUILDER_NAME_BY_LINE_STYLE[HEADING_LINE_STYLE_ENUM.MUTED]
-  return line_style_builders[builder_name](
+  return LINE_STYLE_BUILDERS[builder_name](
     build_label_runs(heading_dto, plain_props),
     plain_props
   )

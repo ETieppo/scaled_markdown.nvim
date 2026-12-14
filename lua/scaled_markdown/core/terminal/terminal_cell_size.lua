@@ -29,6 +29,11 @@ local C_FUNCTION_DECLARATIONS = {
   close = 'int close(int fd);',
 }
 
+---@class terminal_cell_size
+local terminal_cell_size = {}
+
+local are_bindings_ready = false
+
 ---@class WinsizeProps
 ---@field row integer
 ---@field col integer
@@ -58,10 +63,7 @@ local function declare_bindings()
   return true
 end
 
-local are_bindings_ready = declare_bindings()
-
----@class terminal_cell_size
-local terminal_cell_size = {}
+are_bindings_ready = declare_bindings()
 
 ---@param file_descriptor integer
 ---@return CellSizeProps?

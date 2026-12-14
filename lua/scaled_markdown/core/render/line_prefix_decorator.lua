@@ -18,7 +18,7 @@ end
 
 ---@param registered_mods RegisteredModProps[]
 ---@param line_at fun(row: integer): string
----@param build_mod_context fun(mod_config: ModConfigProps): RenderContextProps<ModConfigProps>
+---@param build_mod_context fun(mod_config: ModConfigProps): RenderContextDto<ModConfigProps>
 ---@return fun(row: integer, prefix_col: integer): [string, string][]
 function line_prefix_decorator.new(registered_mods, line_at, build_mod_context)
   return function(row, prefix_col)

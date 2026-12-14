@@ -46,7 +46,7 @@ spec.describe('table_cell_wrapper', function()
   spec.it('splits words wider than the column', function()
     expect.deep_equal(
       vim.tbl_map(
-        ---@param line_dto TableCellProps
+        ---@param line_dto TableCellDto
         ---@return string
         function(line_dto) return line_dto.text end,
         table_cell_wrapper.wrap(table_cell_parser.parse 'abcdefghij', 4)

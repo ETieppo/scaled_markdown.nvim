@@ -7,7 +7,7 @@ local render_context_builder = {}
 ---@param buf integer
 ---@param win integer
 ---@param writer ExtmarkWriterProps
----@return RenderContextProps<ModConfigProps>
+---@return RenderContextDto<ModConfigProps>
 function render_context_builder.build(buf, win, writer)
   return {
     buf = buf,
@@ -21,9 +21,9 @@ function render_context_builder.build(buf, win, writer)
   }
 end
 
----@param base_context_dto RenderContextProps<ModConfigProps>
+---@param base_context_dto RenderContextDto<ModConfigProps>
 ---@param mod_config ModConfigProps
----@return RenderContextProps<ModConfigProps>
+---@return RenderContextDto<ModConfigProps>
 function render_context_builder.with_mod_config(
   base_context_dto,
   mod_config

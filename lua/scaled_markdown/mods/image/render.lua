@@ -9,13 +9,13 @@ local image_highlight = require 'scaled_markdown.mods.image.highlight'
 
 local IMAGE_DESCRIPTION_NODE_TYPE = 'image_description'
 
----@alias ImageContextProps RenderContextProps<ImageConfigProps>
+---@alias ImageContextDto RenderContextDto<ImageConfigProps>
 
 ---@class image_render
 local image_render = {}
 
----@param capture_dto CaptureProps
----@param context_dto ImageContextProps
+---@param capture_dto CaptureDto
+---@param context_dto ImageContextDto
 ---@return boolean
 local function draw_picture(capture_dto, context_dto)
   if capture_dto.start_row ~= capture_dto.end_row then return false end
@@ -30,10 +30,10 @@ local function draw_picture(capture_dto, context_dto)
   })
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function image_render.render(capture_dto, mod_context_dto)
-  ---@type ImageContextProps
+  ---@type ImageContextDto
   local context_dto = mod_context_dto
   if draw_picture(capture_dto, context_dto) then return end
   local description_node =

@@ -3,8 +3,7 @@ local GENERATED_BLOCK_OUTCOME_ENUM =
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
-local latex_block_dto_builder =
-  require 'scaled_markdown.mods.latex.latex_block_dto_builder'
+local latex_block_dto_builder = require 'scaled_markdown.mods.latex.dto_builder'
 local latex_converter = require 'scaled_markdown.mods.latex.latex_converter'
 local latex_failed_source =
   require 'scaled_markdown.mods.latex.latex_failed_source'
@@ -18,12 +17,12 @@ local virtual_text_chunks =
 
 local TRAILING_WHITESPACE_PATTERN = '%s+$'
 
----@alias LatexContextProps RenderContextProps<LatexConfigProps>
+---@alias LatexContextDto RenderContextDto<LatexConfigProps>
 
 ---@class latex_render
 local latex_render = {}
 
----@param latex_block_dto LatexBlockProps
+---@param latex_block_dto LatexBlockDto
 ---@param writer ExtmarkWriterProps
 ---@return boolean
 local function is_any_row_revealed(latex_block_dto, writer)
@@ -33,7 +32,7 @@ local function is_any_row_revealed(latex_block_dto, writer)
   return false
 end
 
----@param latex_block_dto LatexBlockProps
+---@param latex_block_dto LatexBlockDto
 ---@param writer ExtmarkWriterProps
 local function conceal_source_rows(latex_block_dto, writer)
   for _, row_slice in ipairs(latex_block_dto.row_slices) do
@@ -60,8 +59,8 @@ local function write_inline_chunks(row, col, chunks, writer)
   })
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto LatexContextProps
+---@param latex_block_dto LatexBlockDto
+---@param context_dto LatexContextDto
 local function render_linear(latex_block_dto, context_dto)
   local writer = context_dto.writer
   if
@@ -87,7 +86,7 @@ local function render_linear(latex_block_dto, context_dto)
   )
 end
 
----@param latex_block_dto LatexBlockProps
+---@param latex_block_dto LatexBlockDto
 ---@return integer
 local function find_anchor_slice_index(latex_block_dto)
   for slice_index, row_slice in ipairs(latex_block_dto.row_slices) do
@@ -96,9 +95,9 @@ local function find_anchor_slice_index(latex_block_dto)
   return 1
 end
 
----@param latex_block_dto LatexBlockProps
+---@param latex_block_dto LatexBlockDto
 ---@param box_width integer
----@param context_dto LatexContextProps
+---@param context_dto LatexContextDto
 ---@return integer
 local function resolve_left_width(latex_block_dto, box_width, context_dto)
   local left_width = node_width.measure_prefix_width(
@@ -123,7 +122,7 @@ end
 ---@param row_slice LatexRowSliceProps
 ---@param left_width integer
 ---@param text string
----@param context_dto LatexContextProps
+---@param context_dto LatexContextDto
 ---@return [string, string][]
 local function build_slice_chunks(row_slice, left_width, text, context_dto)
   local prefix_width = node_width.measure_prefix_width(
@@ -140,7 +139,7 @@ end
 ---@param reference_slice LatexRowSliceProps
 ---@param left_width integer
 ---@param text string
----@param context_dto LatexContextProps
+---@param context_dto LatexContextDto
 ---@return [string, string][]
 local function build_overflow_chunks(
   reference_slice,
@@ -169,8 +168,8 @@ local function write_virtual_lines(row, virtual_lines, is_above, writer)
   })
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto LatexContextProps
+---@param latex_block_dto LatexBlockDto
+---@param context_dto LatexContextDto
 local function render_display_box(latex_block_dto, context_dto)
   local writer = context_dto.writer
   local row_slices = latex_block_dto.row_slices
@@ -240,8 +239,8 @@ local function render_display_box(latex_block_dto, context_dto)
   write_virtual_lines(last_row, lines_below, false, writer)
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto LatexContextProps
+---@param latex_block_dto LatexBlockDto
+---@param context_dto LatexContextDto
 ---@param outcome GeneratedBlockOutcomeEnum?
 function latex_render.render_without_picture(
   latex_block_dto,
@@ -255,8 +254,8 @@ function latex_render.render_without_picture(
   end
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto LatexContextProps
+---@param latex_block_dto LatexBlockDto
+---@param context_dto LatexContextDto
 local function render_block(latex_block_dto, context_dto)
   local outcome = latex_picture.render(latex_block_dto, context_dto)
   if outcome ~= GENERATED_BLOCK_OUTCOME_ENUM.DRAWN then
@@ -264,10 +263,10 @@ local function render_block(latex_block_dto, context_dto)
   end
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function latex_render.render(capture_dto, mod_context_dto)
-  ---@type LatexContextProps
+  ---@type LatexContextDto
   local context_dto = mod_context_dto
   local latex_block_dto =
     latex_block_dto_builder.build(capture_dto, context_dto.line_at)

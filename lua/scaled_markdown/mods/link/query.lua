@@ -1,4 +1,4 @@
-local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.link_capture_enum'
+local LINK_CAPTURE_ENUM = require 'scaled_markdown.mods.link.enums.capture_enum'
 
 local LINK_QUERY = ([[
 (inline_link) @%s

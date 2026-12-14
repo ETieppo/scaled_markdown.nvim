@@ -10,7 +10,7 @@ local WORD_SEPARATOR = ' '
 ---@class table_cell_wrapper
 local table_cell_wrapper = {}
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@return TableCellSegmentProps[]
 local function flatten_characters(cell_dto)
   ---@type TableCellSegmentProps[]
@@ -43,7 +43,7 @@ end
 ---@param line string
 ---@param characters TableCellSegmentProps[]
 ---@param position integer
----@return TableCellProps, integer
+---@return TableCellDto, integer
 local function rebuild_line(line, characters, position)
   ---@type TableCellSegmentProps[]
   local segments = {}
@@ -72,15 +72,15 @@ local function rebuild_line(line, characters, position)
   return { text = line, segments = segments }, position
 end
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param width integer
----@return TableCellProps[]
+---@return TableCellDto[]
 function table_cell_wrapper.wrap(cell_dto, width)
   if utf8_text.display_width(cell_dto.text) <= width then
     return { cell_dto }
   end
   local characters = flatten_characters(cell_dto)
-  ---@type TableCellProps[]
+  ---@type TableCellDto[]
   local line_dtos = {}
   local position = 1
   for _, line in

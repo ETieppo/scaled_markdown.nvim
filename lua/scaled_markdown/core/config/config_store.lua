@@ -6,7 +6,6 @@ local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 
 local MIN_VIDEO_FRAME_RATE = 1
 local MAX_VIDEO_FRAME_RATE = 50
-local DIAGRAM_NAME_FORMAT = 'diagrams.%s'
 ---@type ModConfigSchemaProps
 local FLAT_CONFIG_SCHEMA = { axes = {} }
 
@@ -68,23 +67,6 @@ local function validate_keys(name, keys, default_keys)
   end
 end
 
----@param diagrams table<string, DiagramProps>
-local function validate_diagrams(diagrams)
-  vim.validate('diagrams', diagrams, 'table')
-  for language, diagram in pairs(diagrams) do
-    local name = DIAGRAM_NAME_FORMAT:format(tostring(language))
-    vim.validate(name, diagram, 'table')
-    vim.validate(name .. '.enabled', diagram.enabled, 'boolean', true)
-    vim.validate(name .. '.command', diagram.command, 'string', true)
-    vim.validate(
-      name .. '.puppeteer_config',
-      diagram.puppeteer_config,
-      'string',
-      true
-    )
-  end
-end
-
 ---@param config ConfigProps
 local function validate_config(config)
   vim.validate('enabled', config.enabled, 'boolean')
@@ -125,7 +107,6 @@ local function validate_config(config)
     config.images.keys --[[@as table<string, string|false>]],
     DEFAULT_CONFIG.images.keys --[[@as table<string, string|false>]]
   )
-  validate_diagrams(config.diagrams --[[@as table<string, DiagramProps>]])
   vim.validate('links', config.links, 'table')
   validate_keys(
     'links.keys',
@@ -143,16 +124,24 @@ end
 
 ---@param default_config ModConfigProps
 ---@param user_config ModConfigProps
+---@param root_user_config ConfigProps
 ---@param config_schema ModConfigSchemaProps
 ---@return ModConfigProps
-local function merge_mod_config(default_config, user_config, config_schema)
+local function merge_mod_config(
+  default_config,
+  user_config,
+  root_user_config,
+  config_schema
+)
   local migrated_user_config = config_schema.migrate
-      and config_schema.migrate(vim.deepcopy(user_config))
+      and config_schema.migrate(vim.deepcopy(user_config), root_user_config)
     or user_config
-  return config_cascade.resolve(
+  local mod_config = config_cascade.resolve(
     { default_config, migrated_user_config },
     config_schema.axes
   )
+  if config_schema.validate then config_schema.validate(mod_config) end
+  return mod_config
 end
 
 ---@param user_config? ConfigProps
@@ -178,6 +167,7 @@ function config_store.setup(
     merged_config.mods[mod_name] = merge_mod_config(
       mod_base_config,
       mod_user_config,
+      user_config or {},
       (mod_config_schemas or {})[mod_name] or FLAT_CONFIG_SCHEMA
     )
   end

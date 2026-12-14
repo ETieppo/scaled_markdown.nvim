@@ -355,9 +355,6 @@ local function is_operand_start(first_byte)
   return first_byte >= SMALL_INTEGER_FIRST or first_byte == SHORT_INTEGER_PREFIX
 end
 
----@type fun(state: CharstringStateProps, start_offset: integer, end_offset: integer, depth: integer)
-local execute
-
 ---@param state CharstringStateProps
 ---@param subroutines CompactFontIndexProps
 ---@param depth integer
@@ -380,14 +377,24 @@ local function call_subroutine(state, subroutines, depth)
     state.is_finished = true
     return
   end
-  execute(state, start_offset, end_offset, depth + 1)
+  type2_charstring_interpreter.execute(
+    state,
+    start_offset,
+    end_offset,
+    depth + 1
+  )
 end
 
 ---@param state CharstringStateProps
 ---@param start_offset integer
 ---@param end_offset integer
 ---@param depth integer
-execute = function(state, start_offset, end_offset, depth)
+function type2_charstring_interpreter.execute(
+  state,
+  start_offset,
+  end_offset,
+  depth
+)
   local data = state.data
   local offset = start_offset
   while offset < end_offset and not state.is_finished do
@@ -463,7 +470,7 @@ function type2_charstring_interpreter.interpret(
     stem_count = 0,
     is_finished = false,
   }
-  execute(state, start_offset, end_offset, 0)
+  type2_charstring_interpreter.execute(state, start_offset, end_offset, 0)
   return { commands = state.commands }
 end
 

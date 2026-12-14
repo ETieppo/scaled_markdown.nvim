@@ -24,15 +24,20 @@ local function require_success(value, failure)
   os.exit(FAILURE_EXIT_CODE)
 end
 
-local source = require_success(io.open(raw_frames.source_path(directory), 'rb'))
-source:seek('set', (first - 1) * frame_bytes)
-for index = first, last do
-  local content = source:read(frame_bytes)
-  require_success(content and #content == frame_bytes, INCOMPLETE_FAILURE)
-  local pixels = ffi.cast('const uint16_t *', content)
-  local path = raw_frames.encoded_path(directory, index)
-  local file = require_success(io.open(path, 'wb'))
-  require_success(file:write(encoder.encode(pixels)))
-  require_success(file:close())
+local function encode_frames()
+  local source =
+    require_success(io.open(raw_frames.source_path(directory), 'rb'))
+  source:seek('set', (first - 1) * frame_bytes)
+  for index = first, last do
+    local content = source:read(frame_bytes)
+    require_success(content and #content == frame_bytes, INCOMPLETE_FAILURE)
+    local pixels = ffi.cast('const uint16_t *', content)
+    local path = raw_frames.encoded_path(directory, index)
+    local file = require_success(io.open(path, 'wb'))
+    require_success(file:write(encoder.encode(pixels)))
+    require_success(file:close())
+  end
+  source:close()
 end
-source:close()
+
+encode_frames()

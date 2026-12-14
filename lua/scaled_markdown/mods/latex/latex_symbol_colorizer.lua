@@ -1,15 +1,17 @@
 local LATEX_ARGUMENT_COMMANDS =
   require 'scaled_markdown.mods.latex.latex_argument_commands'
 local LATEX_ATOM_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_atom_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_atom_kind_enum'
 local LATEX_SYMBOL_ATOMS =
   require 'scaled_markdown.mods.latex.latex_symbol_atoms'
 local LATEX_TOKEN_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_token_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_token_kind_enum'
 local latex_colored_atom =
   require 'scaled_markdown.mods.latex.latex_colored_atom'
 local latex_token_cursor =
   require 'scaled_markdown.mods.latex.latex_token_cursor'
+local latex_token_stream =
+  require 'scaled_markdown.mods.latex.latex_token_stream'
 local latex_tokenizer = require 'scaled_markdown.mods.latex.latex_tokenizer'
 
 local DIGIT_PATTERN = '^%d$'
@@ -165,7 +167,7 @@ local function color_command(colorizer)
   local token = latex_token_cursor.peek(cursor) --[[@as LatexTokenProps]]
   local name = token.value
   local is_argument = latex_token_cursor.take_argument(cursor)
-  cursor.index = cursor.index + 1
+  latex_token_stream.advance(cursor)
   local source = latex_tokenizer.to_source(token)
   if copy_structure_command(cursor, name, source) then return nil end
   local closing_after_scripts = emit_atom(
@@ -205,7 +207,7 @@ local function color_character(colorizer)
   local cursor = colorizer.cursor
   local character = latex_token_cursor.peek(cursor).value
   local is_argument = latex_token_cursor.take_argument(cursor)
-  cursor.index = cursor.index + 1
+  latex_token_stream.advance(cursor)
   local text = character
   if character == PARAMETER_MARKER then
     latex_token_cursor.emit(cursor, character)
@@ -218,7 +220,7 @@ local function color_character(colorizer)
     local next_token = latex_token_cursor.peek(cursor)
     while next_token and is_digit(next_token) do
       text = text .. next_token.value
-      cursor.index = cursor.index + 1
+      latex_token_stream.advance(cursor)
       next_token = latex_token_cursor.peek(cursor)
     end
   end

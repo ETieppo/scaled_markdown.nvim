@@ -10,8 +10,8 @@ local table_cell_builder =
 local table_column_fitter =
   require 'scaled_markdown.mods.table.table_column_fitter'
 local TABLE_ROW_KIND_ENUM =
-  require 'scaled_markdown.mods.table.table_row_kind_enum'
-local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
+  require 'scaled_markdown.mods.table.enums.table_row_kind_enum'
+local table_dto_builder = require 'scaled_markdown.mods.table.dto_builder'
 local table_line_planner =
   require 'scaled_markdown.mods.table.table_line_planner'
 local table_pictures = require 'scaled_markdown.mods.table.table_pictures'
@@ -21,7 +21,7 @@ local table_row_decoration =
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
----@alias TableContextProps RenderContextProps<TableConfigProps>
+---@alias TableContextDto RenderContextDto<TableConfigProps>
 
 ---@class table_render
 local table_render = {}
@@ -38,7 +38,7 @@ local function build_padded_widths(column_widths, cell_padding)
   return padded_widths
 end
 
----@param table_dto TableProps
+---@param table_dto TableDto
 ---@return integer
 local function count_body_rows(table_dto)
   local body_count = 0
@@ -50,7 +50,7 @@ local function count_body_rows(table_dto)
   return body_count
 end
 
----@param row_dto TableRowProps
+---@param row_dto TableRowDto
 ---@param lines TableVirtualLineProps[]
 ---@param body_index integer
 ---@param body_count integer
@@ -74,8 +74,8 @@ local function decorate_body_row(
     next_body_index
 end
 
----@param table_dto TableProps
----@param context_dto TableContextProps
+---@param table_dto TableDto
+---@param context_dto TableContextDto
 ---@return integer?
 local function find_following_row(table_dto, context_dto)
   local following_row = table_dto.rows[#table_dto.rows].row + 1
@@ -86,8 +86,8 @@ local function find_following_row(table_dto, context_dto)
   return following_row
 end
 
----@param table_dto TableProps
----@param context_dto TableContextProps
+---@param table_dto TableDto
+---@param context_dto TableContextDto
 ---@return integer?
 local function find_preceding_row(table_dto, context_dto)
   local preceding_row = table_dto.rows[1].row - 1
@@ -97,8 +97,8 @@ local function find_preceding_row(table_dto, context_dto)
 end
 
 ---@param anchor_dto TableAnchorProps
----@param table_dto TableProps
----@param context_dto TableContextProps
+---@param table_dto TableDto
+---@param context_dto TableContextDto
 ---@param writer ExtmarkWriterProps
 local function overlay_anchor(anchor_dto, table_dto, context_dto, writer)
   local chunks = anchor_dto.overlay_line
@@ -117,8 +117,8 @@ local function overlay_anchor(anchor_dto, table_dto, context_dto, writer)
 end
 
 ---@param plan_dto TableLinePlanProps
----@param table_dto TableProps
----@param context_dto TableContextProps
+---@param table_dto TableDto
+---@param context_dto TableContextDto
 ---@param writer_by_row table<integer, ExtmarkWriterProps>
 local function write_plan(plan_dto, table_dto, context_dto, writer_by_row)
   for _, row in ipairs(plan_dto.concealed_rows) do
@@ -148,10 +148,10 @@ local function write_plan(plan_dto, table_dto, context_dto, writer_by_row)
   end
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function table_render.render(capture_dto, mod_context_dto)
-  ---@type TableContextProps
+  ---@type TableContextDto
   local context_dto = mod_context_dto
   local mod_config = context_dto.mod_config
   local available_width = node_width.resolve(

@@ -1,9 +1,9 @@
 local LATEX_COLUMN_ALIGNMENT_ENUM =
-  require 'scaled_markdown.mods.latex.latex_column_alignment_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_column_alignment_enum'
 local LATEX_DELIMITER_PIECES =
   require 'scaled_markdown.mods.latex.latex_delimiter_pieces'
 local LATEX_NODE_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_node_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_node_kind_enum'
 local latex_node_predicates =
   require 'scaled_markdown.mods.latex.latex_node_predicates'
 local LATEX_SPACED_OPERATORS =
@@ -13,6 +13,7 @@ local latex_linear_renderer =
   require 'scaled_markdown.mods.latex.latex_linear_renderer'
 local latex_script_formatter =
   require 'scaled_markdown.mods.latex.latex_script_formatter'
+local edge_trim = require 'scaled_markdown.core.collection.edge_trim'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local FRACTION_RULE = '─'
@@ -37,32 +38,6 @@ local UNARY_CONTEXT_CHARACTERS = {
 
 ---@class latex_box_renderer
 local latex_box_renderer = {}
-
-local render_node
-
----@param children LatexNodeProps[]
----@return LatexNodeProps[]
-local function trim_blank_edges(children)
-  local first_index, last_index = 1, #children
-  while
-    first_index <= last_index
-    and latex_node_predicates.is_blank_text(children[first_index])
-  do
-    first_index = first_index + 1
-  end
-  while
-    last_index >= first_index
-    and latex_node_predicates.is_blank_text(children[last_index])
-  do
-    last_index = last_index - 1
-  end
-  ---@type LatexNodeProps[]
-  local trimmed_children = {}
-  for child_index = first_index, last_index do
-    trimmed_children[#trimmed_children + 1] = children[child_index]
-  end
-  return trimmed_children
-end
 
 ---@param node LatexNodeProps?
 ---@return boolean
@@ -122,8 +97,14 @@ end
 local function render_row(children)
   ---@type LatexBoxProps[]
   local boxes = {}
-  for _, child in ipairs(space_operators(trim_blank_edges(children))) do
-    boxes[#boxes + 1] = render_node(child)
+  for _, child in
+    ipairs(
+      space_operators(
+        edge_trim.trim(children, latex_node_predicates.is_blank_text)
+      )
+    )
+  do
+    boxes[#boxes + 1] = latex_box_renderer.render(child)
   end
   return latex_box.join_horizontal(boxes)
 end
@@ -180,8 +161,8 @@ end
 ---@param node LatexNodeProps
 ---@return LatexBoxProps
 local function render_fraction(node)
-  local numerator = render_node(node.numerator)
-  local denominator = render_node(node.denominator)
+  local numerator = latex_box_renderer.render(node.numerator)
+  local denominator = latex_box_renderer.render(node.denominator)
   local width = math.max(numerator.width, denominator.width)
     + 2 * FRACTION_PADDING
   return latex_box.stack({
@@ -194,8 +175,8 @@ end
 ---@param node LatexNodeProps
 ---@return LatexBoxProps
 local function render_binomial(node)
-  local total = render_node(node.numerator)
-  local chosen = render_node(node.denominator)
+  local total = latex_box_renderer.render(node.numerator)
+  local chosen = latex_box_renderer.render(node.denominator)
   return wrap_with_delimiters(
     BINOMIAL_LEFT_DELIMITER,
     latex_box.stack(
@@ -231,7 +212,7 @@ end
 ---@param node LatexNodeProps
 ---@return LatexBoxProps
 local function render_script(node)
-  local base = render_node(node.base)
+  local base = latex_box_renderer.render(node.base)
   if node.base.kind == LATEX_NODE_KIND_ENUM.LIMIT_OPERATOR then
     return render_limits(node, base)
   end
@@ -285,7 +266,7 @@ local function render_root(node)
   if not node.radicand then
     return latex_box.from_text(latex_linear_renderer.root_symbol(node.index))
   end
-  local radicand = render_node(node.radicand)
+  local radicand = latex_box_renderer.render(node.radicand)
   if #radicand.lines == 1 then
     local root_symbol = latex_linear_renderer.root_symbol(node.index)
     local symbol_width = utf8_text.display_width(root_symbol)
@@ -325,7 +306,7 @@ end
 ---@param node LatexNodeProps
 ---@return LatexBoxProps
 local function render_accent(node)
-  local body = render_node(node.body)
+  local body = latex_box_renderer.render(node.body)
   if #body.lines > 1 then return body end
   return latex_box.from_text(
     latex_linear_renderer.apply_accent(body.lines[1], node.accent_mark)
@@ -344,7 +325,7 @@ local function render_table(node)
   for row_index, cells in ipairs(node.rows or {}) do
     cell_boxes[row_index] = {}
     for column_index, cell in ipairs(cells) do
-      local cell_box = render_node(cell)
+      local cell_box = latex_box_renderer.render(cell)
       cell_boxes[row_index][column_index] = cell_box
       column_widths[column_index] =
         math.max(column_widths[column_index] or 0, cell_box.width)
@@ -384,7 +365,7 @@ end
 
 ---@param node LatexNodeProps
 ---@return LatexBoxProps
-render_node = function(node)
+function latex_box_renderer.render(node)
   local kind = node.kind
   if
     kind == LATEX_NODE_KIND_ENUM.TEXT
@@ -401,15 +382,11 @@ render_node = function(node)
   if kind == LATEX_NODE_KIND_ENUM.DELIMITED then
     return wrap_with_delimiters(
       node.left_delimiter,
-      render_node(node.body),
+      latex_box_renderer.render(node.body),
       node.right_delimiter
     )
   end
   return render_table(node)
 end
-
----@param node LatexNodeProps
----@return LatexBoxProps
-function latex_box_renderer.render(node) return render_node(node) end
 
 return latex_box_renderer

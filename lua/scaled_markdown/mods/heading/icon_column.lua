@@ -1,5 +1,5 @@
 local ICON_POSITION_ENUM =
-  require 'scaled_markdown.mods.heading.icon_position_enum'
+  require 'scaled_markdown.mods.heading.enums.icon_position_enum'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'

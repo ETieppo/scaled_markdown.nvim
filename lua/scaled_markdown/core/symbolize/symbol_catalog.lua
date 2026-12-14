@@ -62,6 +62,22 @@ local symbol_catalog = {}
 ---@type table<string, SymbolCandidateProps[]>
 local candidates_by_specification = {}
 
+---@type table<SymbolClassEnum, SymbolClassEnum[]>
+local CLASS_EXPANSIONS = {
+  [SYMBOL_CLASS_ENUM.HALF] = {
+    SYMBOL_CLASS_ENUM.HORIZONTAL_HALF,
+    SYMBOL_CLASS_ENUM.VERTICAL_HALF,
+  },
+  [SYMBOL_CLASS_ENUM.BLOCK] = {
+    SYMBOL_CLASS_ENUM.SOLID,
+    SYMBOL_CLASS_ENUM.HORIZONTAL_HALF,
+    SYMBOL_CLASS_ENUM.VERTICAL_HALF,
+    SYMBOL_CLASS_ENUM.QUAD,
+  },
+}
+---@type table<SymbolClassEnum, fun(): SymbolDefinitionProps[]>
+local DEFINITION_BUILDERS = {}
+
 ---@param grid_columns integer
 ---@param grid_rows integer
 ---@param mask integer
@@ -190,64 +206,48 @@ local function braille_codepoint(mask)
   return BRAILLE_FIRST_CODEPOINT + dot_bits
 end
 
----@type table<SymbolClassEnum, fun(): SymbolDefinitionProps[]>
-local DEFINITION_BUILDERS = {
-  [SYMBOL_CLASS_ENUM.SPACE] = function()
-    return { single_row(0, SPACE_CODEPOINT) }
-  end,
-  [SYMBOL_CLASS_ENUM.SOLID] = function()
-    return { single_row(3, FULL_BLOCK_CODEPOINT) }
-  end,
-  [SYMBOL_CLASS_ENUM.HORIZONTAL_HALF] = function()
-    return {
-      masked(MASK_GRID_COLUMNS, 2, 3, UPPER_HALF_CODEPOINT),
-      masked(MASK_GRID_COLUMNS, 2, 12, LOWER_HALF_CODEPOINT),
-    }
-  end,
-  [SYMBOL_CLASS_ENUM.VERTICAL_HALF] = function()
-    return {
-      single_row(1, LEFT_HALF_CODEPOINT),
-      single_row(2, RIGHT_HALF_CODEPOINT),
-    }
-  end,
-  [SYMBOL_CLASS_ENUM.QUAD] = function()
-    return build_masked_definitions(
-      2,
-      ---@param mask integer
-      ---@return integer
-      function(mask) return QUADRANT_CODEPOINTS_BY_MASK[mask + 1] end
-    )
-  end,
-  [SYMBOL_CLASS_ENUM.SEXTANT] = function()
-    return build_masked_definitions(3, sextant_codepoint)
-  end,
-  [SYMBOL_CLASS_ENUM.OCTANT] = function()
-    return build_masked_definitions(
-      4,
-      ---@param mask integer
-      ---@return integer
-      function(mask) return OCTANT_CODEPOINTS_BY_MASK[mask + 1] end
-    )
-  end,
-  [SYMBOL_CLASS_ENUM.BRAILLE] = function()
-    return build_masked_definitions(4, braille_codepoint)
-  end,
-  [SYMBOL_CLASS_ENUM.EIGHTH] = build_eighth_definitions,
-  [SYMBOL_CLASS_ENUM.WEDGE] = build_wedge_definitions,
-}
----@type table<SymbolClassEnum, SymbolClassEnum[]>
-local CLASS_EXPANSIONS = {
-  [SYMBOL_CLASS_ENUM.HALF] = {
-    SYMBOL_CLASS_ENUM.HORIZONTAL_HALF,
-    SYMBOL_CLASS_ENUM.VERTICAL_HALF,
-  },
-  [SYMBOL_CLASS_ENUM.BLOCK] = {
-    SYMBOL_CLASS_ENUM.SOLID,
-    SYMBOL_CLASS_ENUM.HORIZONTAL_HALF,
-    SYMBOL_CLASS_ENUM.VERTICAL_HALF,
-    SYMBOL_CLASS_ENUM.QUAD,
-  },
-}
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.SPACE] = function()
+  return { single_row(0, SPACE_CODEPOINT) }
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.SOLID] = function()
+  return { single_row(3, FULL_BLOCK_CODEPOINT) }
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.HORIZONTAL_HALF] = function()
+  return {
+    masked(MASK_GRID_COLUMNS, 2, 3, UPPER_HALF_CODEPOINT),
+    masked(MASK_GRID_COLUMNS, 2, 12, LOWER_HALF_CODEPOINT),
+  }
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.VERTICAL_HALF] = function()
+  return {
+    single_row(1, LEFT_HALF_CODEPOINT),
+    single_row(2, RIGHT_HALF_CODEPOINT),
+  }
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.QUAD] = function()
+  return build_masked_definitions(
+    2,
+    ---@param mask integer
+    ---@return integer
+    function(mask) return QUADRANT_CODEPOINTS_BY_MASK[mask + 1] end
+  )
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.SEXTANT] = function()
+  return build_masked_definitions(3, sextant_codepoint)
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.OCTANT] = function()
+  return build_masked_definitions(
+    4,
+    ---@param mask integer
+    ---@return integer
+    function(mask) return OCTANT_CODEPOINTS_BY_MASK[mask + 1] end
+  )
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.BRAILLE] = function()
+  return build_masked_definitions(4, braille_codepoint)
+end
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.EIGHTH] = build_eighth_definitions
+DEFINITION_BUILDERS[SYMBOL_CLASS_ENUM.WEDGE] = build_wedge_definitions
 
 ---@param class_name string
 ---@return SymbolClassEnum[]

@@ -10,7 +10,7 @@ local table_cell_picture =
   require 'scaled_markdown.mods.table.table_cell_picture'
 local table_column_fitter =
   require 'scaled_markdown.mods.table.table_column_fitter'
-local table_dto_builder = require 'scaled_markdown.mods.table.table_dto_builder'
+local table_dto_builder = require 'scaled_markdown.mods.table.dto_builder'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 
 local BORDER_WIDTH = 1
@@ -28,8 +28,8 @@ local SURROUNDING_BORDER_ROWS = 2
 ---@class table_pictures
 local table_pictures = {}
 
----@param context_dto TableContextProps
----@param capture_dto CaptureProps
+---@param context_dto TableContextDto
+---@param capture_dto CaptureDto
 ---@param area SharedTextAreaProps
 ---@return integer
 local function measure_max_columns(context_dto, capture_dto, area)
@@ -44,8 +44,8 @@ local function measure_max_columns(context_dto, capture_dto, area)
   return math.max(1, math.floor(content_width / math.max(1, column_count)))
 end
 
----@param context_dto TableContextProps
----@param capture_dto CaptureProps
+---@param context_dto TableContextDto
+---@param capture_dto CaptureDto
 ---@return fun(): TableCellLimitsProps
 function table_pictures.limits(context_dto, capture_dto)
   ---@type TableCellLimitsProps?
@@ -62,7 +62,7 @@ function table_pictures.limits(context_dto, capture_dto)
   end
 end
 
----@param context_dto TableContextProps
+---@param context_dto TableContextDto
 ---@param resolve_limits fun(): TableCellLimitsProps
 ---@return TablePictureLoaderProps
 function table_pictures.loader(context_dto, resolve_limits)
@@ -87,7 +87,7 @@ function table_pictures.loader(context_dto, resolve_limits)
   end
 end
 
----@param row_dto TableRowProps
+---@param row_dto TableRowDto
 ---@return boolean
 function table_pictures.has_any(row_dto)
   for _, cell_dto in ipairs(row_dto.cells) do
@@ -96,8 +96,8 @@ function table_pictures.has_any(row_dto)
   return false
 end
 
----@param row_dto TableRowProps
----@param table_dto TableProps
+---@param row_dto TableRowDto
+---@param table_dto TableDto
 ---@param column_widths integer[]
 ---@param cell_padding integer
 ---@param hides_source boolean

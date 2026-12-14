@@ -71,8 +71,8 @@ function latex_inline_picture.request(buf, source, mod_config, options)
   )
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto RenderContextProps<LatexConfigProps>
+---@param latex_block_dto LatexBlockDto
+---@param context_dto RenderContextDto<LatexConfigProps>
 ---@return ImageArtProps?
 local function load(latex_block_dto, context_dto)
   local slice = latex_block_dto.row_slices[1]
@@ -97,8 +97,8 @@ local function load(latex_block_dto, context_dto)
   )
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto RenderContextProps<LatexConfigProps>
+---@param latex_block_dto LatexBlockDto
+---@param context_dto RenderContextDto<LatexConfigProps>
 ---@return boolean
 function latex_inline_picture.render(latex_block_dto, context_dto)
   local art = load(latex_block_dto, context_dto)

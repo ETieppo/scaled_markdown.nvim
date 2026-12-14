@@ -301,15 +301,6 @@ function graphics_renderer.is_pending()
   return font_resolver.is_available() and terminal_capability.is_detecting()
 end
 
----@param text string
----@param style_props TextArtStyleProps
----@param width integer
----@param on_done fun(art: TextArtProps?)
-function graphics_renderer.render_async(text, style_props, width, on_done)
-  text_art_job_queue.enqueue(
-    function() return render(text, style_props, width) end,
-    on_done
-  )
-end
+graphics_renderer.render_async = text_art_job_queue.async_renderer(render)
 
 return graphics_renderer

@@ -1,5 +1,5 @@
 local LATEX_RENDERER_ENUM =
-  require 'scaled_markdown.mods.latex.latex_renderer_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_renderer_enum'
 local executable_lookup =
   require 'scaled_markdown.core.process.executable_lookup'
 local generated_block = require 'scaled_markdown.core.image.generated_block'
@@ -10,7 +10,7 @@ local latex_picture_colors =
 local latex_symbol_colorizer =
   require 'scaled_markdown.mods.latex.latex_symbol_colorizer'
 local number_rounding = require 'scaled_markdown.core.math.number_rounding'
-local ratex_generator = require 'scaled_markdown.core.image.ratex_generator'
+local ratex_generator = require 'scaled_markdown.mods.latex.ratex_generator'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
 
@@ -55,8 +55,8 @@ function latex_picture.font_size()
   )
 end
 
----@param latex_block_dto LatexBlockProps
----@param context_dto RenderContextProps<LatexConfigProps>
+---@param latex_block_dto LatexBlockDto
+---@param context_dto RenderContextDto<LatexConfigProps>
 ---@return GeneratedBlockOutcomeEnum?
 function latex_picture.render(latex_block_dto, context_dto)
   local mod_config = context_dto.mod_config

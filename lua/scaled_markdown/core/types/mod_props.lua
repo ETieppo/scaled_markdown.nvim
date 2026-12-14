@@ -7,9 +7,10 @@
 ---@field default_config ModConfigProps
 ---@field config_schema? ModConfigSchemaProps
 ---@field highlights? HighlightDefinitionsProps|(fun(mod_config: ModConfigProps): HighlightDefinitionsProps)
----@field render fun(capture_dto: CaptureProps, context_dto: RenderContextProps<ModConfigProps>)
+---@field render fun(capture_dto: CaptureDto, context_dto: RenderContextDto<ModConfigProps>)
 ---@field release? fun(buf: integer)
----@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextProps<ModConfigProps>): [string, string][]?
----@field read_inline_spans? fun(text: string, context_dto: RenderContextProps<ModConfigProps>): InlineSpanProps[]
----@field render_fenced_block? fun(fenced_block_dto: FencedBlockProps, context_dto: RenderContextProps<ModConfigProps>): boolean
+---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextDto<ModConfigProps>): [string, string][]?
+---@field read_inline_spans? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[]
+---@field render_fenced_block? fun(fenced_block_dto: FencedBlockDto, context_dto: RenderContextDto<ModConfigProps>): boolean
+---@field finish_render? fun(context_dto: RenderContextDto<ModConfigProps>, entries: ExtmarkBatchEntryProps[], start_row: integer, end_row: integer)
 ---@field check_health? fun(mod_config: ModConfigProps)

@@ -29,7 +29,7 @@ local DISPLAY_LINES = { '$$', [[x^2 % squared]], [[+ 1]], '$$' }
 
 ---@param lines string[]
 ---@param is_display? boolean
----@return LatexBlockProps
+---@return LatexBlockDto
 local function build_block(lines, is_display)
   ---@type LatexRowSliceProps[]
   local row_slices = {}
@@ -50,7 +50,7 @@ end
 
 ---@param lines string[]
 ---@param mod_config? table<string, any>
----@return RenderContextProps<LatexConfigProps>
+---@return RenderContextDto<LatexConfigProps>
 local function build_context(lines, mod_config)
   plugin_session.start_with_only(
     MOD_NAME,
@@ -68,7 +68,7 @@ local function build_context(lines, mod_config)
   local context_dto =
     render_context_builder.build(buf, vim.api.nvim_get_current_win(), writer)
   context_dto.mod_config = plugin_session.mod_config(MOD_NAME)
-  return context_dto --[[@as RenderContextProps<LatexConfigProps>]]
+  return context_dto --[[@as RenderContextDto<LatexConfigProps>]]
 end
 
 ---@return GeneratedBlockProps[]

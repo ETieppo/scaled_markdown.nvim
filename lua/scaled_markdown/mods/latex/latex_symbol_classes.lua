@@ -13,7 +13,7 @@ local LATEX_RELATION_SYMBOLS =
 local LATEX_SCRIPT_CHARACTERS =
   require 'scaled_markdown.mods.latex.latex_script_characters'
 local LATEX_SYMBOL_CLASS_ENUM =
-  require 'scaled_markdown.mods.latex.latex_symbol_class_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_symbol_class_enum'
 
 local DIGITS = '0123456789'
 local DIGIT_PATTERN = '^%d$'

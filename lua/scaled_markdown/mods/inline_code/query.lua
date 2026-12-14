@@ -1,5 +1,5 @@
 local INLINE_CODE_CAPTURE_ENUM =
-  require 'scaled_markdown.mods.inline_code.inline_code_capture_enum'
+  require 'scaled_markdown.mods.inline_code.enums.capture_enum'
 
 local INLINE_CODE_QUERY = ([[
 (code_span) @%s

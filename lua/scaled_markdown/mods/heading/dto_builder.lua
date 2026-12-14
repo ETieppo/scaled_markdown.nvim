@@ -1,4 +1,5 @@
-local HEADING_CAPTURE_ENUM = require 'scaled_markdown.mods.heading.capture_enum'
+local HEADING_CAPTURE_ENUM =
+  require 'scaled_markdown.mods.heading.enums.capture_enum'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 
 local ATX_MARKER_LEVEL_PATTERN = '^atx_h(%d)_marker$'
@@ -7,9 +8,9 @@ local SETEXT_UNDERLINE_LEVEL_PATTERN = '^setext_h(%d)_underline$'
 ---@class heading_dto_builder
 local dto_builder = {}
 
----@param capture_dto CaptureProps
+---@param capture_dto CaptureDto
 ---@param buf integer
----@return HeadingProps?
+---@return HeadingDto?
 local function build_atx(capture_dto, buf)
   local marker_node = node_children.find(
     capture_dto.node,
@@ -30,9 +31,9 @@ local function build_atx(capture_dto, buf)
   }
 end
 
----@param capture_dto CaptureProps
+---@param capture_dto CaptureDto
 ---@param buf integer
----@return HeadingProps?
+---@return HeadingDto?
 local function build_setext(capture_dto, buf)
   local underline_node = node_children.find(
     capture_dto.node,
@@ -60,9 +61,9 @@ local function build_setext(capture_dto, buf)
   }
 end
 
----@param capture_dto CaptureProps
+---@param capture_dto CaptureDto
 ---@param buf integer
----@return HeadingProps?
+---@return HeadingDto?
 function dto_builder.build(capture_dto, buf)
   if capture_dto.name == HEADING_CAPTURE_ENUM.ATX_HEADING then
     return build_atx(capture_dto, buf)

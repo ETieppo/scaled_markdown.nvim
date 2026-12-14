@@ -8,14 +8,14 @@ local capture_builder = {}
 
 ---@param lines string[]
 ---@param query_text string
----@return CaptureProps[]
+---@return CaptureDto[]
 ---@return integer
 function capture_builder.from_lines(lines, query_text)
   local buf = buffer_factory.from_lines(lines)
   local root =
     vim.treesitter.get_parser(buf, LANGUAGE_ENUM.MARKDOWN):parse()[1]:root()
   local query = vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN, query_text)
-  ---@type CaptureProps[]
+  ---@type CaptureDto[]
   local captures = {}
   for capture_id, node in query:iter_captures(root, buf) do
     captures[#captures + 1] =

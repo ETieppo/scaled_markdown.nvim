@@ -20,7 +20,7 @@ local QUOTE_MARKER_BYTE = QUOTE_MARKER:byte()
 local QUOTE_PREFIX_PATTERN = '^[%s>]*'
 local CALLOUT_MARKER_PATTERN = '()%[!(%a+)%]()'
 
----@alias QuoteContextProps RenderContextProps<QuoteConfigProps>
+---@alias QuoteContextDto RenderContextDto<QuoteConfigProps>
 
 ---@class quote_render
 local quote_render = {}
@@ -108,10 +108,10 @@ end
 
 ---@param row integer
 ---@param prefix_col integer
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 ---@return [string, string][]?
 function quote_render.decorate_line_prefix(row, prefix_col, mod_context_dto)
-  ---@type QuoteContextProps
+  ---@type QuoteContextDto
   local context_dto = mod_context_dto
   local line = context_dto.line_at(row)
   local prefix = line:match(QUOTE_PREFIX_PATTERN):sub(1, prefix_col)
@@ -141,10 +141,10 @@ function quote_render.decorate_line_prefix(row, prefix_col, mod_context_dto)
   return chunks
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function quote_render.render(capture_dto, mod_context_dto)
-  ---@type QuoteContextProps
+  ---@type QuoteContextDto
   local context_dto = mod_context_dto
   if
     node_ancestors.count_of_type(capture_dto.node, BLOCK_QUOTE_NODE_TYPE) > 0

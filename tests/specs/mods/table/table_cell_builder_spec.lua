@@ -54,7 +54,7 @@ end
 ---@param source_text string
 ---@param inline_spans? fun(text: string): InlineSpanProps[]
 ---@param resolve_limits? fun(): TableCellLimitsProps
----@return TableCellProps
+---@return TableCellDto
 local function build_cell(source_text, inline_spans, resolve_limits)
   local build = table_cell_builder.new(
     { buf = BUF, inline_spans = inline_spans or read_dollar_spans },

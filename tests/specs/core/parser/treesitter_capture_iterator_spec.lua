@@ -82,7 +82,7 @@ spec.describe('treesitter_capture_iterator', function()
         VIEWPORT_END_ROW
       )
     )
-    ---@type CaptureProps[]
+    ---@type CaptureDto[]
     local captures = {}
     treesitter_capture_iterator.for_each_capture(
       trees,
@@ -90,7 +90,7 @@ spec.describe('treesitter_capture_iterator', function()
       buf,
       VIEWPORT_START_ROW,
       VIEWPORT_END_ROW,
-      ---@param capture_dto CaptureProps
+      ---@param capture_dto CaptureDto
       function(capture_dto) captures[#captures + 1] = capture_dto end
     )
     expect.equal(

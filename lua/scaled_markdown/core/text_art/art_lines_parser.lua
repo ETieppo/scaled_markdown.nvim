@@ -1,3 +1,4 @@
+local edge_trim = require 'scaled_markdown.core.collection.edge_trim'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local LINE_SEPARATOR = '\n'
@@ -16,14 +17,7 @@ end
 ---@param lines string[]
 ---@return string[]
 function art_lines_parser.trim_blank_edges(lines)
-  local first_index, last_index = 1, #lines
-  while first_index <= last_index and utf8_text.is_blank(lines[first_index]) do
-    first_index = first_index + 1
-  end
-  while last_index >= first_index and utf8_text.is_blank(lines[last_index]) do
-    last_index = last_index - 1
-  end
-  return vim.list_slice(lines, first_index, last_index)
+  return edge_trim.trim(lines, utf8_text.is_blank)
 end
 
 ---@param lines string[]

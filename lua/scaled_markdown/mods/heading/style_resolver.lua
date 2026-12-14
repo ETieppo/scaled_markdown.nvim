@@ -10,6 +10,9 @@ local terminal_symbol_support =
 ---@class heading_style_resolver
 local style_resolver = {}
 
+---@type table<RendererEnum, StyleResolverProps>
+local STYLE_RESOLVER_BY_RENDERER = {}
+
 ---@param typeface_props HeadProps
 ---@return TextArtStyleProps?
 local function resolve_typeface_style(typeface_props)
@@ -45,13 +48,10 @@ local function resolve_figure_font_style(figure_font_props)
   return { font = figure_font_props.font }
 end
 
----@type table<RendererEnum, StyleResolverProps>
-local style_resolver_by_renderer = {
-  [RENDERER_ENUM.GRAPHICS] = resolve_graphics_style,
-  [RENDERER_ENUM.TYPEFACE] = resolve_typeface_style,
-  [RENDERER_ENUM.TOILET] = resolve_figure_font_style,
-  [RENDERER_ENUM.FIGLET] = resolve_figure_font_style,
-}
+STYLE_RESOLVER_BY_RENDERER[RENDERER_ENUM.GRAPHICS] = resolve_graphics_style
+STYLE_RESOLVER_BY_RENDERER[RENDERER_ENUM.TYPEFACE] = resolve_typeface_style
+STYLE_RESOLVER_BY_RENDERER[RENDERER_ENUM.TOILET] = resolve_figure_font_style
+STYLE_RESOLVER_BY_RENDERER[RENDERER_ENUM.FIGLET] = resolve_figure_font_style
 
 ---@param head_props HeadProps
 ---@return table<RendererEnum, TextArtStyleProps>
@@ -61,7 +61,7 @@ function style_resolver.resolve(head_props)
   ---@type table<RendererEnum, HeadProps>
   local renderer_props_by_renderer = head_props
 
-  for renderer, resolve_style in pairs(style_resolver_by_renderer) do
+  for renderer, resolve_style in pairs(STYLE_RESOLVER_BY_RENDERER) do
     local renderer_props = renderer_props_by_renderer[renderer]
     if renderer_props and config_toggle.is_enabled(renderer_props) then
       style_by_renderer[renderer] = resolve_style(renderer_props)

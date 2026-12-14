@@ -1,0 +1,12 @@
+---@meta
+
+---@class LatexBlockDto
+---@field is_display boolean
+---@field is_standalone boolean
+---@field source string
+---@field row_slices LatexRowSliceProps[]
+---@field anchor_row integer
+---@field anchor_col integer
+---@field marker_prefix? string
+---@field block_first_row? integer
+---@field block_last_row? integer

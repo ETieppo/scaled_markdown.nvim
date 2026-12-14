@@ -1,5 +1,5 @@
 local diagram_languages =
-  require 'scaled_markdown.core.diagram.diagram_languages'
+  require 'scaled_markdown.mods.code_block.diagram_languages'
 local executable_lookup =
   require 'scaled_markdown.core.process.executable_lookup'
 local expect = require 'harness.assertions'
@@ -9,7 +9,7 @@ local fake_pictures = require 'helpers.fake_pictures'
 local generated_picture = require 'scaled_markdown.core.image.generated_picture'
 local generated_block = require 'scaled_markdown.core.image.generated_block'
 local mermaid_generator =
-  require 'scaled_markdown.core.diagram.mermaid_generator'
+  require 'scaled_markdown.mods.code_block.mermaid_generator'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
@@ -18,7 +18,7 @@ local MOD_NAME = 'code_block'
 ---@type string[]
 local MERMAID_LINES = { '```mermaid', 'flowchart LR', '  A --> B', '```' }
 
----@param mermaid? DiagramProps
+---@param mermaid? CodeBlockDiagramProps
 local function start(mermaid)
   plugin_session.start_with_only(MOD_NAME, {}, {
     diagrams = {

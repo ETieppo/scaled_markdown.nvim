@@ -1,5 +1,7 @@
 local LATEX_TOKEN_KIND_ENUM =
-  require 'scaled_markdown.mods.latex.latex_token_kind_enum'
+  require 'scaled_markdown.mods.latex.enums.latex_token_kind_enum'
+local latex_token_stream =
+  require 'scaled_markdown.mods.latex.latex_token_stream'
 local latex_tokenizer = require 'scaled_markdown.mods.latex.latex_tokenizer'
 
 local OPTIONAL_OPEN = '['
@@ -16,9 +18,7 @@ local STAR = '*'
 ---@field is_environment boolean
 ---@field slots? LatexArgumentSlotsProps
 
----@class LatexTokenCursorProps
----@field tokens LatexTokenProps[]
----@field index integer
+---@class LatexTokenCursorProps: LatexTokenStreamProps
 ---@field output string[]
 ---@field frames LatexColorFrameProps[]
 
@@ -37,9 +37,7 @@ function latex_token_cursor.new(source, is_display)
   }
 end
 
----@param cursor LatexTokenCursorProps
----@return LatexTokenProps?
-function latex_token_cursor.peek(cursor) return cursor.tokens[cursor.index] end
+latex_token_cursor.peek = latex_token_stream.peek
 
 ---@param cursor LatexTokenCursorProps
 ---@return LatexColorFrameProps
@@ -54,9 +52,7 @@ end
 ---@param cursor LatexTokenCursorProps
 ---@return string
 function latex_token_cursor.copy_token(cursor)
-  local token = cursor.tokens[cursor.index]
-  cursor.index = cursor.index + 1
-  local text = latex_tokenizer.to_source(token)
+  local text = latex_tokenizer.to_source(latex_token_stream.advance(cursor))
   latex_token_cursor.emit(cursor, text)
   return text
 end

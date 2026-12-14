@@ -3,7 +3,7 @@ local highlight_override =
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
-local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.text_capture_enum'
+local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.enums.capture_enum'
 local text_highlight = require 'scaled_markdown.mods.text.highlight'
 
 ---@type table<string, string>
@@ -13,15 +13,15 @@ local HIGHLIGHT_GROUP_BY_CAPTURE = {
   [TEXT_CAPTURE_ENUM.STRIKETHROUGH] = text_highlight.GROUPS.STRIKETHROUGH,
 }
 
----@alias TextContextProps RenderContextProps<TextConfigProps>
+---@alias TextContextDto RenderContextDto<TextConfigProps>
 
 ---@class text_render
 local text_render = {}
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function text_render.render(capture_dto, mod_context_dto)
-  ---@type TextContextProps
+  ---@type TextContextDto
   local context_dto = mod_context_dto
   if capture_dto.name == TEXT_CAPTURE_ENUM.DELIMITER then
     if context_dto.mod_config.conceal_delimiters then

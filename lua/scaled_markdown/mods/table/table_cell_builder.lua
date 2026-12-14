@@ -7,7 +7,7 @@ local PICTURE_FILL = ' '
 local ESCAPED_PIPE_PATTERN = '\\|'
 local PIPE = '|'
 
----@alias TableCellBuilderProps fun(text: string): TableCellProps
+---@alias TableCellBuilderProps fun(text: string): TableCellDto
 
 ---@class TableCellLimitsProps
 ---@field max_columns integer
@@ -16,7 +16,7 @@ local PIPE = '|'
 ---@class table_cell_builder
 local table_cell_builder = {}
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param text string
 ---@param highlight? string
 local function append(cell_dto, text, highlight)
@@ -25,7 +25,7 @@ local function append(cell_dto, text, highlight)
   cell_dto.text = cell_dto.text .. text
 end
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param source_text string
 local function append_source(cell_dto, source_text)
   local parsed_dto = table_cell_parser.parse(source_text)
@@ -35,10 +35,10 @@ end
 
 ---@param text string
 ---@param spans InlineSpanProps[]
----@param append_span fun(cell_dto: TableCellProps, span: InlineSpanProps)
----@return TableCellProps
+---@param append_span fun(cell_dto: TableCellDto, span: InlineSpanProps)
+---@return TableCellDto
 local function compose(text, spans, append_span)
-  ---@type TableCellProps
+  ---@type TableCellDto
   local cell_dto = { text = '', segments = {} }
   local next_index = 1
   for _, span in ipairs(spans) do
@@ -50,7 +50,7 @@ local function compose(text, spans, append_span)
   return cell_dto
 end
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param span InlineSpanProps
 local function append_as_text(cell_dto, span)
   for _, chunk in ipairs(span.chunks) do
@@ -62,7 +62,7 @@ end
 ---@param spans InlineSpanProps[]
 ---@param limits TableCellLimitsProps
 ---@param buf integer
----@return TableCellProps
+---@return TableCellDto
 local function compose_with_pictures(text, spans, limits, buf)
   ---@type TableInlinePictureProps[]
   local inline_pictures = {}
@@ -98,7 +98,7 @@ local function compose_with_pictures(text, spans, limits, buf)
   return cell_dto
 end
 
----@param context_dto TableContextProps
+---@param context_dto TableContextDto
 ---@param resolve_limits fun(): TableCellLimitsProps
 ---@return TableCellBuilderProps
 function table_cell_builder.new(context_dto, resolve_limits)
@@ -113,9 +113,9 @@ function table_cell_builder.new(context_dto, resolve_limits)
   end
 end
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param column_width integer
----@return TableCellProps
+---@return TableCellDto
 function table_cell_builder.fit(cell_dto, column_width)
   if
     cell_dto.text_only

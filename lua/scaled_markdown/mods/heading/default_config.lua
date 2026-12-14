@@ -1,7 +1,7 @@
 local HEADING_LINE_STYLE_ENUM =
-  require 'scaled_markdown.mods.heading.line_style_enum'
+  require 'scaled_markdown.mods.heading.enums.line_style_enum'
 local ICON_POSITION_ENUM =
-  require 'scaled_markdown.mods.heading.icon_position_enum'
+  require 'scaled_markdown.mods.heading.enums.icon_position_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 
 ---@type HeadingConfigProps

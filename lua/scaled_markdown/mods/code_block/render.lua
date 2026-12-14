@@ -1,13 +1,14 @@
+local GENERATED_BLOCK_OUTCOME_ENUM =
+  require 'scaled_markdown.core.enums.generated_block_outcome_enum'
 local config_toggle = require 'scaled_markdown.core.config.config_toggle'
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
-local code_block_diagram =
-  require 'scaled_markdown.mods.code_block.code_block_diagram'
+local diagram_block = require 'scaled_markdown.mods.code_block.diagram_block'
 local code_block_dto_builder =
-  require 'scaled_markdown.mods.code_block.code_block_dto_builder'
+  require 'scaled_markdown.mods.code_block.dto_builder'
 local fenced_block_dto_builder =
   require 'scaled_markdown.mods.code_block.fenced_block_dto_builder'
 local language_config =
@@ -26,13 +27,13 @@ local virtual_text_chunks =
 local BORDER_COLUMN_COUNT = 2
 local TITLE_DECORATION_WIDTH = 6
 
----@alias CodeBlockContextProps RenderContextProps<CodeBlockConfigProps>
+---@alias CodeBlockContextDto RenderContextDto<CodeBlockConfigProps>
 
 ---@class code_block_render
 local code_block_render = {}
 
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 ---@return integer
 local function measure_content_width(code_block_dto, context_dto)
   local widest = 0
@@ -56,8 +57,8 @@ local function build_title(language, language_props)
   return (language_props.icon or '') .. language
 end
 
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 ---@return integer
 local function resolve_box_width(code_block_dto, context_dto)
   local mod_config = context_dto.mod_config
@@ -81,8 +82,8 @@ end
 
 ---@param row integer
 ---@param border_text string
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function overlay_border(row, border_text, code_block_dto, context_dto)
   local source_width = node_width.measure_source_width(
     context_dto.line_at(row),
@@ -105,8 +106,8 @@ end
 ---@param row integer
 ---@param highlight_group string
 ---@param box_width integer
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function render_side_borders(
   row,
   highlight_group,
@@ -146,8 +147,8 @@ end
 ---@param prefix_row integer
 ---@param border_text string
 ---@param is_above boolean
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function attach_virtual_border(
   row,
   prefix_row,
@@ -167,7 +168,7 @@ local function attach_virtual_border(
   })
 end
 
----@param code_block_dto CodeBlockProps
+---@param code_block_dto CodeBlockDto
 ---@return boolean
 local function has_content_rows(code_block_dto)
   return code_block_dto.first_content_row <= code_block_dto.last_content_row
@@ -177,8 +178,8 @@ end
 ---@param border_text string
 ---@param anchor_row integer
 ---@param is_above boolean
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function render_border(
   fence_row,
   border_text,
@@ -206,8 +207,8 @@ local function render_border(
 end
 
 ---@param box_width integer
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function render_top_border(box_width, code_block_dto, context_dto)
   render_border(
     code_block_dto.opening_fence_row,
@@ -223,8 +224,8 @@ local function render_top_border(box_width, code_block_dto, context_dto)
 end
 
 ---@param box_width integer
----@param code_block_dto CodeBlockProps
----@param context_dto CodeBlockContextProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
 local function render_bottom_border(box_width, code_block_dto, context_dto)
   render_border(
     code_block_dto.closing_fence_row,
@@ -236,8 +237,8 @@ local function render_bottom_border(box_width, code_block_dto, context_dto)
   )
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function code_block_render.render(capture_dto, mod_context_dto)
   local code_block_dto =
     code_block_dto_builder.build(capture_dto, mod_context_dto.buf)
@@ -246,7 +247,7 @@ function code_block_render.render(capture_dto, mod_context_dto)
     code_block_dto.language
   )
   if not config_toggle.is_enabled(language_props) then return end
-  ---@type CodeBlockContextProps
+  ---@type CodeBlockContextDto
   local context_dto =
     render_context_builder.with_mod_config(mod_context_dto, language_props)
   local fenced_block_dto =
@@ -254,7 +255,8 @@ function code_block_render.render(capture_dto, mod_context_dto)
   if
     fenced_block_dto
     and (
-      code_block_diagram.render(fenced_block_dto, context_dto)
+      diagram_block.render(context_dto, fenced_block_dto)
+        == GENERATED_BLOCK_OUTCOME_ENUM.DRAWN
       or context_dto.render_fenced_block(fenced_block_dto)
     )
   then

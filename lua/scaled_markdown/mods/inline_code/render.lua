@@ -1,5 +1,5 @@
 local INLINE_CODE_CAPTURE_ENUM =
-  require 'scaled_markdown.mods.inline_code.inline_code_capture_enum'
+  require 'scaled_markdown.mods.inline_code.enums.capture_enum'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local drawn_elsewhere = require 'scaled_markdown.core.parser.drawn_elsewhere'
@@ -13,13 +13,13 @@ local inline_code_highlight =
   require 'scaled_markdown.mods.inline_code.highlight'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
----@alias InlineCodeContextProps RenderContextProps<InlineCodeConfigProps>
+---@alias InlineCodeContextDto RenderContextDto<InlineCodeConfigProps>
 
 ---@class inline_code_render
 local inline_code_render = {}
 
 ---@param content_range TextRangeProps
----@param context_dto InlineCodeContextProps
+---@param context_dto InlineCodeContextDto
 ---@return InlineCodeCharacterProps[]
 local function collect_characters(content_range, context_dto)
   ---@type InlineCodeCharacterProps[]
@@ -55,7 +55,7 @@ end
 ---@param col integer
 ---@param first_column integer
 ---@param total_width integer
----@param context_dto InlineCodeContextProps
+---@param context_dto InlineCodeContextDto
 local function add_padding(row, col, first_column, total_width, context_dto)
   ---@type [string, string][]
   local chunks = {}
@@ -75,7 +75,7 @@ end
 ---@param characters InlineCodeCharacterProps[]
 ---@param first_column integer
 ---@param total_width integer
----@param context_dto InlineCodeContextProps
+---@param context_dto InlineCodeContextDto
 local function highlight_gradient(
   characters,
   first_column,
@@ -97,8 +97,8 @@ local function highlight_gradient(
   end
 end
 
----@param capture_dto CaptureProps
----@param context_dto InlineCodeContextProps
+---@param capture_dto CaptureDto
+---@param context_dto InlineCodeContextDto
 local function render_code_span(capture_dto, context_dto)
   local content_range =
     inline_code_content.range(capture_dto, context_dto.line_at)
@@ -145,10 +145,10 @@ local function render_code_span(capture_dto, context_dto)
   )
 end
 
----@param capture_dto CaptureProps
----@param mod_context_dto RenderContextProps<ModConfigProps>
+---@param capture_dto CaptureDto
+---@param mod_context_dto RenderContextDto<ModConfigProps>
 function inline_code_render.render(capture_dto, mod_context_dto)
-  ---@type InlineCodeContextProps
+  ---@type InlineCodeContextDto
   local context_dto = mod_context_dto
   if capture_dto.name == INLINE_CODE_CAPTURE_ENUM.DELIMITER then
     context_dto.writer.set_extmark(

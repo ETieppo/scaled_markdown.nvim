@@ -1,6 +1,6 @@
-local ALIGNMENT_ENUM = require 'scaled_markdown.mods.table.alignment_enum'
+local ALIGNMENT_ENUM = require 'scaled_markdown.mods.table.enums.alignment_enum'
 local TABLE_ROW_KIND_ENUM =
-  require 'scaled_markdown.mods.table.table_row_kind_enum'
+  require 'scaled_markdown.mods.table.enums.table_row_kind_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
@@ -23,14 +23,14 @@ local LEADING_WIDTH_FUNCTION_BY_ALIGNMENT = {
   end,
   [ALIGNMENT_ENUM.RIGHT] = function(free_width) return free_width end,
 }
----@type TableCellProps
+---@type TableCellDto
 local EMPTY_CELL = { text = '', segments = {} }
 
 ---@class table_row_builder
 local table_row_builder = {}
 
 ---@param segments GradientSegmentProps[]
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param leading_width integer
 ---@param trailing_width integer
 ---@param cell_highlights TableCellHighlightsProps
@@ -55,9 +55,9 @@ local function append_cell_segments(
     { text = string.rep(' ', trailing_width), highlight = cell_highlights.text }
 end
 
----@param cell_dtos TableCellProps[]
+---@param cell_dtos TableCellDto[]
 ---@param cell_highlights TableCellHighlightsProps
----@param table_dto TableProps
+---@param table_dto TableDto
 ---@param column_widths integer[]
 ---@param cell_padding integer
 ---@return GradientSegmentProps[]
@@ -90,7 +90,7 @@ local function build_cell_line_segments(
   return segments
 end
 
----@param cell_dto TableCellProps
+---@param cell_dto TableCellDto
 ---@param alignment AlignmentEnum?
 ---@param column_width integer
 ---@return integer leading_width
@@ -103,11 +103,11 @@ function table_row_builder.leading_width(cell_dto, alignment, column_width)
   return resolve_leading_width(free_width), free_width
 end
 
----@param row_dto TableRowProps
+---@param row_dto TableRowDto
 ---@param column_widths integer[]
----@return TableCellProps[][]
+---@return TableCellDto[][]
 local function wrap_row_cells(row_dto, column_widths)
-  ---@type TableCellProps[][]
+  ---@type TableCellDto[][]
   local cell_lines = {}
   for column_index, column_width in ipairs(column_widths) do
     local cell_dto = table_cell_builder.fit(
@@ -125,8 +125,8 @@ local function wrap_row_cells(row_dto, column_widths)
   return cell_lines
 end
 
----@param row_dto TableRowProps
----@param table_dto TableProps
+---@param row_dto TableRowDto
+---@param table_dto TableDto
 ---@param column_widths integer[]
 ---@param padded_widths integer[]
 ---@param cell_padding integer
