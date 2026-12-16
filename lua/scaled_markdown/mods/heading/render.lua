@@ -163,7 +163,9 @@ end
 ---@param context_dto HeadingContextDto
 local function render_single_line_text(heading_dto, head_props, context_dto)
   local plain_props = renderer_style.plain(head_props)
-  if not config_toggle.is_enabled(plain_props) then return end
+  if heading_dto.text == '' or not config_toggle.is_enabled(plain_props) then
+    return
+  end
   local line_chunks = line_builder.build(heading_dto, plain_props)
   local offset = center_offset(
     heading_dto,
@@ -214,6 +216,7 @@ local function request_art(
   local spans = context_dto.inline_spans(source_text)
   local plain_text, link_mask = inline_text.to_plain(source_text, spans)
   heading_dto.text = plain_text
+  if plain_text == '' then return nil end
   if head_props.link_color then
     heading_dto.link_mask = link_mask
     inline_text.add_link_color(link_mask, style_by_renderer)

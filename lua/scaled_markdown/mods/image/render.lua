@@ -1,13 +1,10 @@
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local decorated_label = require 'scaled_markdown.core.render.decorated_label'
-local node_children = require 'scaled_markdown.core.parser.node_children'
 local node_range = require 'scaled_markdown.core.parser.node_range'
 local image_block = require 'scaled_markdown.core.image.image_block'
 local image_link = require 'scaled_markdown.core.image.image_link'
 local image_highlight = require 'scaled_markdown.mods.image.highlight'
-
-local IMAGE_DESCRIPTION_NODE_TYPE = 'image_description'
 
 ---@alias ImageContextDto RenderContextDto<ImageConfigProps>
 
@@ -36,8 +33,7 @@ function image_render.render(capture_dto, mod_context_dto)
   ---@type ImageContextDto
   local context_dto = mod_context_dto
   if draw_picture(capture_dto, context_dto) then return end
-  local description_node =
-    node_children.find_by_type(capture_dto.node, IMAGE_DESCRIPTION_NODE_TYPE)
+  local description_node = image_link.find_description(capture_dto.node)
   if not description_node then return end
   decorated_label.render(
     context_dto.writer,

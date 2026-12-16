@@ -1,11 +1,12 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
+local image_link = require 'scaled_markdown.core.image.image_link'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local node_children = require 'scaled_markdown.core.parser.node_children'
-local text_edits = require 'scaled_markdown.core.text.text_edits'
 
 local DELIMITER_CAPTURE = 'delimiter'
 local LINK_CAPTURE = 'link'
+local IMAGE_CAPTURE = 'image'
 local AUTOLINK_CAPTURE = 'autolink'
 local ESCAPE_CAPTURE = 'escape'
 local LINK_TEXT_NODE_TYPE = 'link_text'
@@ -17,6 +18,7 @@ local MARKUP_QUERY = ([[
 (code_span_delimiter) @%s
 (inline_link) @%s
 (full_reference_link) @%s
+(image) @%s
 (uri_autolink) @%s
 (email_autolink) @%s
 (backslash_escape) @%s
@@ -25,6 +27,7 @@ local MARKUP_QUERY = ([[
   DELIMITER_CAPTURE,
   LINK_CAPTURE,
   LINK_CAPTURE,
+  IMAGE_CAPTURE,
   AUTOLINK_CAPTURE,
   AUTOLINK_CAPTURE,
   ESCAPE_CAPTURE
@@ -57,13 +60,31 @@ end
 
 ---@param ranges TextIndexRangeProps[]
 ---@param node TSNode
-local function add_link_ranges(ranges, node)
-  local text_node = node_children.find_by_type(node, LINK_TEXT_NODE_TYPE)
-  if not text_node then return end
+---@param text_node TSNode
+local function add_ranges_around(ranges, node, text_node)
   local _, start_col, _, end_col = node:range()
   local _, text_start_col, _, text_end_col = text_node:range()
   add_range(ranges, start_col, text_start_col)
   add_range(ranges, text_end_col, end_col)
+end
+
+---@param ranges TextIndexRangeProps[]
+---@param node TSNode
+local function add_link_ranges(ranges, node)
+  local text_node = node_children.find_by_type(node, LINK_TEXT_NODE_TYPE)
+  if text_node then add_ranges_around(ranges, node, text_node) end
+end
+
+---@param ranges TextIndexRangeProps[]
+---@param node TSNode
+local function add_image_ranges(ranges, node)
+  local description_node = image_link.find_description(node)
+  if description_node then
+    add_ranges_around(ranges, node, description_node)
+    return
+  end
+  local _, start_col, _, end_col = node:range()
+  add_range(ranges, start_col, end_col)
 end
 
 ---@param ranges TextIndexRangeProps[]
@@ -75,6 +96,8 @@ local function add_capture_ranges(ranges, capture_name, node)
     add_range(ranges, start_col, end_col)
   elseif capture_name == LINK_CAPTURE then
     add_link_ranges(ranges, node)
+  elseif capture_name == IMAGE_CAPTURE then
+    add_image_ranges(ranges, node)
   elseif capture_name == AUTOLINK_CAPTURE then
     add_range(ranges, start_col, start_col + AUTOLINK_DELIMITER_WIDTH)
     add_range(ranges, end_col - AUTOLINK_DELIMITER_WIDTH, end_col)
@@ -120,34 +143,6 @@ function inline_markup.link_text_ranges(text)
     end
   end
   return ranges
-end
-
----@param text string
----@return TextEditProps[]
-function inline_markup.removal_edits(text)
-  ---@type TextEditProps[]
-  local edits = {}
-  for _, range in ipairs(inline_markup.syntax_ranges(text)) do
-    edits[#edits + 1] = {
-      start_index = range.start_index,
-      end_index = range.end_index,
-      replacement = '',
-    }
-  end
-  return edits
-end
-
----@param text string
----@return string
-function inline_markup.strip(text)
-  ---@type string[]
-  local parts = {}
-  text_edits.apply(
-    text,
-    inline_markup.removal_edits(text),
-    function(piece) parts[#parts + 1] = piece end
-  )
-  return table.concat(parts)
 end
 
 return inline_markup

@@ -3,6 +3,7 @@ local node_children = require 'scaled_markdown.core.parser.node_children'
 
 local LINK_TEXT_NODE_TYPE = 'link_text'
 local LINK_DESTINATION_NODE_TYPE = 'link_destination'
+local DESCRIPTION_NODE_TYPE = 'image_description'
 local IMAGE_NODE_TYPE = 'image'
 local IMAGE_MARKER = '!['
 local LAST_VISIBLE_PATTERN = '^.*%S'
@@ -41,6 +42,12 @@ function image_link.find_wrapper(image_node)
 end
 
 ---@param image_node TSNode
+---@return TSNode?
+function image_link.find_description(image_node)
+  return node_children.find_by_type(image_node, DESCRIPTION_NODE_TYPE)
+end
+
+---@param image_node TSNode
 ---@param source integer|string
 ---@return string?
 function image_link.read_source(image_node, source)
@@ -64,12 +71,20 @@ local function collect_images(node, images)
 end
 
 ---@param text string
----@return string?
-function image_link.read_standalone_source(text)
-  if not text:find(IMAGE_MARKER, 1, true) then return nil end
+---@return TSNode[]
+function image_link.find_all(text)
   ---@type TSNode[]
   local images = {}
-  collect_images(markdown_tree.inline_root(text), images)
+  if text:find(IMAGE_MARKER, 1, true) then
+    collect_images(markdown_tree.inline_root(text), images)
+  end
+  return images
+end
+
+---@param text string
+---@return string?
+function image_link.read_standalone_source(text)
+  local images = image_link.find_all(text)
   if #images ~= 1 then return nil end
   local _, start_col, _, end_col = images[1]:range()
   local wrapper = image_link.find_wrapper(images[1])

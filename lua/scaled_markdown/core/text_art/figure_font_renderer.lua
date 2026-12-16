@@ -6,6 +6,8 @@ local executable_lookup =
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
 local END_OF_OPTIONS = '--'
+local NO_BREAK_SPACE = '\u{A0}'
+local SPACE = ' '
 
 ---@class figure_font_renderer
 local figure_font_renderer = {}
@@ -23,7 +25,7 @@ local function build_command(command_props, text, style_props, width)
     command_props.width_flag,
     tostring(width),
     END_OF_OPTIONS,
-    text,
+    (text:gsub(NO_BREAK_SPACE, SPACE)),
   }
 end
 

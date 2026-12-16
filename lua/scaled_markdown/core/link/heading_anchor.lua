@@ -1,5 +1,5 @@
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
-local inline_markup = require 'scaled_markdown.core.text.inline_markup'
+local inline_plain_text = require 'scaled_markdown.core.text.inline_plain_text'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local query_matches = require 'scaled_markdown.core.parser.query_matches'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
@@ -36,7 +36,7 @@ end
 function heading_anchor.slug(text)
   ---@type string[]
   local kept = {}
-  local lowered = vim.fn.tolower(inline_markup.strip(text))
+  local lowered = vim.fn.tolower(inline_plain_text.without_images(text))
   for _, character in ipairs(utf8_text.split_characters(lowered)) do
     if character == SPACE or character == HYPHEN then
       kept[#kept + 1] = HYPHEN
