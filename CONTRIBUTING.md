@@ -12,6 +12,18 @@ Thanks for your interest in contributing. This guide explains how the plugin is 
 
 ## Development workflow
 
+To load your checkout in Neovim with [lazy.nvim](https://github.com/folke/lazy.nvim), point `dir` at it:
+
+```lua
+return {
+  dir = '~/scaled_markdown.nvim',
+  ft = 'markdown',
+  opts = {},
+}
+```
+
+Then use the `make` targets:
+
 ```sh
 make check
 make test
@@ -21,6 +33,7 @@ make format
 | Target              | What it does                                                         |
 | ------------------- | -------------------------------------------------------------------- |
 | `make check`        | Runs `lint` (LuaLS at `Information` level) and `format-check`        |
+| `make lint`         | Type checks with lua-language-server                                 |
 | `make test`         | Runs every spec in a clean headless Neovim, one process per spec     |
 | `make format`       | Formats `lua/` and `tests/` with StyLua                              |
 | `make` / `make all` | `check` followed by `test`                                           |
@@ -58,12 +71,16 @@ The kernel never knows which mods exist. It only knows the `ModProps` contract.
 | `parser/`                              | Iterates tree-sitter captures and builds `CaptureDto`                 |
 | `render/`                              | Render pipeline, extmark writer, conceal, reveal, viewport            |
 | `highlight/`                           | Color math, gradients, theme-aware highlight groups                   |
-| `text_art/`, `font/`, `raster/`, `symbolize/` | Scaled text: renderers, pure Lua font engine, rasterizer, symbol art |
-| `terminal/`                            | Terminal capabilities, Kitty graphics, sixel, tmux passthrough        |
+| `text_art/`                            | Scaled text: the renderers, caching and async rendering               |
+| `font/`                                | TrueType/CFF parsing, font discovery and matching, in pure Lua        |
+| `raster/`                              | Outline flattening and coverage rasterization                         |
+| `symbolize/`                           | Fitting a bitmap to Unicode symbols                                   |
+| `terminal/`                            | Terminal capabilities, cell size, Kitty graphics, sixel, tmux passthrough |
 | `image/`                               | Pictures: finding the file, converting it, sizing it to the windows   |
 | `link/`                                | Following links: the link under the cursor, anchors, opening targets  |
 | `cache/`, `file/`, `collection/`       | Recency tracking for caches, reading files, list and map helpers      |
-| `html/`, `border/`, `layout/`, `text/` | Shared building blocks used by more than one mod                      |
+| `html/`                                | HTML tag parsing, element pairing and rendering                       |
+| `border/`, `layout/`, `text/`          | Shared building blocks used by more than one mod                      |
 | `enums/`, `types/`, `dtos/`            | Shared enums, LuaCATS data structures and DTOs                        |
 
 ### The plug-ins (`mods/`)
@@ -123,7 +140,7 @@ Use `mods/thematic_break/` as the minimal reference.
 3. Return a `ModProps` table from `init.lua` with `name = '<name>'` and the right `LANGUAGE_ENUM` value.
 4. Add `require 'scaled_markdown.mods.<name>'` to `MOD_PROPS_LIST` in `lua/scaled_markdown/init.lua`. The order of that list is the render order.
 5. Add specs under `tests/specs/mods/<name>/` and, when relevant, an example to `tests/fixtures/all_components.md`.
-6. Document the mod and its options in `README.md`.
+6. Document the mod: its options in `README.md`, and how it behaves in `docs/`.
 
 If the mod needs something the kernel does not offer yet, add it to `core/` as a generic service in its own pull request or commit, then use it from the mod.
 
@@ -219,7 +236,13 @@ docs(readme): document the sixel renderer
 3. Make sure `make` passes and that you checked the result in a real Neovim session.
 4. Title the pull request with a Conventional Commit header; it becomes the squash commit message.
 5. In the description, explain the motivation, what changed, and how you verified it. Add screenshots for visual changes, and the terminal used (Kitty, WezTerm, Ghostty, tmux, ...) for anything involving graphics.
-6. Update `README.md` whenever options, commands or behavior change.
+6. Update the documentation in the same pull request, each kind in its own place:
+
+| Change                                             | Where                                 |
+| -------------------------------------------------- | ------------------------------------- |
+| Options, commands, keys, requirements and warnings | `README.md`                           |
+| How a feature behaves beyond its options           | The page of the feature in `docs/`    |
+| Architecture, tooling and conventions              | `CONTRIBUTING.md`                     |
 
 ## Reporting issues
 
