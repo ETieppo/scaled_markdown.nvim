@@ -8,6 +8,8 @@ local extmark_writer = require 'scaled_markdown.core.render.extmark_writer'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local inlaid_picture_registry =
+  require 'scaled_markdown.core.render.inlaid_picture_registry'
 local fenced_block_renderer =
   require 'scaled_markdown.core.render.fenced_block_renderer'
 local inline_span_reader =
@@ -115,6 +117,7 @@ function render_pipeline.clear(buf)
     if registered_mod.props.release then registered_mod.props.release(buf) end
   end
   image_placement_registry.clear(buf)
+  inlaid_picture_registry.clear(buf)
   picture_lifecycle.clear(buf)
   html_alignment.release(buf)
   extmark_batch.forget(buf)
@@ -148,6 +151,7 @@ function render_pipeline.render(buf)
     return
   end
   image_placement_registry.clear(buf)
+  inlaid_picture_registry.clear(buf)
   picture_lifecycle.begin_render(buf)
   local revealed_rows =
     reveal_range.collect_revealed_rows(win, config_store.get().reveal)

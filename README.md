@@ -106,7 +106,7 @@ Without a plugin manager, call `require('scaled_markdown').setup({})`.
 | Any other                                                                        | As text art     | No                                       |
 
 > [!IMPORTANT]
-> Pictures, videos, diagrams and typeset math need a **sixel** terminal and ImageMagick. Everywhere else images show their icon and label, Mermaid blocks stay code blocks and math is laid out as text.
+> Pictures, videos, diagrams and typeset math need a **sixel** terminal and ImageMagick. Everywhere else images show their icon and label (a small one in a heading is [drawn in its line](docs/pictures.md#images-in-headings) on Kitty terminals too), Mermaid blocks stay code blocks and math is laid out as text.
 
 > [!WARNING]
 > - **iTerm2**: headings only blend in when the background of the iTerm2 profile matches the colorscheme.

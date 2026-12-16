@@ -42,6 +42,7 @@ local NO_INK_WIDTH = 0
 ---@class GraphicsImageProps
 ---@field bitmap CoverageBitmapProps
 ---@field link_coverage? CoverageBitmapProps
+---@field picture_colors? table<integer, string>
 ---@field ink_width integer
 ---@field width integer
 ---@field height integer
@@ -79,6 +80,7 @@ end
 ---@param line_masks? string[]
 ---@return CoverageBitmapProps bitmap
 ---@return CoverageBitmapProps? link_coverage
+---@return table<integer, string>? picture_colors
 local function rasterize_lines(face, lines, scale, inlays, line_masks)
   local inlay_ascent, inlay_descent = graphics_inlay.measure(inlays)
   local ascent = math.max(inlay_ascent, math.ceil(face.ascender * scale))
@@ -107,13 +109,16 @@ local function rasterize_lines(face, lines, scale, inlays, line_masks)
     })
   end
   local bitmap = coverage_rasterizer.to_bitmap(canvas)
+  ---@type table<integer, string>
+  local picture_colors = {}
   for line_index, layout in ipairs(layouts) do
     graphics_inlay.draw_line(
       bitmap,
       inlays,
       layout.placements,
       scale,
-      ascent + (line_index - 1) * line_height
+      ascent + (line_index - 1) * line_height,
+      picture_colors
     )
   end
   local link_coverage = line_masks
@@ -126,7 +131,7 @@ local function rasterize_lines(face, lines, scale, inlays, line_masks)
       width = canvas_width,
       height = #lines * line_height,
     }, line_masks)
-  return bitmap, link_coverage
+  return bitmap, link_coverage, next(picture_colors) and picture_colors or nil
 end
 
 ---@param style_props TextArtStyleProps
@@ -156,7 +161,11 @@ local function resolve_inlays(face, text, style_props, scale, max_width)
     and graphics_inlay.load_all(
       style_props.inlay_paths,
       graphics_renderer.font_size(style_props),
-      max_width
+      max_width,
+      style_props.inlay_keeps_colors,
+      terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
+          and graphics_sixel_builder.MAX_PICTURE_COLORS
+        or nil
     )
   if not inlays then return face, text, {} end
   return graphics_inlay.extend_face(face, inlays, scale),
@@ -179,7 +188,7 @@ local function render_image(text, style_props, width, cell_size)
     resolve_inlays(font_face, text, style_props, scale, max_width)
   local lines = text_word_wrapper.wrap(face, shown_text, max_width / scale)
   if #lines == 0 then return nil end
-  local bitmap, link_coverage = rasterize_lines(
+  local bitmap, link_coverage, picture_colors = rasterize_lines(
     face,
     lines,
     scale,
@@ -191,6 +200,7 @@ local function render_image(text, style_props, width, cell_size)
   return {
     bitmap = bitmap,
     link_coverage = link_coverage,
+    picture_colors = picture_colors,
     ink_width = ink_width,
     width = round_up_to_multiple(ink_width, cell_size.width),
     height = round_up_to_multiple(bitmap.height, cell_size.height),
@@ -230,7 +240,8 @@ local function place_sixel_image(image, style_props, columns, rows)
     image.height,
     style_props.gradient_colors,
     terminal_image_background.resolve(),
-    build_link_ink(image, style_props)
+    build_link_ink(image, style_props),
+    image.picture_colors
   )
   return {
     lines = build_blank_lines(columns, rows),
@@ -264,7 +275,8 @@ local function place_image(image, style_props, cell_size, protocol)
       image.width,
       image.height,
       style_props.gradient_colors,
-      build_link_ink(image, style_props)
+      build_link_ink(image, style_props),
+      image.picture_colors
     ),
     pixel_width = image.width,
     pixel_height = image.height,

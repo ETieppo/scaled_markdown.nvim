@@ -14,6 +14,35 @@ Everything else keeps showing its icon and label: images that share a line with 
 - Tags around an `<img>` on its line, such as `<p align="center"><img src="path"></p>`, do not count as text: the picture is drawn. One inside `<a>` is drawn without the link icon, and so is `[![alt](path)](url)`.
 - A path is relative to the document; a leading `/` means the repository root, as on GitHub.
 
+## Images in headings
+
+With the `graphics` renderer and ImageMagick, on sixel and Kitty terminals alike, a small image in a heading is drawn beside its text, in its own colors: `# Project ![Logo](logo.png)` or `# <img src="logo.svg" width="32"> Project`.
+
+- It follows GitHub's proportions: it grows as much as the heading text does, stands on the baseline, and obeys `width` and `height` on an `<img>`.
+- An image wider than the heading's line, or taller than eight times its text (256 CSS pixels in an H1), is not drawn in it: the heading shows its alt text. Give it a `width` to bring it into the line.
+- Remote images, videos and files whose size cannot be read, such as `.svgz`, keep their alt text too. An animated image shows its first frame.
+
+### With another image plugin
+
+On a Kitty terminal, a plugin such as [snacks.nvim](https://github.com/folke/snacks.nvim) can draw the images this one leaves out. So that it skips those already drawn in a heading, `scaled_markdown.nvim` registers the treesitter predicate `#scaled-markdown-inlaid?`, which is true for an image drawn there. For snacks, replace its `images` queries after `setup`:
+
+```lua
+vim.treesitter.query.set('markdown_inline', 'images', [[
+((image
+  [
+    (link_destination) @image.src
+    (image_description (shortcut_link ((link_text) @image.src)))
+  ]
+  (#gsub! @image.src "|.*" "")
+  (#gsub! @image.src "^<" "")
+  (#gsub! @image.src ">$" "")
+) @image
+  (#not-scaled-markdown-inlaid? @image))
+]])
+```
+
+The `html` query, for `<img>`, takes the same last line in each of its patterns.
+
 ## Size and position
 
 - A picture keeps its own size and only shrinks to fit the window, or `max_width` when that is narrower. When several windows show the document, it fits the narrowest and shortest of them, since its size is shared.

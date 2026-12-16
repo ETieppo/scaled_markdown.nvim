@@ -31,6 +31,7 @@ end
 ---@param image_height integer
 ---@param gradient_colors string[]
 ---@param link_ink? GraphicsLinkInkProps
+---@param picture_colors? table<integer, string>
 ---@return string
 function graphics_pixel_encoder.encode_rgba(
   bitmap,
@@ -38,7 +39,8 @@ function graphics_pixel_encoder.encode_rgba(
   image_width,
   image_height,
   gradient_colors,
-  link_ink
+  link_ink,
+  picture_colors
 )
   local column_colors = build_column_colors(gradient_colors, ink_width)
   local link_rgb = link_ink and color_math.hex_to_rgb(link_ink.color)
@@ -57,7 +59,11 @@ function graphics_pixel_encoder.encode_rgba(
             and bitmap.values[row_base + column]
           or 0
         local alpha = rgba_pixel.alpha(coverage)
-        if alpha > 0 then
+        local picture_color = picture_colors
+          and picture_colors[row_base + column]
+        if alpha > 0 and picture_color then
+          pixels[column] = picture_color .. string.char(alpha)
+        elseif alpha > 0 then
           local is_link =
             graphics_link_ink.covers(link_ink, row_base + column, coverage)
           pixels[column] = rgba_pixel.encode(

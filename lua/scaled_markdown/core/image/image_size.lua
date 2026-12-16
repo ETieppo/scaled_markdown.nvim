@@ -49,14 +49,20 @@ local FADE_COLUMNS = 4
 local image_size = {}
 
 ---@param value string?
+---@param full_length number
+---@return number?
+local function parse_percent(value, full_length)
+  local percent = tonumber((value or ''):match(PERCENT_PATTERN))
+  return percent and full_length * percent / 100 or nil
+end
+
+---@param value string?
 ---@param max_columns integer
 ---@return integer?
 function image_size.parse_width(value, max_columns)
   if not value then return nil end
-  local percent = value:match(PERCENT_PATTERN)
-  if percent then
-    return math.max(1, math.floor(max_columns * tonumber(percent) / 100))
-  end
+  local columns = parse_percent(value, max_columns)
+  if columns then return math.max(1, math.floor(columns)) end
   local pixels = value:match(CSS_PIXELS_PATTERN)
   if not pixels then return nil end
   return math.max(
@@ -76,6 +82,13 @@ end
 function image_size.parse_height(value)
   local pixels = tonumber((value or ''):match(CSS_PIXELS_PATTERN))
   return pixels and pixels > 0 and pixels or nil
+end
+
+---@param value string?
+---@param full_length number
+---@return number?
+function image_size.parse_length(value, full_length)
+  return parse_percent(value, full_length) or image_size.parse_height(value)
 end
 
 ---@param request ImageRequestProps

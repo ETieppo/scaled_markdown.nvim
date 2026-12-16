@@ -66,6 +66,14 @@ local function build_request(buf, props, picture, max_columns, max_rows)
   }
 end
 
+---@param buf integer
+---@param src string?
+---@return ImageSourceProps?
+function picture_request.watch_source(buf, src)
+  image_file_watcher.add(buf, image_source.locate(buf, src))
+  return image_source.resolve(buf, src)
+end
+
 ---@param props PictureRequestProps
 ---@param source ImageSourceProps
 ---@return PlacedPictureProps
@@ -100,11 +108,7 @@ end
 ---@return PlacedPictureProps? picture
 function picture_request.load(buf, props, max_columns, max_rows)
   if not image_service.is_available() then return nil end
-  local source = props.source
-  if not source then
-    image_file_watcher.add(buf, image_source.locate(buf, props.src))
-    source = image_source.resolve(buf, props.src)
-  end
+  local source = props.source or picture_request.watch_source(buf, props.src)
   if not source or not image_service.can_draw(source.path) then return nil end
   local picture = build_picture(props, source)
   local art = image_service.request(

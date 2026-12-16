@@ -16,6 +16,8 @@ local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
 local image_redraw_watcher =
   require 'scaled_markdown.core.render.image_redraw_watcher'
+local inlaid_picture_predicate =
+  require 'scaled_markdown.core.parser.inlaid_picture_predicate'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local positioned_image_painter =
@@ -94,6 +96,7 @@ function plugin_setup.run(user_config, mod_props_list)
   highlight_setup.apply()
   image_redraw_watcher.start()
   user_command.register()
+  inlaid_picture_predicate.register()
   autocmd_registry.register {
     on_colorscheme_changed = function()
       art_cache.clear()
