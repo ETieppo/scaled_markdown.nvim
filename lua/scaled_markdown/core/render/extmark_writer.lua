@@ -30,6 +30,7 @@ local function anchor_virtual_lines_to_left_column(extmark_options, text_offset)
       text_offset
     ),
     virt_lines_leftcol = true,
+    right_gravity = false,
   })
 end
 
