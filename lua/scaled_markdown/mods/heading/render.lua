@@ -1,3 +1,4 @@
+local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
@@ -8,6 +9,7 @@ local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
 local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
+local heading_pictures = require 'scaled_markdown.mods.heading.heading_pictures'
 local icon_column = require 'scaled_markdown.mods.heading.icon_column'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local level_config = require 'scaled_markdown.mods.heading.level_config'
@@ -204,8 +206,8 @@ end
 ---@param head_props HeadProps
 ---@param available_width integer
 ---@param context_dto HeadingContextDto
----@return TextArtProps?
-local function request_art(
+---@return table<RendererEnum, TextArtStyleProps>
+local function prepare_styles(
   heading_dto,
   head_props,
   available_width,
@@ -216,12 +218,29 @@ local function request_art(
   local spans = context_dto.inline_spans(source_text)
   local plain_text, link_mask = inline_text.to_plain(source_text, spans)
   heading_dto.text = plain_text
-  if plain_text == '' then return nil end
   if head_props.link_color then
     heading_dto.link_mask = link_mask
     inline_text.add_link_color(link_mask, style_by_renderer)
   end
-  inline_text.add_pictures(source_text, spans, style_by_renderer)
+  heading_pictures.add(
+    heading_dto,
+    source_text,
+    spans,
+    style_by_renderer,
+    available_width,
+    context_dto
+  )
+  return style_by_renderer
+end
+
+---@param heading_dto HeadingDto
+---@param style_by_renderer table<RendererEnum, TextArtStyleProps>
+---@param available_width integer
+---@return TextArtProps?
+local function request_art(heading_dto, style_by_renderer, available_width)
+  local graphics_style = style_by_renderer[RENDERER_ENUM.GRAPHICS]
+  local has_pictures = graphics_style and graphics_style.inlay_paths
+  if heading_dto.text == '' and not has_pictures then return nil end
   return text_art_service.request(
     heading_dto.text,
     style_by_renderer,
@@ -245,8 +264,10 @@ function heading_render.render(capture_dto, mod_context_dto)
       - heading_dto.start_col
       - icon_column.measure(style_props)
   )
+  local style_by_renderer =
+    prepare_styles(heading_dto, head_props, available_width, context_dto)
   local text_art_dto = recall_revealed_art(heading_dto, context_dto)
-    or request_art(heading_dto, head_props, available_width, context_dto)
+    or request_art(heading_dto, style_by_renderer, available_width)
   if text_art_dto then
     art_store.remember(context_dto.buf, heading_dto.row, text_art_dto)
     render_text_art(heading_dto, text_art_dto, head_props, context_dto)

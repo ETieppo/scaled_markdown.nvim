@@ -84,9 +84,25 @@ local function collect_edits(text, replace_tag)
 end
 
 ---@param text string
+---@param edits TextEditProps[]
+---@return string
+local function apply(text, edits)
+  ---@type string[]
+  local parts = {}
+  text_edits.apply(text, edits, function(piece) parts[#parts + 1] = piece end)
+  return table.concat(parts)
+end
+
+---@param text string
 ---@return TextEditProps[]
 function inline_plain_text.edits(text)
   return collect_edits(text, visible_tag_text)
+end
+
+---@param text string
+---@return string
+function inline_plain_text.read(text)
+  return apply(text, inline_plain_text.edits(text))
 end
 
 ---@param text string
@@ -96,10 +112,7 @@ function inline_plain_text.without_images(text)
   for _, image_node in ipairs(image_link.find_all(text)) do
     add_node_edit(edits, image_node, NO_TEXT)
   end
-  ---@type string[]
-  local parts = {}
-  text_edits.apply(text, edits, function(piece) parts[#parts + 1] = piece end)
-  return table.concat(parts)
+  return apply(text, edits)
 end
 
 return inline_plain_text

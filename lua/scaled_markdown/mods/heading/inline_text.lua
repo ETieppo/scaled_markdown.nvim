@@ -98,10 +98,27 @@ function inline_text.to_plain(text, spans)
   return substitute(text, spans, function(span) return span.text end)
 end
 
+---@param spans InlineSpanProps[]
+---@param options InlinePictureOptionsProps
+---@return InlineSpanProps[]
+local function filter_drawable(spans, options)
+  return vim.tbl_filter(
+    ---@param span InlineSpanProps
+    ---@return boolean
+    function(span)
+      return span.request_picture ~= nil
+        and (not span.can_draw_picture or span.can_draw_picture(options))
+    end,
+    spans
+  )
+end
+
 ---@param text string
 ---@param spans InlineSpanProps[]
 ---@param style_by_renderer table<RendererEnum, TextArtStyleProps>
-function inline_text.add_pictures(text, spans, style_by_renderer)
+---@param layout? HeadingPictureLayoutProps
+---@return InlineSpanProps[] inlaid_spans
+function inline_text.add_pictures(text, spans, style_by_renderer, layout)
   local style = style_by_renderer[RENDERER_ENUM.GRAPHICS]
   if
     #spans == 0
@@ -109,31 +126,40 @@ function inline_text.add_pictures(text, spans, style_by_renderer)
     or not graphics_renderer.is_available()
     or not magick_source.is_available()
   then
-    return
+    return {}
   end
-  local options =
-    graphics_inlay.picture_options(graphics_renderer.font_size(style))
+  local options = vim.tbl_extend(
+    'force',
+    graphics_inlay.picture_options(graphics_renderer.font_size(style)),
+    layout or {}
+  )
+  local inlaid_spans = filter_drawable(spans, options)
+  local is_pending = false
   ---@type string[]
   local paths = {}
+  ---@type boolean[]
+  local keeps_colors = {}
   ---@type table<InlineSpanProps, integer>
   local picture_index_by_span = {}
-  for _, span in ipairs(spans) do
-    if span.request_picture then
-      local source = span.request_picture(options)
-      if not source then return end
-      paths[#paths + 1] = source.path
-      picture_index_by_span[span] = #paths
-    end
+  for index, span in ipairs(inlaid_spans) do
+    local source = span.request_picture(options)
+    if source == false then return {} end
+    is_pending = is_pending or source == nil
+    paths[index] = source and source.path
+    keeps_colors[index] = span.keeps_picture_colors == true
+    picture_index_by_span[span] = index
   end
-  if #paths == 0 then return end
+  if is_pending or #inlaid_spans == 0 then return inlaid_spans end
   local inlay_text, inlay_link_mask = substitute(text, spans, function(span)
     local picture_index = picture_index_by_span[span]
     return picture_index and graphics_inlay.character(picture_index)
       or span.text
   end)
   style.inlay_paths = paths
+  style.inlay_keeps_colors = keeps_colors
   style.inlay_text = inlay_text
   if style.link_color then style.inlay_link_mask = inlay_link_mask end
+  return inlaid_spans
 end
 
 ---@param link_mask_text string
