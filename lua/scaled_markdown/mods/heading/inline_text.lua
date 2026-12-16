@@ -4,9 +4,13 @@ local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
 local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
+local inline_plain_text = require 'scaled_markdown.core.text.inline_plain_text'
 local link_mask = require 'scaled_markdown.core.text.link_mask'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 local text_edits = require 'scaled_markdown.core.text.text_edits'
+
+local LEADING_SPACE_PATTERN = '^%s+'
+local TRAILING_SPACE_PATTERN = '%s+$'
 
 ---@class heading_inline_text
 local inline_text = {}
@@ -25,7 +29,7 @@ local function collect_edits(text, spans, replace)
       replacement = replace(span, index),
     }
   end
-  return vim.list_extend(edits, inline_markup.removal_edits(text))
+  return vim.list_extend(edits, inline_plain_text.edits(text))
 end
 
 ---@param ranges TextIndexRangeProps[]
@@ -44,8 +48,26 @@ end
 ---@param piece string
 ---@param is_link boolean
 local function append(result, piece, is_link)
-  result.parts[#result.parts + 1] = piece
-  result.mask_parts[#result.mask_parts + 1] = link_mask.of(piece, is_link)
+  local last_part = result.parts[#result.parts]
+  local shown_piece = piece
+  if not last_part or last_part:find(TRAILING_SPACE_PATTERN) then
+    shown_piece = piece:gsub(LEADING_SPACE_PATTERN, '')
+  end
+  if shown_piece == '' then return end
+  result.parts[#result.parts + 1] = shown_piece
+  result.mask_parts[#result.mask_parts + 1] = link_mask.of(shown_piece, is_link)
+end
+
+---@param result HeadingPlainTextProps
+local function trim_end(result)
+  local last_index = #result.parts
+  local last_part = result.parts[last_index]
+  local space_start = last_part and last_part:find(TRAILING_SPACE_PATTERN)
+  if not last_part or not space_start then return end
+  local space_width = #last_part - space_start + 1
+  result.parts[last_index] = last_part:sub(1, space_start - 1)
+  result.mask_parts[last_index] =
+    result.mask_parts[last_index]:sub(1, -space_width - 1)
 end
 
 ---@param text string
@@ -64,6 +86,7 @@ local function substitute(text, spans, replace)
       append(result, piece, is_inside(link_ranges, start_index))
     end
   )
+  trim_end(result)
   return table.concat(result.parts), table.concat(result.mask_parts)
 end
 

@@ -106,6 +106,8 @@ A level is scaled when the renderer has what it needs (a font, plus `rows` or `l
 
 A heading drops its markdown syntax, so `### Built with [Neovim](https://neovim.io)` reads "Built with Neovim".
 
+HTML and images are reduced to text too: tags and comments are removed, `<br>` becomes a space, entities such as `&amp;` become their character, and an image shows its alt text, so `# Press <kbd>K</kbd> ![now](now.svg)` reads "Press K now". An `<img>` without one shows its title or file name.
+
 With `link_color = true` (off by default), the text of a link is drawn in the link color, as GitHub does, and the rest of the heading keeps its gradient.
 
 The color is `ScaledMarkdownHeadingLink`, which takes the colorscheme's link color (`@markup.link.label`, then `@markup.link`, then `Identifier`) and can be overridden with `vim.api.nvim_set_hl`.

@@ -23,22 +23,8 @@ local image_block = require 'scaled_markdown.core.image.image_block'
 local inline_virtual_text =
   require 'scaled_markdown.core.render.inline_virtual_text'
 
----@type string[]
-local IMAGE_LABEL_ATTRIBUTES = { 'alt', 'title' }
-local IMAGE_SOURCE_ATTRIBUTE = 'src'
-
 ---@class html_element_renderer
 local html_element_renderer = {}
-
----@param tag HtmlTagProps
----@return string
-local function resolve_image_label(tag)
-  for _, attribute_name in ipairs(IMAGE_LABEL_ATTRIBUTES) do
-    local label = tag.attributes[attribute_name]
-    if label and label ~= '' then return label end
-  end
-  return vim.fs.basename(tag.attributes[IMAGE_SOURCE_ATTRIBUTE] or '')
-end
 
 ---@param state HtmlRenderStateProps
 ---@param row integer
@@ -119,7 +105,7 @@ local function render_tag(state, tag)
       state,
       tag.start_row,
       tag.start_col,
-      (picture_style.icon or '') .. resolve_image_label(tag),
+      (picture_style.icon or '') .. html_picture_tag.label(tag),
       highlight_override.group(html_highlight.GROUPS.ICON, picture_style)
     )
   end
