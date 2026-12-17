@@ -1,6 +1,8 @@
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local VIRTUAL_TEXT_POSITION_ENUM =
   require 'scaled_markdown.core.enums.virtual_text_position_enum'
+local concealed_columns =
+  require 'scaled_markdown.core.render.concealed_columns'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local config_toggle = require 'scaled_markdown.core.config.config_toggle'
@@ -20,12 +22,14 @@ local line_builder = require 'scaled_markdown.mods.heading.line_builder'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
+local wrapped_line = require 'scaled_markdown.core.render.wrapped_line'
 
 local SINGLE_LINE_ROWS = 1
 
@@ -40,6 +44,29 @@ local function hide_setext_underline(heading_dto, context_dto)
   if heading_dto.underline_row then
     concealed_range.hide_line(context_dto.writer, heading_dto.underline_row)
   end
+end
+
+---@param heading_dto HeadingDto
+---@param context_dto HeadingContextDto
+---@return boolean
+local function hide_wrapped_source(heading_dto, context_dto)
+  local row = heading_dto.row
+  local line = context_dto.line_at(row)
+  local text_width = shared_text_area.resolve(context_dto).width
+  if
+    not concealed_columns.is_concealing(context_dto.win)
+    or not wrapped_line.does_wrap(context_dto.win, line, text_width)
+  then
+    return false
+  end
+  concealed_range.hide(
+    context_dto.writer,
+    row,
+    heading_dto.start_col,
+    row,
+    #line
+  )
+  return true
 end
 
 ---@param art_line string
@@ -120,6 +147,7 @@ local function render_text_art(
       heading_dto.start_col + offset
     )
   end
+  local is_source_hidden = hide_wrapped_source(heading_dto, context_dto)
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
     virt_text = first_line_chunks,
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
@@ -137,6 +165,7 @@ local function render_text_art(
           and heading_dto.start_col + offset + icon_column_width
         or nil,
       image_id = text_art_dto.positioned_image_id,
+      hides_source = is_source_hidden or nil,
     })
   end
 end
@@ -172,6 +201,7 @@ local function render_single_line_text(
       heading_dto.start_col
     )
   )
+  hide_wrapped_source(heading_dto, context_dto)
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
     virt_text = text_chunks,
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,

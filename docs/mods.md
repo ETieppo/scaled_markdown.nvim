@@ -108,6 +108,8 @@ A heading drops its markdown syntax, so `### Built with [Neovim](https://neovim.
 
 HTML and images are reduced to text too: tags and comments are removed, `<br>` becomes a space, entities such as `&amp;` become their character, and an image that is not drawn shows its alt text, so `# Press <kbd>K</kbd> ![now](now.svg)` reads "Press K now". An `<img>` without one shows its title or file name.
 
+The source of a heading can be longer than the window, for example with a long link: its text is concealed, so only the heading shows. It stays visible below the first row with `conceallevel=0`, and on the cursor line with `reveal.cursor_line = false`.
+
 With the `graphics` renderer, an image small enough for the line is drawn in it, as on GitHub, and a larger one below the heading; see [Images in headings](pictures.md#images-in-headings).
 
 With `link_color = true` (off by default), the text of a link is drawn in the link color, as GitHub does, and the rest of the heading keeps its gradient.

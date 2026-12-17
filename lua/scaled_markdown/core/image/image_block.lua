@@ -18,6 +18,7 @@ local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
+local wrapped_line = require 'scaled_markdown.core.render.wrapped_line'
 
 ---@class ImageBlockProps: ImageWrapperProps, PictureRequestProps
 ---@field row integer
@@ -28,15 +29,6 @@ local virtual_text_chunks =
 
 ---@class image_block
 local image_block = {}
-
----@param context_dto RenderContextDto<MaxWidthProps>
----@param area SharedTextAreaProps
----@param line string
----@return boolean
-local function does_wrap(context_dto, area, line)
-  return vim.wo[context_dto.win].wrap
-    and utf8_text.display_width(line) > area.width
-end
 
 ---@class ImageBlockLimitsProps
 ---@field area SharedTextAreaProps
@@ -76,7 +68,7 @@ function image_block.render(context_dto, block)
     return true
   end
   local limits = image_block.limits(context_dto, block.row, wrapper.start_col)
-  local wraps = does_wrap(context_dto, limits.area, line)
+  local wraps = wrapped_line.does_wrap(context_dto.win, line, limits.area.width)
   if wraps and not concealed_columns.is_concealing(context_dto.win) then
     return false
   end
