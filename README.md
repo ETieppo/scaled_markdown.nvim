@@ -45,7 +45,7 @@ An animated GIF or a local video plays in place, and `<CR>` plays and pauses it:
 
 <img src="./assets/latex.png">
 
-With [RaTeX](https://github.com/erweixin/RaTeX) on a sixel terminal, math is typeset as pictures:
+With [RaTeX](https://github.com/erweixin/RaTeX), math is typeset as pictures:
 
 <img src="./assets/latex_pictures.png">
 
@@ -99,16 +99,17 @@ Without a plugin manager, call `require('scaled_markdown').setup({})`.
 
 ## Terminal support
 
-| Terminal                                                                         | Scaled headings | Pictures, videos, diagrams, typeset math |
-| -------------------------------------------------------------------------------- | --------------- | ---------------------------------------- |
-| WezTerm, foot, Konsole, xterm, Windows Terminal, iTerm2, contour, mlterm (sixel) | As images       | Yes                                      |
-| Kitty 0.28+, Ghostty (Kitty graphics protocol)                                   | As images       | No                                       |
-| Any other                                                                        | As text art     | No                                       |
+| Terminal                                                                         | Scaled headings | Pictures, diagrams, typeset math | Videos and animated images |
+| -------------------------------------------------------------------------------- | --------------- | -------------------------------- | -------------------------- |
+| WezTerm, foot, Konsole, xterm, Windows Terminal, iTerm2, contour, mlterm (sixel) | As images       | Yes                              | Play                       |
+| Kitty 0.28+, Ghostty (Kitty graphics protocol)                                   | As images       | Yes                              | Show their first frame     |
+| Any other                                                                        | As text art     | No                               | No                         |
 
 > [!IMPORTANT]
-> Pictures, videos, diagrams and typeset math need a **sixel** terminal and ImageMagick. Everywhere else images show their icon and label (a small one in a heading is [drawn in its line](docs/pictures.md#images-in-headings) on Kitty terminals too), Mermaid blocks stay code blocks and math is laid out as text.
+> Pictures, videos, diagrams and typeset math also need ImageMagick. Without it, or on any other terminal, images show their icon and label, Mermaid blocks stay code blocks and math is laid out as text.
 
 > [!WARNING]
+> - **Another image plugin on Kitty or Ghostty**, such as [snacks.nvim](https://github.com/folke/snacks.nvim), draws the same images a second time. Turn off its images in documents (`image = { doc = { enabled = false } }` in snacks) or the ones here (`images = { enabled = false }`), or [let both share the document](docs/pictures.md#with-another-image-plugin).
 > - **iTerm2**: headings only blend in when the background of the iTerm2 profile matches the colorscheme.
 > - **xterm**: turn sixel on with enough colors, `xterm -ti vt340 -xrm 'XTerm*numColorRegisters: 256'`.
 > - **tmux with Kitty or Ghostty**: needs tmux 3.3+ and the `RGB` feature, `set -as terminal-features ',xterm*:RGB'`. The plugin turns on `allow-passthrough` for its own pane and restores it on exit; with `terminal.allow_tmux_passthrough = false` you set it yourself.

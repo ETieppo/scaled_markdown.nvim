@@ -4,7 +4,7 @@ How pictures are found, sized, drawn and played. The options and keys are listed
 
 ## What is drawn
 
-On a sixel terminal, an image that stands alone on its line, `![alt](path)` or `<img src="path">`, is drawn as a picture. The marker of a list item, task or quote may come before it, it may be the text of a link, and it may be all there is in a table cell.
+On a sixel or Kitty terminal, an image that stands alone on its line, `![alt](path)` or `<img src="path">`, is drawn as a picture. The marker of a list item, task or quote may come before it, it may be the text of a link, and it may be all there is in a table cell.
 
 Everything else keeps showing its icon and label: images that share a line with text, remote and `data:` URLs (fetching them would reach the network each time a document opens), and any image while it is being converted.
 
@@ -16,15 +16,18 @@ Everything else keeps showing its icon and label: images that share a line with 
 
 ## Images in headings
 
-With the `graphics` renderer and ImageMagick, on sixel and Kitty terminals alike, a small image in a heading is drawn beside its text, in its own colors: `# Project ![Logo](logo.png)` or `# <img src="logo.svg" width="32"> Project`.
+With the `graphics` renderer, a small image in a heading is drawn beside its text, in its own colors: `# Project ![Logo](logo.png)` or `# <img src="logo.svg" width="32"> Project`.
 
 - It follows GitHub's proportions: it grows as much as the heading text does, stands on the baseline, and obeys `width` and `height` on an `<img>`.
-- An image wider than the heading's line, or taller than eight times its text (256 CSS pixels in an H1), is not drawn in it: the heading shows its alt text. Give it a `width` to bring it into the line.
-- Remote images, videos and files whose size cannot be read, such as `.svgz`, keep their alt text too. An animated image shows its first frame.
+- An image wider than the heading's line, or taller than eight times its text (256 CSS pixels in an H1), is drawn below the heading, which keeps its alt text. Give it a `width` to bring it into the line. Several of them are drawn one under the other, and a centered heading centers them.
+- A picture below its heading stays while the cursor shows the heading's source, and its keys work on that line.
+- Remote images keep their alt text only. In the line of a heading, an animated image shows its first frame.
 
 ### With another image plugin
 
-On a Kitty terminal, a plugin such as [snacks.nvim](https://github.com/folke/snacks.nvim) can draw the images this one leaves out. So that it skips those already drawn in a heading, `scaled_markdown.nvim` registers the treesitter predicate `#scaled-markdown-inlaid?`, which is true for an image drawn there. For snacks, replace its `images` queries after `setup`:
+On a Kitty terminal, a plugin such as [snacks.nvim](https://github.com/folke/snacks.nvim) draws the images of a document too, so each would show twice. Turn off one of the two: `image = { doc = { enabled = false } }` in snacks, or `images = { enabled = false }` here.
+
+To keep both, so that snacks draws only what this plugin leaves as a label, such as remote images and those that share a line with text, use the treesitter predicate `#scaled-markdown-inlaid?`. It is true for an image this plugin draws or is preparing, in a heading, a table or a line of its own. Replace the `images` queries of snacks after `setup`:
 
 ```lua
 vim.treesitter.query.set('markdown_inline', 'images', [[
@@ -41,7 +44,7 @@ vim.treesitter.query.set('markdown_inline', 'images', [[
 ]])
 ```
 
-The `html` query, for `<img>`, takes the same last line in each of its patterns.
+The `html` query, for `<img>`, takes the same last line in each of its patterns. Math and Mermaid blocks have queries of their own in snacks, without this predicate: if it has the tools to draw them, use one plugin only.
 
 ## Size and position
 
@@ -54,8 +57,8 @@ The `html` query, for `<img>`, takes the same last line in each of its patterns.
 ## Scrolling and the cursor
 
 - Near a picture, `j`, `k`, `<Down>` and `<Up>` scroll it into and out of view a row at a time, where Neovim would jump by its whole height: the cursor waits on its line until the next one fits. `'scrolloff'` is lowered for the window while a picture leaves no room for it. A count, a macro and a key you have mapped yourself work as usual. `images.smooth_scroll = false` turns it off.
-- A picture that is partly scrolled off shows the rows still on screen. It is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
-- Like headings, a picture is sent again whenever it moves or Neovim writes over it, so large pictures cost more while scrolling.
+- A picture that is partly scrolled off shows the rows still on screen. With sixel, it is also cut into one strip per cell row for this, which costs about a fifth more memory than the picture alone.
+- With sixel, like headings, a picture is sent again whenever it moves or Neovim writes over it, so large pictures cost more while scrolling. With the Kitty protocol it is sent once and moves with the text.
 - A picture stays on its line when the cursor is there, whatever `reveal` says, and shows its source in insert and replace mode.
 - While the cursor is on a picture, the cursor line band runs down all of its rows beside it, not only the first, so the band shows where the picture's keys work. It needs `'cursorline'` with the line shown (`'cursorlineopt'` other than `number`), and a picture as wide as the window leaves it no room.
 - On the line of a still picture, `<CR>` opens its file with the system's viewer (`vim.ui.open`). `images.keys = { open = ... }` changes the key, and `false` turns it off. A picture inside a link, such as a badge, follows the link instead, as a click does on GitHub; see [Links](links.md).
@@ -69,6 +72,8 @@ The `html` query, for `<img>`, takes the same last line in each of its patterns.
 - The keys are `images.keys.zoom_in`, `zoom_out`, `pan_left` and `pan_right`; `j` and `k` are fixed. A video keeps the size of the screen.
 
 ## Videos and animated images
+
+They play on sixel terminals. With the Kitty protocol they show their first frame, and `<CR>` opens the file with the system's viewer.
 
 - An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too.
 - Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name.

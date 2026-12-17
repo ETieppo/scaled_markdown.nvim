@@ -9,6 +9,7 @@
 ---@field image_id integer
 ---@field columns integer
 ---@field rows integer
+---@field cells? ImageArtProps
 ---@field picture? PlacedPictureProps
 
 ---@class TableInlinePictureProps

@@ -4,6 +4,7 @@ local concealed_columns =
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local drawn_elsewhere = require 'scaled_markdown.core.parser.drawn_elsewhere'
 local generated_picture = require 'scaled_markdown.core.image.generated_picture'
+local image_cells = require 'scaled_markdown.core.image.image_cells'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
@@ -111,12 +112,13 @@ function latex_inline_picture.render(latex_block_dto, context_dto)
     slice.row,
     slice.end_col
   )
+  local text, highlight = image_cells.read(art, 1)
   inline_virtual_text.add(
     context_dto.writer,
     slice.row,
     slice.start_col,
-    (' '):rep(art.columns),
-    CORE_CONSTANTS.PADDING_HIGHLIGHT,
+    text,
+    highlight or CORE_CONSTANTS.PADDING_HIGHLIGHT,
     LAST_ON_ITS_COLUMN_PRIORITY
   )
   image_placement_registry.add(context_dto.buf, {

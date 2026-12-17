@@ -19,6 +19,8 @@ local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
+local placeholder_converter =
+  require 'scaled_markdown.core.image.placeholder_converter'
 local sixel_converter = require 'scaled_markdown.core.image.sixel_converter'
 local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
@@ -34,6 +36,15 @@ local POSTER_READER = 'png'
 local RESIZE_SETTLE_MS = 150
 local LABEL_OUTCOME = 'keeps its label'
 local PENDING_RESULT = nil
+---@type table<GraphicsProtocolEnum, ImageConverterProps>
+local CONVERTER_BY_PROTOCOL = {
+  [GRAPHICS_PROTOCOL_ENUM.SIXEL] = sixel_converter --[[@as ImageConverterProps]],
+  [GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER] = placeholder_converter --[[@as ImageConverterProps]],
+}
+
+---@class ImageConverterProps
+---@field build_command fun(source: ImageSourceProps, box: ImageBoxProps, cell_size: CellSizeProps, directory: string, colors?: string): string[]
+---@field register fun(directory: string, cell_size: CellSizeProps): ImageArtProps?
 
 ---@class ImageRequestProps
 ---@field buf? integer
@@ -55,6 +66,7 @@ local PENDING_RESULT = nil
 ---@field request ImageRequestProps
 ---@field box ImageBoxProps
 ---@field cell_size CellSizeProps
+---@field converter ImageConverterProps
 ---@field is_ahead? boolean
 
 ---@class image_service
@@ -89,7 +101,13 @@ end
 ---@return boolean
 function image_service.is_available()
   return magick_source.is_available()
-    and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.SIXEL
+    and CONVERTER_BY_PROTOCOL[terminal_capability.protocol()] ~= nil
+end
+
+---@return ImageConverterProps
+local function resolve_converter()
+  return CONVERTER_BY_PROTOCOL[terminal_capability.protocol()]
+    or CONVERTER_BY_PROTOCOL[GRAPHICS_PROTOCOL_ENUM.SIXEL]
 end
 
 ---@param source ImageSourceProps
@@ -109,6 +127,11 @@ end
 local function animate(key, request, art)
   local images = images_config()
   if not request.motion or not images.animate then return end
+  if
+    terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+  then
+    return
+  end
   image_animator.start {
     key = key,
     art = art,
@@ -139,13 +162,12 @@ local function build_poster_command(source, poster)
   return command
 end
 
----@param request ImageRequestProps
+---@param conversion ImageConversionProps
 ---@param source ImageSourceProps
 ---@param box ImageBoxProps
----@param cell_size CellSizeProps
 ---@param directory string
 ---@return string[][]
-local function build_commands(request, source, box, cell_size, directory)
+local function build_commands(conversion, source, box, directory)
   ---@type string[][]
   local commands = {}
   if image_source.is_video(source.path) then
@@ -153,12 +175,12 @@ local function build_commands(request, source, box, cell_size, directory)
     commands[1] = build_poster_command(source, poster)
     source = { path = poster, reader = POSTER_READER, version = source.version }
   end
-  commands[#commands + 1] = sixel_converter.build_command(
+  commands[#commands + 1] = conversion.converter.build_command(
     source,
     box,
-    cell_size,
+    conversion.cell_size,
     directory,
-    request.motion and frame_encoding.SIXEL_COLORS or nil
+    conversion.request.motion and frame_encoding.SIXEL_COLORS or nil
   )
   return commands
 end
@@ -183,8 +205,12 @@ end
 local function finish(conversion, directory, command, result)
   local request, box = conversion.request, conversion.box
   pending_keys[conversion.key] = nil
+  if conversion.converter ~= resolve_converter() then
+    temporary_directory.remove(directory)
+    return
+  end
   local art = result.code == 0
-    and sixel_converter.register(directory, conversion.cell_size)
+    and conversion.converter.register(directory, conversion.cell_size)
   if art then
     art.box = box
     image_cache.store(conversion.key, art)
@@ -203,10 +229,9 @@ end
 ---@param conversion ImageConversionProps
 ---@param on_done fun()
 local function convert(conversion, on_done)
-  local request, cell_size = conversion.request, conversion.cell_size
   local directory = temporary_directory.create()
   resolve_source(conversion, function(source, box)
-    local commands = build_commands(request, source, box, cell_size, directory)
+    local commands = build_commands(conversion, source, box, directory)
     conversion_process.run_all(commands, function(command, result)
       finish(conversion, directory, command, result)
       on_done()
@@ -251,7 +276,13 @@ local function resolve_conversion(request)
   local box = image_size.resolve_box(request, cell_size)
   local key = image_cache.resolve_key(box)
   if request.buf then image_demand.add(request.buf, key) end
-  return { key = key, request = request, box = box, cell_size = cell_size }
+  return {
+    key = key,
+    request = request,
+    box = box,
+    cell_size = cell_size,
+    converter = resolve_converter(),
+  }
 end
 
 ---@param request ImageRequestProps

@@ -4,12 +4,15 @@ local VIRTUAL_TEXT_POSITION_ENUM =
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local config_toggle = require 'scaled_markdown.core.config.config_toggle'
-local html_alignment = require 'scaled_markdown.core.html.html_alignment'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
 local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
+local heading_alignment =
+  require 'scaled_markdown.mods.heading.heading_alignment'
 local heading_pictures = require 'scaled_markdown.mods.heading.heading_pictures'
+local heading_pictures_below =
+  require 'scaled_markdown.mods.heading.heading_pictures_below'
 local icon_column = require 'scaled_markdown.mods.heading.icon_column'
 local renderer_style = require 'scaled_markdown.mods.heading.renderer_style'
 local level_config = require 'scaled_markdown.mods.heading.level_config'
@@ -17,13 +20,14 @@ local line_builder = require 'scaled_markdown.mods.heading.line_builder'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
-local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local style_resolver = require 'scaled_markdown.mods.heading.style_resolver'
 local text_art_service =
   require 'scaled_markdown.core.text_art.text_art_service'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
+
+local SINGLE_LINE_ROWS = 1
 
 ---@alias HeadingContextDto RenderContextDto<HeadingConfigProps>
 
@@ -62,29 +66,6 @@ local function build_art_line_chunks(icon_chunks, art_chunks, start_col)
   return vim.list_extend(chunks, art_chunks)
 end
 
----@param heading_dto HeadingDto
----@param style_props HeadProps
----@param context_dto HeadingContextDto
----@param content_width integer
----@return integer
-local function center_offset(
-  heading_dto,
-  style_props,
-  context_dto,
-  content_width
-)
-  local row, start_col = heading_dto.row, heading_dto.start_col
-  local end_col = #context_dto.line_at(row)
-  if
-    not html_alignment.is_centered(context_dto.buf, row, start_col, end_col)
-  then
-    return 0
-  end
-  local area = shared_text_area.resolve(context_dto)
-  local width = node_width.resolve(area.width, style_props)
-  return math.max(0, node_width.center(width, content_width) - start_col)
-end
-
 ---@param chunks [string, string][]
 ---@param covered_width integer
 ---@param target_width integer
@@ -112,7 +93,7 @@ local function render_text_art(
   local art_props = renderer_style.of(head_props, text_art_dto.renderer)
   local icon_row = icon_column.row(art_props, #art_lines)
   local icon_column_width = icon_column.measure(art_props)
-  local offset = center_offset(
+  local offset = heading_alignment.center_offset(
     heading_dto,
     art_props,
     context_dto,
@@ -162,14 +143,19 @@ end
 
 ---@param heading_dto HeadingDto
 ---@param head_props HeadProps
+---@param has_pictures_below boolean
 ---@param context_dto HeadingContextDto
-local function render_single_line_text(heading_dto, head_props, context_dto)
+local function render_single_line_text(
+  heading_dto,
+  head_props,
+  has_pictures_below,
+  context_dto
+)
   local plain_props = renderer_style.plain(head_props)
-  if heading_dto.text == '' or not config_toggle.is_enabled(plain_props) then
-    return
-  end
+  local is_empty = heading_dto.text == '' and not has_pictures_below
+  if is_empty or not config_toggle.is_enabled(plain_props) then return end
   local line_chunks = line_builder.build(heading_dto, plain_props)
-  local offset = center_offset(
+  local offset = heading_alignment.center_offset(
     heading_dto,
     plain_props,
     context_dto,
@@ -206,7 +192,8 @@ end
 ---@param head_props HeadProps
 ---@param available_width integer
 ---@param context_dto HeadingContextDto
----@return table<RendererEnum, TextArtStyleProps>
+---@return table<RendererEnum, TextArtStyleProps> style_by_renderer
+---@return HeadingPictureProps[] pictures_below
 local function prepare_styles(
   heading_dto,
   head_props,
@@ -222,7 +209,7 @@ local function prepare_styles(
     heading_dto.link_mask = link_mask
     inline_text.add_link_color(link_mask, style_by_renderer)
   end
-  heading_pictures.add(
+  local pictures_below = heading_pictures.add(
     heading_dto,
     source_text,
     spans,
@@ -230,7 +217,7 @@ local function prepare_styles(
     available_width,
     context_dto
   )
-  return style_by_renderer
+  return style_by_renderer, pictures_below
 end
 
 ---@param heading_dto HeadingDto
@@ -264,7 +251,7 @@ function heading_render.render(capture_dto, mod_context_dto)
       - heading_dto.start_col
       - icon_column.measure(style_props)
   )
-  local style_by_renderer =
+  local style_by_renderer, pictures_below =
     prepare_styles(heading_dto, head_props, available_width, context_dto)
   local text_art_dto = recall_revealed_art(heading_dto, context_dto)
     or request_art(heading_dto, style_by_renderer, available_width)
@@ -273,8 +260,20 @@ function heading_render.render(capture_dto, mod_context_dto)
     render_text_art(heading_dto, text_art_dto, head_props, context_dto)
   else
     art_store.forget(context_dto.buf, heading_dto.row)
-    render_single_line_text(heading_dto, head_props, context_dto)
+    render_single_line_text(
+      heading_dto,
+      head_props,
+      #pictures_below > 0,
+      context_dto
+    )
   end
+  heading_pictures_below.render(
+    heading_dto,
+    pictures_below,
+    text_art_dto and #text_art_dto.lines or SINGLE_LINE_ROWS,
+    style_props,
+    context_dto
+  )
 end
 
 return heading_render

@@ -38,4 +38,17 @@ function table_cell_picture.parse(cell_text)
   return parse_markdown(cell_text) or parse_html(cell_text)
 end
 
+---@param art ImageArtProps
+---@param picture? PlacedPictureProps
+---@return TableCellPictureProps
+function table_cell_picture.from_art(art, picture)
+  return {
+    image_id = art.positioned_image_id,
+    columns = art.columns,
+    rows = art.rows,
+    cells = art.lines and art or nil,
+    picture = picture,
+  }
+end
+
 return table_cell_picture

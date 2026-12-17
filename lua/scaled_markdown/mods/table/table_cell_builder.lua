@@ -1,9 +1,11 @@
+local image_cells = require 'scaled_markdown.core.image.image_cells'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local inline_picture = require 'scaled_markdown.core.image.inline_picture'
+local table_cell_picture =
+  require 'scaled_markdown.mods.table.table_cell_picture'
 local table_cell_parser = require 'scaled_markdown.mods.table.table_cell_parser'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
-local PICTURE_FILL = ' '
 local ESCAPED_PIPE_PATTERN = '\\|'
 local PIPE = '|'
 
@@ -83,14 +85,10 @@ local function compose_with_pictures(text, spans, limits, buf)
       image_id = art.positioned_image_id,
       col_offset = utf8_text.display_width(cell_dto.text),
     }
-    append(cell_dto, PICTURE_FILL:rep(art.columns))
+    append(cell_dto, image_cells.read(art, 1))
   end)
   if tall_art then
-    cell_dto.picture = {
-      image_id = tall_art.positioned_image_id,
-      columns = tall_art.columns,
-      rows = tall_art.rows,
-    }
+    cell_dto.picture = table_cell_picture.from_art(tall_art)
   elseif #inline_pictures > 0 then
     cell_dto.inline_pictures = inline_pictures
     cell_dto.text_only = compose(text, spans, append_as_text)

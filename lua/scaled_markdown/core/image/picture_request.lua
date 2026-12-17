@@ -106,6 +106,7 @@ end
 ---@param max_rows integer
 ---@return ImageArtProps? art
 ---@return PlacedPictureProps? picture
+---@return boolean? is_pending
 function picture_request.load(buf, props, max_columns, max_rows)
   if not image_service.is_available() then return nil end
   local source = props.source or picture_request.watch_source(buf, props.src)
@@ -116,7 +117,8 @@ function picture_request.load(buf, props, max_columns, max_rows)
   )
   if art then return art, picture end
   if art == false then return nil, picture end
-  return image_service.last_drawn(source.path, props.slice), picture
+  local last_art = image_service.last_drawn(source.path, props.slice)
+  return last_art, picture, last_art == nil
 end
 
 return picture_request

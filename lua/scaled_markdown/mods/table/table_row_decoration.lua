@@ -1,3 +1,5 @@
+local graphics_placeholder_builder =
+  require 'scaled_markdown.core.text_art.graphics_placeholder_builder'
 local table_highlight = require 'scaled_markdown.mods.table.highlight'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
@@ -36,7 +38,9 @@ local function stack_line_highlight(line, base_group, decoration_props)
       local character_width = utf8_text.display_width(character)
       local is_outer_border = column < OUTER_BORDER_WIDTH
         or column + character_width - 1 > last_column - OUTER_BORDER_WIDTH
-      local stacked_chunk = is_outer_border and { character, chunk[2] }
+      local keeps_highlight = is_outer_border
+        or graphics_placeholder_builder.is_placeholder(character)
+      local stacked_chunk = keeps_highlight and { character, chunk[2] }
         or stack_highlight(
           { character, chunk[2] },
           table_highlight.group_at(

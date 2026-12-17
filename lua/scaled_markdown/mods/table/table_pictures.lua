@@ -1,6 +1,9 @@
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
+local image_service = require 'scaled_markdown.core.image.image_service'
 local image_source = require 'scaled_markdown.core.image.image_source'
+local inlaid_picture_registry =
+  require 'scaled_markdown.core.render.inlaid_picture_registry'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
@@ -78,13 +81,20 @@ function table_pictures.loader(context_dto, resolve_limits)
       limits.max_rows
     )
     if not art or art.columns > limits.max_columns then return nil end
-    return {
-      image_id = art.positioned_image_id,
-      columns = art.columns,
-      rows = art.rows,
-      picture = picture,
-    }
+    return table_cell_picture.from_art(art, picture)
   end
+end
+
+---@param context_dto TableContextDto
+---@param row integer
+function table_pictures.claim(context_dto, row)
+  if not image_service.is_available() then return end
+  inlaid_picture_registry.add(
+    context_dto.buf,
+    row,
+    0,
+    #context_dto.line_at(row)
+  )
 end
 
 ---@param row_dto TableRowDto
