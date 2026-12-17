@@ -15,6 +15,8 @@ local PLACEHOLDER_TERMINAL_PATTERNS =
   { TERMINAL_NAME_ENUM.KITTY, TERMINAL_NAME_ENUM.GHOSTTY }
 ---@type integer[]
 local MINIMUM_KITTY_PLACEHOLDER_VERSION = { 0, 28, 0 }
+---@type integer[]
+local MINIMUM_GHOSTTY_FRAMES_VERSION = { 1, 4, 0 }
 local VERSION_NUMBER_PATTERN = '%d+'
 local TRUE_COLOR_FEATURE = 'RGB'
 local SIXEL_FEATURE = 'sixel'
@@ -58,14 +60,15 @@ local function matches_placeholder_terminal(text)
 end
 
 ---@param version string
+---@param minimum_version integer[]
 ---@return boolean
-local function is_kitty_version_supported(version)
+local function is_version_at_least(version, minimum_version)
   ---@type integer[]
   local numbers = {}
   for number in version:gmatch(VERSION_NUMBER_PATTERN) do
     numbers[#numbers + 1] = math.floor(tonumber(number) --[[@as number]])
   end
-  for index, minimum in ipairs(MINIMUM_KITTY_PLACEHOLDER_VERSION) do
+  for index, minimum in ipairs(minimum_version) do
     local number = numbers[index] or 0
     if number ~= minimum then return number > minimum end
   end
@@ -150,7 +153,12 @@ local function detect_direct_protocol()
   local identity = terminal_query.identity()
   if identity.name then
     if identity.name == TERMINAL_NAME_ENUM.KITTY and identity.version then
-      if not is_kitty_version_supported(identity.version) then
+      if
+        not is_version_at_least(
+          identity.version,
+          MINIMUM_KITTY_PLACEHOLDER_VERSION
+        )
+      then
         if identity.has_sixel then return GRAPHICS_PROTOCOL_ENUM.SIXEL end
         return GRAPHICS_PROTOCOL_ENUM.NONE,
           OLD_KITTY_REASON:format(identity.version)
@@ -231,6 +239,23 @@ function terminal_capability.shows_jpeg()
     and capability.protocol == GRAPHICS_PROTOCOL_ENUM.SIXEL
     and not capability.is_inside_tmux
     and terminal_query.identity().name == TERMINAL_NAME_ENUM.WEZTERM
+end
+
+---@return boolean
+function terminal_capability.edits_frames()
+  local capability = terminal_capability.detect()
+  if
+    capability.protocol ~= GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+    or capability.is_inside_tmux
+  then
+    return false
+  end
+  local identity = terminal_query.identity()
+  return identity.name ~= TERMINAL_NAME_ENUM.GHOSTTY
+    or is_version_at_least(
+      identity.version or '',
+      MINIMUM_GHOSTTY_FRAMES_VERSION
+    )
 end
 
 return terminal_capability

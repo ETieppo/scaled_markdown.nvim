@@ -3,6 +3,7 @@ local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
 local graphics_placeholder_builder =
   require 'scaled_markdown.core.text_art.graphics_placeholder_builder'
+local kitty_frame = require 'scaled_markdown.core.terminal.kitty_frame'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
 local number_rounding = require 'scaled_markdown.core.math.number_rounding'
@@ -10,6 +11,9 @@ local png_size = require 'scaled_markdown.core.image.png_size'
 local shown_picture = require 'scaled_markdown.core.image.shown_picture'
 
 local PICTURE_FILE = 'picture.png'
+local SIZE_FILE = 'size.txt'
+local SIZE_FORMAT = '%w %h'
+local SIZE_PATTERN = '^(%d+) (%d+)'
 local TRANSPARENT = 'none'
 local WHOLE_CELLS_FORMAT = '%%[fx:ceil(w/%.6f)*%.6f]x%%[fx:ceil(h/%.6f)*%.6f]'
 local PIXEL_BYTES = 4
@@ -30,6 +34,10 @@ function placeholder_converter.build_command(source, box, cell_size, directory)
     shown_picture.build_command(source, own_transparency_box, TRANSPARENT)
   local width, height = cell_size.width, cell_size.height
   return vim.list_extend(command, {
+    '-format',
+    SIZE_FORMAT,
+    '-write',
+    'info:' .. vim.fs.joinpath(directory, SIZE_FILE),
     '-background',
     TRANSPARENT,
     '-gravity',
@@ -41,15 +49,30 @@ function placeholder_converter.build_command(source, box, cell_size, directory)
 end
 
 ---@param directory string
+---@return integer? width
+---@return integer? height
+local function read_size(directory)
+  local size = file_reader.read(vim.fs.joinpath(directory, SIZE_FILE)) or ''
+  local width, height = size:match(SIZE_PATTERN)
+  return tonumber(width), --[[@as integer?]]
+    tonumber(height) --[[@as integer?]]
+end
+
+---@param directory string
 ---@param cell_size CellSizeProps
+---@param is_moving? boolean
 ---@return ImageArtProps?
-function placeholder_converter.register(directory, cell_size)
+function placeholder_converter.register(directory, cell_size, is_moving)
   local path = vim.fs.joinpath(directory, PICTURE_FILE)
-  local width, height = png_size.read(path)
+  local padded_width, padded_height = png_size.read(path)
+  local width, height = read_size(directory)
   local png = file_reader.read(path)
-  if not width or not height or not png then return nil end
-  local columns = math.max(1, number_rounding.round(width / cell_size.width))
-  local rows = math.max(1, number_rounding.round(height / cell_size.height))
+  if not padded_width or not padded_height or not png then return nil end
+  width, height = width or padded_width, height or padded_height
+  local columns =
+    math.max(1, number_rounding.round(padded_width / cell_size.width))
+  local rows =
+    math.max(1, number_rounding.round(padded_height / cell_size.height))
   local image_id, highlight = graphics_image_registry.allocate()
   kitty_graphics_protocol.transmit_png {
     image_id = image_id,
@@ -57,9 +80,11 @@ function placeholder_converter.register(directory, cell_size)
     columns = columns,
     rows = rows,
   }
+  local payload = is_moving and kitty_frame.build(image_id, png, width, height)
+    or NO_PAYLOAD
   return {
-    positioned_image_id = graphics_image_registry.register_positioned(
-      NO_PAYLOAD,
+    positioned_image_id = graphics_image_registry.register_placeholder(
+      payload,
       columns,
       rows
     ),
@@ -68,7 +93,7 @@ function placeholder_converter.register(directory, cell_size)
     highlight = highlight,
     columns = columns,
     rows = rows,
-    byte_count = width * height * PIXEL_BYTES,
+    byte_count = padded_width * padded_height * PIXEL_BYTES + #payload,
     width = width,
     height = height,
   }

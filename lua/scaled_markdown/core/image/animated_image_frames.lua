@@ -6,6 +6,7 @@ local file_reader = require 'scaled_markdown.core.file.file_reader'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local magick_limits = require 'scaled_markdown.core.image.magick_limits'
 local numbered_files = require 'scaled_markdown.core.file.numbered_files'
+local png_frames = require 'scaled_markdown.core.image.png_frames'
 local temporary_directory =
   require 'scaled_markdown.core.file.temporary_directory'
 
@@ -14,6 +15,8 @@ local MAX_ANIMATION_PIXELS = 48 * 1000 * 1000
 local DEFAULT_DELAY_MS = 100
 local MIN_DECLARED_DELAY_CENTISECONDS = 2
 local DELAYS_FILE = 'delays.txt'
+local PNG_TARGET = 'png:'
+local SIXEL_TARGET = 'sixel:'
 
 ---@class animated_image_frames
 local animated_image_frames = {}
@@ -38,17 +41,23 @@ local function read_delays(directory, frame_count)
   return delays
 end
 
+---@param props MotionEncodeProps
+---@return NumberedFilesProps
+local function frame_files(props)
+  return props.image_id and png_frames.FILES or frame_encoding.SIXEL_FRAME_FILES
+end
+
+---@param props MotionEncodeProps
 ---@param directory string
 ---@return FrameChunkProps?
-local function collect_animation(directory)
+local function collect_animation(props, directory)
   ---@type string[]
   local frames = {}
   local total_bytes = 0
-  for _, path in
-    ipairs(numbered_files.list(frame_encoding.SIXEL_FRAME_FILES, directory))
-  do
+  for _, path in ipairs(numbered_files.list(frame_files(props), directory)) do
     local frame = file_reader.read(path)
     if not frame then return nil end
+    if props.image_id then frame = png_frames.build(frame, props) end
     total_bytes = total_bytes + #frame
     if total_bytes > frame_encoding.MAX_TOTAL_BYTES then break end
     frames[#frames + 1] = frame
@@ -92,10 +101,8 @@ local function build_animation_command(props, directory)
     '-write',
     'info:' .. vim.fs.joinpath(directory, DELAYS_FILE),
     '+adjoin',
-    'sixel:' .. numbered_files.template_path(
-      frame_encoding.SIXEL_FRAME_FILES,
-      directory
-    ),
+    (props.image_id and PNG_TARGET or SIXEL_TARGET)
+      .. numbered_files.template_path(frame_files(props), directory),
   })
   return command
 end
@@ -130,7 +137,8 @@ function animated_image_frames.encode(props, on_done)
     local directory = temporary_directory.create()
     local command = build_animation_command(props, directory)
     conversion_process.run(command, function(result)
-      local chunk = result.code == 0 and collect_animation(directory) or nil
+      local chunk = result.code == 0 and collect_animation(props, directory)
+        or nil
       local failure = result.code ~= 0
           and conversion_warning.describe(command, result)
         or nil

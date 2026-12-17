@@ -6,7 +6,7 @@ How the `graphics` renderer talks to the terminal. The [README](../README.md#ter
 
 The plugin asks the terminal what it supports (XTVERSION and primary device attributes) and picks a protocol on its own:
 
-- `kitty_placeholder`: images live in the text, so scrolling and splits stay smooth. Also works inside tmux. Videos and animated images show their first frame.
+- `kitty_placeholder`: images live in the text, so scrolling and splits stay smooth. Also works inside tmux. Videos and animated images play in Kitty and in Ghostty 1.4 or newer, which can replace the picture they already show; in an older Ghostty and inside tmux they show their first frame.
 - `sixel`: images are drawn at screen positions after each redraw, and videos and animated images play. Also works inside tmux built with sixel support.
 
 If detection gets it wrong, set `terminal.graphics_protocol` to `kitty_placeholder`, `sixel` or `none`. Sixel cannot scale images, so headings only line up with the text when the cell size is right. `:checkhealth scaled_markdown` shows the protocol in use and whether the cell size was measured.

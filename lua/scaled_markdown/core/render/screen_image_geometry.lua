@@ -17,6 +17,7 @@ local RIGHT_BORDER_INDEX = 4
 local BOTTOM_BORDER_INDEX = 6
 local LEFT_BORDER_INDEX = 8
 local LAST_ROW_MARGIN = 1
+local NO_PAYLOAD = ''
 
 ---@class WindowBorderProps
 ---@field top integer
@@ -277,7 +278,7 @@ local function collect_window(
   for _, placement in ipairs(placements) do
     local image = graphics_image_registry.positioned(placement.image_id)
     local top, left
-    if image then
+    if image and image.payload ~= NO_PAYLOAD then
       top, left =
         locate(win, placement, window_rect, image.columns, count_hidden)
     end
@@ -288,7 +289,12 @@ local function collect_window(
       ---@type ScreenRectProps
       local image_rect =
         { top = top, left = left, bottom = top + image.rows - 1, right = right }
-      if is_drawable(image_rect, window_rect, covering_rects) then
+      local is_placeholder_seen = image.shown_payload ~= nil
+        and overlaps(image_rect, window_rect)
+      if
+        is_placeholder_seen
+        or is_drawable(image_rect, window_rect, covering_rects)
+      then
         screen_placements[#screen_placements + 1] = {
           screen_row = top,
           screen_col = left,

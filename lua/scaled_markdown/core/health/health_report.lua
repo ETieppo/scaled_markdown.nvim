@@ -18,11 +18,10 @@ local typeface_renderer =
   require 'scaled_markdown.core.text_art.typeface_renderer'
 
 local PICTURES_OFF_MESSAGE = 'pictures turned off (images.enabled = false)'
----@type table<GraphicsProtocolEnum, string>
-local PICTURE_LIMIT_BY_PROTOCOL = {
-  [GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER] = 'moving pictures need sixel: with kitty_placeholder, videos and animated images show their first frame',
-  [GRAPHICS_PROTOCOL_ENUM.NONE] = 'pictures need sixel or kitty_placeholder: they show their label',
-}
+local NO_PICTURES_MESSAGE =
+  'pictures need sixel or kitty_placeholder: they show their label'
+local STILL_PICTURES_MESSAGE =
+  'moving pictures need sixel, or Kitty or Ghostty 1.4 and newer outside tmux: videos and animated images show their first frame'
 local CONVERTER_FOUND_FORMAT = "picture converter '%s' found"
 local CONVERTER_MISSING_FORMAT =
   "picture converter '%s' not found: pictures show their label"
@@ -114,13 +113,26 @@ local function report_terminal()
   end
 end
 
+---@return string?
+local function describe_picture_limit()
+  local protocol = terminal_capability.protocol()
+  if protocol == GRAPHICS_PROTOCOL_ENUM.NONE then return NO_PICTURES_MESSAGE end
+  if
+    protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+    and not terminal_capability.edits_frames()
+  then
+    return STILL_PICTURES_MESSAGE
+  end
+  return nil
+end
+
 local function report_pictures()
   local images = config_store.get().images --[[@as ImagesProps]]
   if not images.enabled then
     vim.health.info(PICTURES_OFF_MESSAGE)
     return
   end
-  local limit = PICTURE_LIMIT_BY_PROTOCOL[terminal_capability.protocol()]
+  local limit = describe_picture_limit()
   if limit then vim.health.info(limit) end
   executable_health.report(
     images.command,

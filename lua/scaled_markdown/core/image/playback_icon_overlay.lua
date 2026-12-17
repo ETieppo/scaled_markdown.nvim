@@ -1,3 +1,4 @@
+local kitty_frame = require 'scaled_markdown.core.terminal.kitty_frame'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
 local playback_icon_shape =
@@ -62,6 +63,30 @@ function playback_icon_overlay.build(icon, opacity, placement)
     draw_pixels(icon, opacity, diameter, left, top),
     left + diameter,
     top + diameter
+  )
+end
+
+---@param icon PlaybackIcon
+---@param opacity number
+---@param placement IconPlacementProps
+---@param image_id integer
+---@return string
+function playback_icon_overlay.build_on_frame(
+  icon,
+  opacity,
+  placement,
+  image_id
+)
+  local diameter = placement.diameter
+  return kitty_frame.build_overlay(
+    image_id,
+    draw_pixels(icon, opacity, diameter, 0, 0),
+    {
+      left = placement.left,
+      top = placement.top,
+      width = diameter,
+      height = diameter,
+    }
   )
 end
 

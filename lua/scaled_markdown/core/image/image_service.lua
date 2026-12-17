@@ -33,6 +33,7 @@ local temporary_directory =
 
 local POSTER_FILE = 'poster.png'
 local POSTER_READER = 'png'
+local TRANSPARENT = 'none'
 local RESIZE_SETTLE_MS = 150
 local LABEL_OUTCOME = 'keeps its label'
 local PENDING_RESULT = nil
@@ -44,7 +45,7 @@ local CONVERTER_BY_PROTOCOL = {
 
 ---@class ImageConverterProps
 ---@field build_command fun(source: ImageSourceProps, box: ImageBoxProps, cell_size: CellSizeProps, directory: string, colors?: string): string[]
----@field register fun(directory: string, cell_size: CellSizeProps): ImageArtProps?
+---@field register fun(directory: string, cell_size: CellSizeProps, is_moving?: boolean): ImageArtProps?
 
 ---@class ImageRequestProps
 ---@field buf? integer
@@ -121,29 +122,34 @@ local function report_ready()
   if ready_listener then ready_listener() end
 end
 
+---@param request ImageRequestProps
+---@return boolean
+local function is_moving(request)
+  if not request.motion or not images_config().animate then return false end
+  return terminal_capability.protocol()
+      ~= GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+    or terminal_capability.edits_frames()
+end
+
 ---@param key string
 ---@param request ImageRequestProps
 ---@param art ImageArtProps
 local function animate(key, request, art)
   local images = images_config()
-  if not request.motion or not images.animate then return end
-  if
-    terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
-  then
-    return
-  end
   image_animator.start {
     key = key,
     art = art,
-    motion = request.motion,
+    motion = request.motion --[[@as MotionProps]],
     encode = {
       path = request.source.path,
       reader = request.source.reader,
       is_video = image_source.is_video(request.source.path),
       is_jpeg = terminal_capability.shows_jpeg(),
+      image_id = art.transmitted_image_id,
       width = art.width,
       height = art.height,
-      background = terminal_image_background.resolve(),
+      background = art.transmitted_image_id and TRANSPARENT
+        or terminal_image_background.resolve(),
       magick = images.command,
       ffmpeg = images.ffmpeg --[[@as string]],
       video_frame_rate = images.video_frame_rate --[[@as number]],
@@ -209,12 +215,13 @@ local function finish(conversion, directory, command, result)
     temporary_directory.remove(directory)
     return
   end
+  local moves = is_moving(request)
   local art = result.code == 0
-    and conversion.converter.register(directory, conversion.cell_size)
+    and conversion.converter.register(directory, conversion.cell_size, moves)
   if art then
     art.box = box
     image_cache.store(conversion.key, art)
-    animate(conversion.key, request, art)
+    if moves then animate(conversion.key, request, art) end
   elseif not changed_meanwhile(request.source) then
     image_cache.store_failure(box)
     conversion_warning.report(

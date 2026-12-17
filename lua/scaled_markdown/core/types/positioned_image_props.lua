@@ -5,6 +5,7 @@
 ---@field columns integer
 ---@field rows integer
 ---@field strips? string[]
+---@field shown_payload? string
 
 ---@alias PictureEnlargeFn fun(buf: integer, scale: number): ImageSourceProps|false|nil
 

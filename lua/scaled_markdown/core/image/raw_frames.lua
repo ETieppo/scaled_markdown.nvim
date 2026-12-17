@@ -1,7 +1,6 @@
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local numbered_files = require 'scaled_markdown.core.file.numbered_files'
 
-local SCALE_SUFFIX = ',format=rgb24'
 local PIXEL_FORMAT = 'rgb565'
 local BYTES_PER_PIXEL = 2
 local SOURCE_FILE = 'frames.raw'
@@ -15,7 +14,7 @@ local script_directory =
 local module_root = vim.fn.fnamemodify(script_directory, MODULE_ROOT_MODIFIER)
 
 ---@class raw_frames
-local raw_frames = { SCALE_SUFFIX = SCALE_SUFFIX }
+local raw_frames = { SCALE_SUFFIX = frame_encoding.RGB_SCALE_SUFFIX }
 
 ---@param width integer
 ---@param height integer

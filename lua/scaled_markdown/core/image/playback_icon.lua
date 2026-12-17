@@ -1,4 +1,5 @@
 local iterm_image = require 'scaled_markdown.core.terminal.iterm_image'
+local kitty_frame = require 'scaled_markdown.core.terminal.kitty_frame'
 local playback_icon_overlay =
   require 'scaled_markdown.core.image.playback_icon_overlay'
 local playback_icon_shape =
@@ -122,6 +123,9 @@ local function place(payload)
   if not width then
     width, height = iterm_image.read_size(payload)
   end
+  if not width then
+    width, height = select(2, kitty_frame.read(payload))
+  end
   if not width or not height then return nil end
   return playback_icon_shape.place(width, height)
 end
@@ -135,10 +139,15 @@ function playback_icon.draw(payload, icon, opacity)
   local placement = place(payload)
   if not placement then return payload end
   local _, _, header_end = sixel_header.read(payload)
-  if not header_end then
+  if header_end then
+    return insert(payload, header_end, icon, opacity, placement)
+  end
+  local image_id = kitty_frame.read(payload)
+  if not image_id then
     return payload .. playback_icon_overlay.build(icon, opacity, placement)
   end
-  return insert(payload, header_end, icon, opacity, placement)
+  return payload
+    .. playback_icon_overlay.build_on_frame(icon, opacity, placement, image_id)
 end
 
 ---@param strips string[]?

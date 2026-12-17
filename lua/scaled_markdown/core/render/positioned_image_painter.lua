@@ -30,6 +30,18 @@ local needs_damage_check = false
 ---@type fun(screen_placements: ScreenImagePlacementProps[])?
 local painted_listener = nil
 
+---@param screen_placements ScreenImagePlacementProps[]
+local function report_painted(screen_placements)
+  if painted_listener then painted_listener(screen_placements) end
+end
+
+local function forget_painted()
+  painted_signature = EMPTY_SIGNATURE
+  painted_cells_by_entry = {}
+  needs_repaint = false
+  needs_damage_check = false
+end
+
 ---@param screen_placement ScreenImagePlacementProps
 ---@return string
 function positioned_image_painter.entry_of(screen_placement)
@@ -84,21 +96,24 @@ local function collect_damaged(entries, screen_placements)
   return damaged
 end
 
+---@param image PositionedImageProps
+---@param strip integer?
+---@return string?
+local function take_payload(image, strip)
+  if strip then return (image.strips or {})[strip] end
+  if image.payload == image.shown_payload then return nil end
+  if image.shown_payload then image.shown_payload = image.payload end
+  return image.payload
+end
+
 ---@param screen_placements ScreenImagePlacementProps[]
 ---@return string
 local function build_images(screen_placements)
-  if #screen_placements == 0 then return '' end
   ---@type string[]
   local parts = { terminal_escape.SAVE_CURSOR }
   for _, screen_placement in ipairs(screen_placements) do
     local image = graphics_image_registry.positioned(screen_placement.image_id)
-    ---@type string?
-    local payload = nil
-    if image and screen_placement.strip then
-      payload = (image.strips or {})[screen_placement.strip]
-    elseif image then
-      payload = image.payload
-    end
+    local payload = image and take_payload(image, screen_placement.strip)
     if payload then
       parts[#parts + 1] = terminal_escape.move_cursor_to(
         screen_placement.screen_row,
@@ -107,6 +122,7 @@ local function build_images(screen_placements)
       parts[#parts + 1] = payload
     end
   end
+  if #parts == 1 then return '' end
   parts[#parts + 1] = terminal_escape.RESTORE_CURSOR
   return table.concat(parts)
 end
@@ -142,15 +158,29 @@ local function repaint_all(entries, signature, screen_placements)
   remember_painted(entries, screen_placements)
   needs_repaint = false
   needs_damage_check = false
-  if painted_listener then painted_listener(screen_placements) end
+  report_painted(screen_placements)
+end
+
+---@return ScreenImagePlacementProps[]
+local function show_placeholders()
+  local screen_placements = screen_image_geometry.collect()
+  local images = build_images(screen_placements)
+  if images ~= '' then vim.api.nvim_ui_send(synchronized_frame.wrap(images)) end
+  return screen_placements
 end
 
 ---@return boolean is_changed
 ---@return string[] entries
 ---@return ScreenImagePlacementProps[] screen_placements
 local function paint_changed()
-  if terminal_capability.protocol() ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
-    positioned_image_painter.reset()
+  local protocol = terminal_capability.protocol()
+  if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
+    forget_painted()
+    report_painted(
+      protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+          and show_placeholders()
+        or {}
+    )
     return true, {}, {}
   end
   local screen_placements = screen_image_geometry.collect()
@@ -200,11 +230,8 @@ function positioned_image_painter.request_damage_check()
 end
 
 function positioned_image_painter.reset()
-  painted_signature = EMPTY_SIGNATURE
-  painted_cells_by_entry = {}
-  needs_repaint = false
-  needs_damage_check = false
-  if painted_listener then painted_listener {} end
+  forget_painted()
+  report_painted {}
 end
 
 ---@param listener fun(screen_placements: ScreenImagePlacementProps[])

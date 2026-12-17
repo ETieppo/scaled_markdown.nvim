@@ -99,11 +99,11 @@ Without a plugin manager, call `require('scaled_markdown').setup({})`.
 
 ## Terminal support
 
-| Terminal                                                                         | Scaled headings | Pictures, diagrams, typeset math | Videos and animated images |
-| -------------------------------------------------------------------------------- | --------------- | -------------------------------- | -------------------------- |
-| WezTerm, foot, Konsole, xterm, Windows Terminal, iTerm2, contour, mlterm (sixel) | As images       | Yes                              | Play                       |
-| Kitty 0.28+, Ghostty (Kitty graphics protocol)                                   | As images       | Yes                              | Show their first frame     |
-| Any other                                                                        | As text art     | No                               | No                         |
+| Terminal                                                                         | Scaled headings | Pictures, diagrams, typeset math | Videos and animated images             |
+| -------------------------------------------------------------------------------- | --------------- | -------------------------------- | -------------------------------------- |
+| WezTerm, foot, Konsole, xterm, Windows Terminal, iTerm2, contour, mlterm (sixel) | As images       | Yes                              | Play                                   |
+| Kitty 0.28+, Ghostty (Kitty graphics protocol)                                   | As images       | Yes                              | Play (Ghostty 1.4+, not in tmux)       |
+| Any other                                                                        | As text art     | No                               | No                                     |
 
 > [!IMPORTANT]
 > Pictures, videos, diagrams and typeset math also need ImageMagick. Without it, or on any other terminal, images show their icon and label, Mermaid blocks stay code blocks and math is laid out as text.

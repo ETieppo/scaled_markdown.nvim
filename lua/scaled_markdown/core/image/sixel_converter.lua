@@ -71,11 +71,8 @@ function sixel_converter.register(directory, cell_size)
   local columns = math.ceil(width / cell_size.width)
   local rows = math.ceil(height / cell_size.height)
   local byte_count = #payload --[[@as string]]
-  ---@type string[]
-  local strips = {}
-  for _, path in ipairs(numbered_files.list(STRIP_FILES, directory)) do
-    local strip = file_reader.read(path) or ''
-    strips[#strips + 1] = strip
+  local strips = numbered_files.read_all(STRIP_FILES, directory)
+  for _, strip in ipairs(strips) do
     byte_count = byte_count + #strip
   end
   return {
