@@ -113,7 +113,7 @@ Without a plugin manager, call `require('scaled_markdown').setup({})`.
 > - **iTerm2**: headings only blend in when the background of the iTerm2 profile matches the colorscheme.
 > - **xterm**: turn sixel on with enough colors, `xterm -ti vt340 -xrm 'XTerm*numColorRegisters: 256'`.
 > - **tmux with Kitty or Ghostty**: needs tmux 3.3+ and the `RGB` feature, `set -as terminal-features ',xterm*:RGB'`. The plugin turns on `allow-passthrough` for its own pane and restores it on exit; with `terminal.allow_tmux_passthrough = false` you set it yourself.
-> - **tmux with a sixel terminal**: needs a tmux built with sixel support.
+> - **tmux with a sixel terminal**: needs a tmux built with sixel support, and `set -g focus-events on` to bring the pictures back when you return from another tmux window.
 > - **Text art with broken or missing pieces**: set `symbols = 'solid+half+quad+eighth'` in `mods.heading.typeface`.
 
 The protocol is detected on its own; `terminal.graphics_protocol` overrides it. See [Terminals](docs/terminals.md) for the limits of each one.

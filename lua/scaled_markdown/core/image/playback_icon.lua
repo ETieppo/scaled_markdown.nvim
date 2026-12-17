@@ -63,16 +63,18 @@ end
 ---@param opacity number
 ---@param placement IconPlacementProps
 ---@param band integer
+---@param height integer
 ---@return string?
-local function build_band(icon, opacity, placement, band)
+local function build_band(icon, opacity, placement, band, height)
   local diameter = placement.diameter
+  local row_count = math.min(BAND_HEIGHT, height - band * BAND_HEIGHT)
   local first_y = band * BAND_HEIGHT - placement.top
   if first_y + BAND_HEIGHT <= 0 or first_y >= diameter then return nil end
   ---@type integer[]
   local disk, glyph = {}, {}
   for x = 0, diameter - 1 do
     local disk_bits, glyph_bits = 0, 0
-    for row = 0, BAND_HEIGHT - 1 do
+    for row = 0, row_count - 1 do
       local y = first_y + row
       if y >= 0 and y < diameter then
         local is_disk, is_glyph = classify(icon, opacity, diameter, x, y)
@@ -90,11 +92,12 @@ end
 
 ---@param payload string
 ---@param header_end integer
+---@param height integer
 ---@param icon PlaybackIcon
 ---@param opacity number
 ---@param placement IconPlacementProps
 ---@return string
-local function insert(payload, header_end, icon, opacity, placement)
+local function insert(payload, header_end, height, icon, opacity, placement)
   ---@type string[]
   local parts = { payload:sub(1, header_end - 1), PALETTE }
   local position = header_end
@@ -105,7 +108,7 @@ local function insert(payload, header_end, icon, opacity, placement)
     if not band_end then break end
     local content = payload:sub(position, band_end - 1)
     register = content:match(LAST_REGISTER_PATTERN) or register
-    local drawn = build_band(icon, opacity, placement, band)
+    local drawn = build_band(icon, opacity, placement, band, height)
     parts[#parts + 1] = content
     parts[#parts + 1] = drawn and drawn .. register
     parts[#parts + 1] = sixel_band_writer.NEXT_BAND
@@ -138,9 +141,9 @@ function playback_icon.draw(payload, icon, opacity)
   if not icon then return payload end
   local placement = place(payload)
   if not placement then return payload end
-  local _, _, header_end = sixel_header.read(payload)
-  if header_end then
-    return insert(payload, header_end, icon, opacity, placement)
+  local _, height, header_end = sixel_header.read(payload)
+  if height and header_end then
+    return insert(payload, header_end, height, icon, opacity, placement)
   end
   local image_id = kitty_frame.read(payload)
   if not image_id then
@@ -166,7 +169,7 @@ function playback_icon.draw_strips(strips, whole, icon, opacity)
     local _, strip_height, header_end = sixel_header.read(strip)
     drawn[index] = strip_height
         and header_end
-        and insert(strip, header_end, icon, opacity, {
+        and insert(strip, header_end, strip_height, icon, opacity, {
           left = placement.left,
           top = placement.top - top,
           diameter = placement.diameter,

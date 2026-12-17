@@ -3,6 +3,7 @@ local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 local synchronized_frame =
   require 'scaled_markdown.core.terminal.synchronized_frame'
+local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
 local START = '\27[?2026h'
 local END = '\27[?2026l'
@@ -32,6 +33,16 @@ spec.describe('synchronized_frame', function()
     expect.deep_equal(events, { START, 'redraw', 'output' .. END }, 'order')
     expect.falsy(is_synchronized, 'neovim ends no frame of its own')
     expect.truthy(vim.o.termsync, 'option restored')
+  end)
+
+  spec.it('ends the frame before the output inside tmux', function()
+    local events = capture_events()
+    stub.replace(tmux_client, 'is_inside', function() return true end)
+    synchronized_frame.draw(
+      function() events[#events + 1] = 'redraw' end,
+      function() return 'output' end
+    )
+    expect.deep_equal(events, { START, 'redraw', END .. 'output' }, 'order')
   end)
 
   spec.it('leaves the option off when it was off', function()
