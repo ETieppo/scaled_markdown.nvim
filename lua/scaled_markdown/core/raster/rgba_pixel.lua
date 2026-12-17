@@ -6,6 +6,7 @@ local HALF_ALPHA_STEP = 0.5
 
 ---@class rgba_pixel
 local rgba_pixel = {
+  BYTES = #TRANSPARENT_PIXEL,
   TRANSPARENT = TRANSPARENT_PIXEL,
   MIN_VISIBLE_OPACITY = HALF_ALPHA_STEP / color_math.MAX_CHANNEL_VALUE,
 }

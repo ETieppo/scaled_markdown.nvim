@@ -9,8 +9,6 @@ local inlay_picture_size =
 local natural_size = require 'scaled_markdown.core.image.natural_size'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
 
-local LABEL_OUTCOME = 'keeps its label'
-
 ---@class ImageSpanProps
 ---@field start_col integer
 ---@field end_col integer
@@ -65,7 +63,11 @@ local function request_picture(buf, image, options)
     options = job,
   }
   if failure_message then
-    conversion_warning.report(source.path, LABEL_OUTCOME, failure_message)
+    conversion_warning.report(
+      source.path,
+      conversion_warning.KEEPS_LABEL_OUTCOME,
+      failure_message
+    )
   end
   return picture
 end

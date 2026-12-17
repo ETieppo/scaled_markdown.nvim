@@ -107,11 +107,8 @@ local function overlay_anchor(anchor_dto, table_dto, context_dto, writer)
     context_dto.line_at(anchor_dto.row),
     table_dto.left_col
   ) - virtual_text_chunks.measure_width(chunks)
-  if uncovered_width > 0 then
-    chunks[#chunks + 1] = virtual_text_chunks.padding(uncovered_width)
-  end
   writer.set_extmark(anchor_dto.row, table_dto.left_col, {
-    virt_text = chunks,
+    virt_text = virtual_text_chunks.append_padding(chunks, uncovered_width),
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
 end

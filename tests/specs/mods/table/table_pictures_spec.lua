@@ -81,10 +81,7 @@ spec.describe('table pictures', function()
     local buf = render(LINES)
     local below = extmark_reader.find(
       buf,
-      function(details, entry)
-        return entry.row == PICTURE_ROW
-          and extmark_predicates.virt_lines_below(details)
-      end
+      extmark_predicates.virt_lines_below_row(PICTURE_ROW)
     )
     expect.equal(
       #below.details.virt_lines,

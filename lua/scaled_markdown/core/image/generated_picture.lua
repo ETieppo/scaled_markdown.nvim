@@ -1,9 +1,9 @@
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
 local generated_cache = require 'scaled_markdown.core.image.generated_cache'
 local generation_queue = require 'scaled_markdown.core.image.generation_queue'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
 local image_source = require 'scaled_markdown.core.image.image_source'
 
-local PICTURE_READER = 'png'
 local DEMAND_KEY_FORMAT = 'generated/%s/%s'
 
 ---@class GeneratedPictureRequestProps
@@ -61,7 +61,7 @@ function generated_picture.request(request)
   local path = generated_cache.path(request.generator.name, key)
   local version = image_source.version(path)
   if version then
-    return { path = path, reader = PICTURE_READER, version = version }
+    return { path = path, reader = IMAGE_READER_ENUM.PNG, version = version }
   end
   local failure_message = failure_message_by_key[key]
   if failure_message then return false, failure_message end

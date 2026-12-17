@@ -3,7 +3,7 @@ local html_entity_decoder =
   require 'scaled_markdown.core.html.html_entity_decoder'
 local html_inline_tags = require 'scaled_markdown.core.html.html_inline_tags'
 local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
-local image_link = require 'scaled_markdown.core.image.image_link'
+local image_link = require 'scaled_markdown.core.parser.image_link'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local text_edits = require 'scaled_markdown.core.text.text_edits'
@@ -58,7 +58,7 @@ end
 local function add_html_edits(edits, text, replace_tag)
   if not text:find(HTML_PATTERN) then return end
   local root = markdown_tree.inline_root(text)
-  local tags = html_inline_tags.collect(root, text, function() return text end)
+  local tags = html_inline_tags.collect_from_text(root, text)
   for _, tag in ipairs(tags) do
     add_edit(edits, tag.start_col, tag.end_col, replace_tag(tag))
   end

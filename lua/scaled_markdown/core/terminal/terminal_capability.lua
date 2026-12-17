@@ -258,4 +258,11 @@ function terminal_capability.edits_frames()
     )
 end
 
+---@return boolean
+function terminal_capability.keeps_pictures_still()
+  return terminal_capability.protocol()
+      == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
+    and not terminal_capability.edits_frames()
+end
+
 return terminal_capability

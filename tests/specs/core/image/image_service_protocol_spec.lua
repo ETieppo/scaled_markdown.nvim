@@ -5,27 +5,20 @@ local conversion_process =
 local conversion_warning =
   require 'scaled_markdown.core.image.conversion_warning'
 local expect = require 'harness.assertions'
+local fake_drawing = require 'helpers.fake_drawing'
+local fake_pictures = require 'helpers.fake_pictures'
 local image_animator = require 'scaled_markdown.core.image.image_animator'
 local image_service = require 'scaled_markdown.core.image.image_service'
-local magick_source = require 'scaled_markdown.core.image.magick_source'
 local placeholder_converter =
   require 'scaled_markdown.core.image.placeholder_converter'
 local plugin_session = require 'helpers.plugin_session'
 local sixel_converter = require 'scaled_markdown.core.image.sixel_converter'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
-local terminal_capability =
-  require 'scaled_markdown.core.terminal.terminal_capability'
 
 local START_WAIT_MS = 1000
 local RESULT = { code = 0, signal = 0 }
----@type ImageRequestProps
-local REQUEST = {
-  source = { path = '/cat.gif', reader = 'gif', version = '1' },
-  max_columns = 20,
-  max_rows = 20,
-  motion = { autoplay = true, loop = true },
-}
+local REQUEST = fake_pictures.MOVING_REQUEST
 
 ---@param name string
 ---@return ImageArtProps
@@ -51,12 +44,8 @@ spec.describe('image_service and the terminal protocol', function()
   spec.before_each(function()
     plugin_session.start { renderer = 'plain', enabled = false }
     waiting, animation_count, warning_count = {}, 0, 0
-    stub.replace(magick_source, 'is_available', function() return true end)
-    stub.replace(
-      terminal_capability,
-      'protocol',
-      function() return protocol end
-    )
+    fake_drawing.allow_pictures()
+    fake_drawing.use_protocol(function() return protocol end)
     stub.replace(
       conversion_process,
       'run_all',
@@ -110,7 +99,7 @@ spec.describe('image_service and the terminal protocol', function()
     end
   end)
 
-  spec.it('moves pictures on sixel only', function()
+  spec.it('keeps pictures still where frames cannot be edited', function()
     protocol = GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
     image_service.request(REQUEST)
     finish(1)

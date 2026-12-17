@@ -1,3 +1,4 @@
+local captured_integers = require 'scaled_markdown.core.text.captured_integers'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
@@ -6,17 +7,17 @@ local graphics_placeholder_builder =
 local kitty_frame = require 'scaled_markdown.core.terminal.kitty_frame'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
+local magick_source = require 'scaled_markdown.core.image.magick_source'
 local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local png_size = require 'scaled_markdown.core.image.png_size'
+local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 local shown_picture = require 'scaled_markdown.core.image.shown_picture'
 
 local PICTURE_FILE = 'picture.png'
 local SIZE_FILE = 'size.txt'
 local SIZE_FORMAT = '%w %h'
 local SIZE_PATTERN = '^(%d+) (%d+)'
-local TRANSPARENT = 'none'
 local WHOLE_CELLS_FORMAT = '%%[fx:ceil(w/%.6f)*%.6f]x%%[fx:ceil(h/%.6f)*%.6f]'
-local PIXEL_BYTES = 4
 local NO_PAYLOAD = ''
 
 ---@class placeholder_converter
@@ -30,8 +31,11 @@ local placeholder_converter = {}
 function placeholder_converter.build_command(source, box, cell_size, directory)
   local own_transparency_box =
     vim.tbl_extend('force', box, { is_transparent = false })
-  local command =
-    shown_picture.build_command(source, own_transparency_box, TRANSPARENT)
+  local command = shown_picture.build_command(
+    source,
+    own_transparency_box,
+    magick_source.TRANSPARENT
+  )
   local width, height = cell_size.width, cell_size.height
   return vim.list_extend(command, {
     '-format',
@@ -39,7 +43,7 @@ function placeholder_converter.build_command(source, box, cell_size, directory)
     '-write',
     'info:' .. vim.fs.joinpath(directory, SIZE_FILE),
     '-background',
-    TRANSPARENT,
+    magick_source.TRANSPARENT,
     '-gravity',
     'northwest',
     '-extent',
@@ -53,9 +57,7 @@ end
 ---@return integer? height
 local function read_size(directory)
   local size = file_reader.read(vim.fs.joinpath(directory, SIZE_FILE)) or ''
-  local width, height = size:match(SIZE_PATTERN)
-  return tonumber(width), --[[@as integer?]]
-    tonumber(height) --[[@as integer?]]
+  return captured_integers.read(size, SIZE_PATTERN)
 end
 
 ---@param directory string
@@ -70,9 +72,9 @@ function placeholder_converter.register(directory, cell_size, is_moving)
   if not padded_width or not padded_height or not png then return nil end
   width, height = width or padded_width, height or padded_height
   local columns =
-    math.max(1, number_rounding.round(padded_width / cell_size.width))
+    number_rounding.round_at_least(padded_width / cell_size.width, 1)
   local rows =
-    math.max(1, number_rounding.round(padded_height / cell_size.height))
+    number_rounding.round_at_least(padded_height / cell_size.height, 1)
   local image_id, highlight = graphics_image_registry.allocate()
   kitty_graphics_protocol.transmit_png {
     image_id = image_id,
@@ -93,7 +95,7 @@ function placeholder_converter.register(directory, cell_size, is_moving)
     highlight = highlight,
     columns = columns,
     rows = rows,
-    byte_count = padded_width * padded_height * PIXEL_BYTES + #payload,
+    byte_count = padded_width * padded_height * rgba_pixel.BYTES + #payload,
     width = width,
     height = height,
   }

@@ -1,3 +1,5 @@
+local captured_integers = require 'scaled_markdown.core.text.captured_integers'
+
 local SEQUENCE_FORMAT =
   '\27]1337;File=inline=1;size=%d;width=%dpx;height=%dpx;preserveAspectRatio=0;doNotMoveCursor=1:%s\7'
 local SIZE_PATTERN =
@@ -23,9 +25,7 @@ end
 ---@return integer? width
 ---@return integer? height
 function iterm_image.read_size(payload)
-  local width, height = payload:match(SIZE_PATTERN)
-  return tonumber(width), --[[@as integer?]]
-    tonumber(height) --[[@as integer?]]
+  return captured_integers.read(payload, SIZE_PATTERN)
 end
 
 return iterm_image

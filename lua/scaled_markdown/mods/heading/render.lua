@@ -6,7 +6,7 @@ local concealed_columns =
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local config_toggle = require 'scaled_markdown.core.config.config_toggle'
-local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
+local art_line_builder = require 'scaled_markdown.mods.heading.art_line_builder'
 local art_store = require 'scaled_markdown.mods.heading.art_store'
 local dto_builder = require 'scaled_markdown.mods.heading.dto_builder'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
@@ -69,40 +69,14 @@ local function hide_wrapped_source(heading_dto, context_dto)
   return true
 end
 
----@param art_line string
----@param art_width integer
----@param text_art_dto TextArtProps
----@param art_props HeadProps
----@return [string, string][]
-local function color_art_line(art_line, art_width, text_art_dto, art_props)
-  if text_art_dto.highlight then
-    return { { art_line, text_art_dto.highlight } }
-  end
-  return gradient_chunks.from_text(art_line, art_width, art_props)
-end
-
----@param icon_chunks [string, string][]
----@param art_chunks [string, string][]
----@param start_col integer
----@return [string, string][]
-local function build_art_line_chunks(icon_chunks, art_chunks, start_col)
-  ---@type [string, string][]
-  local chunks = {}
-  if start_col > 0 then chunks[1] = virtual_text_chunks.padding(start_col) end
-  vim.list_extend(chunks, icon_chunks)
-  return vim.list_extend(chunks, art_chunks)
-end
-
----@param chunks [string, string][]
----@param covered_width integer
----@param target_width integer
----@return [string, string][]
-local function append_padding(chunks, covered_width, target_width)
-  if target_width > covered_width then
-    chunks[#chunks + 1] =
-      virtual_text_chunks.padding(target_width - covered_width)
-  end
-  return chunks
+---@param heading_dto HeadingDto
+---@param context_dto HeadingContextDto
+---@return integer
+local function measure_source(heading_dto, context_dto)
+  return node_width.measure_source_width(
+    context_dto.line_at(heading_dto.row),
+    heading_dto.start_col
+  )
 end
 
 ---@param heading_dto HeadingDto
@@ -115,10 +89,8 @@ local function render_text_art(
   head_props,
   context_dto
 )
-  local art_lines = text_art_dto.lines
-  local art_width = utf8_text.max_display_width(art_lines)
+  local art_width = utf8_text.max_display_width(text_art_dto.lines)
   local art_props = renderer_style.of(head_props, text_art_dto.renderer)
-  local icon_row = icon_column.row(art_props, #art_lines)
   local icon_column_width = icon_column.measure(art_props)
   local offset = heading_alignment.center_offset(
     heading_dto,
@@ -126,30 +98,16 @@ local function render_text_art(
     context_dto,
     icon_column_width + art_width
   )
-  local first_line_chunks = append_padding(
-    build_art_line_chunks(
-      icon_column.build(art_props, icon_row == 1),
-      color_art_line(art_lines[1], art_width, text_art_dto, art_props),
-      offset
-    ),
-    offset + icon_column_width + utf8_text.display_width(art_lines[1]),
-    node_width.measure_source_width(
-      context_dto.line_at(heading_dto.row),
-      heading_dto.start_col
-    )
+  local first_line, extra_lines = art_line_builder.build(
+    text_art_dto,
+    art_props,
+    offset,
+    heading_dto.start_col,
+    measure_source(heading_dto, context_dto)
   )
-  ---@type [string, string][][]
-  local extra_lines = {}
-  for line_index = 2, #art_lines do
-    extra_lines[#extra_lines + 1] = build_art_line_chunks(
-      icon_column.build(art_props, icon_row == line_index),
-      color_art_line(art_lines[line_index], art_width, text_art_dto, art_props),
-      heading_dto.start_col + offset
-    )
-  end
   local is_source_hidden = hide_wrapped_source(heading_dto, context_dto)
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
-    virt_text = first_line_chunks,
+    virt_text = first_line,
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
     virt_lines = extra_lines,
   })
@@ -193,17 +151,14 @@ local function render_single_line_text(
   if offset > 0 then
     table.insert(line_chunks, 1, virtual_text_chunks.padding(offset))
   end
-  local text_chunks = append_padding(
+  virtual_text_chunks.append_padding(
     line_chunks,
-    virtual_text_chunks.measure_width(line_chunks),
-    node_width.measure_source_width(
-      context_dto.line_at(heading_dto.row),
-      heading_dto.start_col
-    )
+    measure_source(heading_dto, context_dto)
+      - virtual_text_chunks.measure_width(line_chunks)
   )
   hide_wrapped_source(heading_dto, context_dto)
   context_dto.writer.set_extmark(heading_dto.row, heading_dto.start_col, {
-    virt_text = text_chunks,
+    virt_text = line_chunks,
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
   })
   hide_setext_underline(heading_dto, context_dto)

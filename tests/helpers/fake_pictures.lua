@@ -4,6 +4,7 @@ local stub = require 'harness.stub'
 
 ---@class fake_pictures
 ---@field ART ImageArtProps
+---@field MOVING_REQUEST ImageRequestProps
 ---@field is_prepared boolean
 local fake_pictures = {
   is_prepared = true,
@@ -14,6 +15,12 @@ local fake_pictures = {
     byte_count = 0,
     width = 100,
     height = 80,
+  },
+  MOVING_REQUEST = {
+    source = { path = '/cat.gif', reader = 'gif', version = '1' },
+    max_columns = 20,
+    max_rows = 20,
+    motion = { autoplay = true, loop = true },
   },
 }
 

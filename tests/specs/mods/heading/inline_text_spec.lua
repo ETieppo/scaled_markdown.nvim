@@ -1,11 +1,9 @@
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local expect = require 'harness.assertions'
+local fake_drawing = require 'helpers.fake_drawing'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
-local graphics_renderer =
-  require 'scaled_markdown.core.text_art.graphics_renderer'
 local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
 local inline_text = require 'scaled_markdown.mods.heading.inline_text'
-local magick_source = require 'scaled_markdown.core.image.magick_source'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
 
@@ -43,10 +41,7 @@ local function add_pictures(spans)
 end
 
 spec.describe('heading inline text', function()
-  spec.before_each(function()
-    stub.replace(graphics_renderer, 'is_available', function() return true end)
-    stub.replace(magick_source, 'is_available', function() return true end)
-  end)
+  spec.before_each(function() fake_drawing.allow_pictures_in_headings() end)
 
   spec.it('replaces formulas with their text', function()
     expect.equal(inline_text.to_plain(TEXT, build_spans()), 'a X b Y', 'text')

@@ -9,7 +9,7 @@ local EXIT_CODE_FORMAT = '%s exited with code %d'
 local MAGICK_ERROR_LOCATION_PATTERN = '%s+@%s+%S+$'
 
 ---@class conversion_warning
-local conversion_warning = {}
+local conversion_warning = { KEEPS_LABEL_OUTCOME = 'keeps its label' }
 
 ---@type table<string, boolean>
 local reported_paths = {}

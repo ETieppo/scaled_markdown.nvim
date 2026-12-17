@@ -1,10 +1,9 @@
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local png_size = require 'scaled_markdown.core.image.png_size'
 local raster_size = require 'scaled_markdown.core.image.raster_size'
 local svg_size = require 'scaled_markdown.core.image.svg_size'
 
-local PNG_READER = 'png'
-local SVG_READER = 'rsvg'
 local HEADER_LENGTH = 256 * 1024
 
 ---@class NaturalSizeProps
@@ -22,9 +21,13 @@ local size_by_path = {}
 ---@return number? width
 ---@return number? height
 local function measure(source)
-  if source.reader == PNG_READER then return png_size.read(source.path) end
+  if source.reader == IMAGE_READER_ENUM.PNG then
+    return png_size.read(source.path)
+  end
   local header = file_reader.read_prefix(source.path, HEADER_LENGTH) or ''
-  if source.reader == SVG_READER then return svg_size.read(header) end
+  if source.reader == IMAGE_READER_ENUM.SVG then
+    return svg_size.read(header)
+  end
   return raster_size.read(source.reader, header)
 end
 

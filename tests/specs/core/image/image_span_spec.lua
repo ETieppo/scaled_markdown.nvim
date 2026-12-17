@@ -16,15 +16,6 @@ local OPTIONS = {
   max_width = 300,
 }
 
----@param width integer
----@param height integer
----@return string
-local function write_picture(width, height)
-  local path = vim.fn.tempname() .. '.png'
-  generated_cache_folder.write_png(path, width, height)
-  return path
-end
-
 ---@param src string
 ---@return InlineSpanProps
 local function build(src)
@@ -47,7 +38,7 @@ spec.describe('image_span', function()
       requests[#requests + 1] = request
       return { path = 'out.png', reader = 'png', version = '0' }
     end)
-    local span = build(write_picture(40, 30))
+    local span = build(generated_cache_folder.write_picture(40, 30))
     expect.deep_equal(
       { span.start_index, span.end_index, span.text },
       { 3, 9, 'Logo' },
@@ -66,7 +57,7 @@ spec.describe('image_span', function()
 
   spec.it('keeps the label of a picture it cannot draw', function()
     for name, src in pairs {
-      ['too wide'] = write_picture(151, 30),
+      ['too wide'] = generated_cache_folder.write_picture(151, 30),
       ['missing file'] = '/missing/picture.png',
       ['another site'] = 'https://example.com/a.png',
     } do
@@ -77,7 +68,7 @@ spec.describe('image_span', function()
   end)
 
   spec.it('draws nothing where the text has no size', function()
-    local span = build(write_picture(40, 30))
+    local span = build(generated_cache_folder.write_picture(40, 30))
     expect.is_nil(span.request_picture(), 'table cell')
   end)
 

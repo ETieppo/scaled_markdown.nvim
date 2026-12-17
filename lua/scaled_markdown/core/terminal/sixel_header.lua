@@ -1,3 +1,5 @@
+local captured_integers = require 'scaled_markdown.core.text.captured_integers'
+
 local RASTER_PATTERN = '^\27P[%d;]*q"%d+;%d+;(%d+);(%d+)()'
 
 ---@class sixel_header
@@ -8,10 +10,7 @@ local sixel_header = {}
 ---@return integer? height
 ---@return integer? header_end
 function sixel_header.read(payload)
-  local width, height, header_end = payload:match(RASTER_PATTERN)
-  return tonumber(width), --[[@as integer?]]
-    tonumber(height), --[[@as integer?]]
-    header_end --[[@as integer?]]
+  return captured_integers.read(payload, RASTER_PATTERN)
 end
 
 return sixel_header

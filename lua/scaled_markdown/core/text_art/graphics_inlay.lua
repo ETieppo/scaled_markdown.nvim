@@ -2,6 +2,7 @@ local magick_source = require 'scaled_markdown.core.image.magick_source'
 local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local png_size = require 'scaled_markdown.core.image.png_size'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
+local rgba_pixel = require 'scaled_markdown.core.raster.rgba_pixel'
 
 local FIRST_CODEPOINT = 0xF0000
 local FIRST_GLYPH_INDEX = 0x100000
@@ -16,7 +17,6 @@ local SOURCE_PREFIX = 'png:'
 local COVERAGE_ARGUMENTS = { '-alpha', 'extract', '-depth', '8', 'gray:-' }
 ---@type string[]
 local PIXEL_ARGUMENTS = { '-depth', '8', 'rgba:-' }
-local PIXEL_BYTES = 4
 local COLOR_BYTES = 3
 local ALPHA_PATTERN = '...(.)'
 ---@type GlyphOutlineProps
@@ -95,7 +95,7 @@ local function read_colored(path, pixel_count, max_colors)
   if max_colors then
     arguments = vim.list_extend({ '-colors', tostring(max_colors) }, arguments)
   end
-  local pixels = read_bytes(path, arguments, pixel_count * PIXEL_BYTES)
+  local pixels = read_bytes(path, arguments, pixel_count * rgba_pixel.BYTES)
   if not pixels then return nil end
   return (pixels:gsub(ALPHA_PATTERN, '%1')), pixels
 end
@@ -226,7 +226,7 @@ local function draw(bitmap, inlay, left, baseline, picture_colors)
             inlay.coverage:byte(pixel) / FULL_BYTE
           )
           if inlay.pixels and picture_colors then
-            local first_byte = (pixel - 1) * PIXEL_BYTES + 1
+            local first_byte = (pixel - 1) * rgba_pixel.BYTES + 1
             picture_colors[index] =
               inlay.pixels:sub(first_byte, first_byte + COLOR_BYTES - 1)
           end

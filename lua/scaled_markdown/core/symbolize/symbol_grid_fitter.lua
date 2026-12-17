@@ -14,22 +14,18 @@ local symbol_grid_fitter = {}
 ---@return SymbolGridProps
 function symbol_grid_fitter.fit(image_width, image_height, rows, max_columns)
   local aspect_ratio = image_width / image_height
-  local columns = math.max(
-    MINIMUM_CELLS,
-    number_rounding.round(
-      aspect_ratio * rows / SYMBOL_CELL_GEOMETRY.CELL_WIDTH_TO_HEIGHT_RATIO
-    )
+  local columns = number_rounding.round_at_least(
+    aspect_ratio * rows / SYMBOL_CELL_GEOMETRY.CELL_WIDTH_TO_HEIGHT_RATIO,
+    MINIMUM_CELLS
   )
   if columns <= max_columns then return { columns = columns, rows = rows } end
   return {
     columns = max_columns,
-    rows = math.max(
-      MINIMUM_CELLS,
-      number_rounding.round(
-        max_columns
-          * SYMBOL_CELL_GEOMETRY.CELL_WIDTH_TO_HEIGHT_RATIO
-          / aspect_ratio
-      )
+    rows = number_rounding.round_at_least(
+      max_columns
+        * SYMBOL_CELL_GEOMETRY.CELL_WIDTH_TO_HEIGHT_RATIO
+        / aspect_ratio,
+      MINIMUM_CELLS
     ),
   }
 end

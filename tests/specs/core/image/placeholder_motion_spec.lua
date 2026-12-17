@@ -3,6 +3,8 @@ local GRAPHICS_PROTOCOL_ENUM =
 local conversion_process =
   require 'scaled_markdown.core.image.conversion_process'
 local expect = require 'harness.assertions'
+local fake_drawing = require 'helpers.fake_drawing'
+local fake_pictures = require 'helpers.fake_pictures'
 local generated_cache_folder = require 'helpers.generated_cache_folder'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
@@ -11,7 +13,6 @@ local image_service = require 'scaled_markdown.core.image.image_service'
 local kitty_frame = require 'scaled_markdown.core.terminal.kitty_frame'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
-local magick_source = require 'scaled_markdown.core.image.magick_source'
 local placeholder_converter =
   require 'scaled_markdown.core.image.placeholder_converter'
 local plugin_session = require 'helpers.plugin_session'
@@ -25,13 +26,7 @@ local terminal_capability =
 local START_WAIT_MS = 1000
 ---@type CellSizeProps
 local CELL_SIZE = { width = 10, height = 20 }
----@type ImageRequestProps
-local REQUEST = {
-  source = { path = '/cat.gif', reader = 'gif', version = '1' },
-  max_columns = 20,
-  max_rows = 20,
-  motion = { autoplay = true, loop = true },
-}
+local REQUEST = fake_pictures.MOVING_REQUEST
 
 ---@param directory string
 local function write_picture(directory)
@@ -54,10 +49,8 @@ spec.describe('moving pictures drawn with placeholders', function()
     plugin_session.start { renderer = 'plain', enabled = false }
     started = {}
     stub.replace(kitty_graphics_protocol, 'transmit_png', function() end)
-    stub.replace(magick_source, 'is_available', function() return true end)
-    stub.replace(
-      terminal_capability,
-      'protocol',
+    fake_drawing.allow_pictures()
+    fake_drawing.use_protocol(
       function() return GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER end
     )
     stub.replace(

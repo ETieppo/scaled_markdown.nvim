@@ -53,4 +53,18 @@ spec.describe('frames of a moving picture', function()
       'tmux'
     )
   end)
+
+  spec.it('only count as still where a still picture shows', function()
+    edits_frames { name = 'ghostty', version = '1.3.1' }
+    expect.truthy(terminal_capability.keeps_pictures_still(), 'old ghostty')
+    edits_frames { name = 'kitty', version = '0.51.1' }
+    expect.falsy(terminal_capability.keeps_pictures_still(), 'kitty')
+    for _, protocol in ipairs {
+      GRAPHICS_PROTOCOL_ENUM.SIXEL,
+      GRAPHICS_PROTOCOL_ENUM.NONE,
+    } do
+      edits_frames({}, protocol)
+      expect.falsy(terminal_capability.keeps_pictures_still(), protocol)
+    end
+  end)
 end)

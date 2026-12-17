@@ -115,15 +115,11 @@ end
 
 ---@return string?
 local function describe_picture_limit()
-  local protocol = terminal_capability.protocol()
-  if protocol == GRAPHICS_PROTOCOL_ENUM.NONE then return NO_PICTURES_MESSAGE end
-  if
-    protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
-    and not terminal_capability.edits_frames()
-  then
-    return STILL_PICTURES_MESSAGE
+  if terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.NONE then
+    return NO_PICTURES_MESSAGE
   end
-  return nil
+  return terminal_capability.keeps_pictures_still() and STILL_PICTURES_MESSAGE
+    or nil
 end
 
 local function report_pictures()

@@ -8,7 +8,6 @@ local magick_source = require 'scaled_markdown.core.image.magick_source'
 local GENERATOR_NAME = 'inlay'
 local GENERATOR_VERSION = '1'
 local SETTLE_MS = 20
-local TRANSPARENT = 'none'
 local OUTPUT_PREFIX = 'png32:'
 local BELOW_BASELINE_FORMAT = '0x%d'
 
@@ -28,7 +27,7 @@ local function build_command(job)
     is_filled = true,
     width = options.width,
     height = options.height,
-  }, TRANSPARENT)
+  }, magick_source.TRANSPARENT)
   return vim.list_extend(command, {
     '-gravity',
     'south',

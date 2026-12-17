@@ -62,10 +62,7 @@ spec.describe('table pictures on a placeholder terminal', function()
       extmark_reader.find(buf, extmark_predicates.overlay_on_row(PICTURE_ROW))
     local below = extmark_reader.find(
       buf,
-      function(details, entry)
-        return entry.row == PICTURE_ROW
-          and extmark_predicates.virt_lines_below(details)
-      end
+      extmark_predicates.virt_lines_below_row(PICTURE_ROW)
     )
     local lines = { overlay.details.virt_text }
     return vim.list_extend(lines, below.details.virt_lines)

@@ -2,15 +2,13 @@ local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local extmark_reader = require 'helpers.extmark_reader'
+local fake_drawing = require 'helpers.fake_drawing'
 local fake_pictures = require 'helpers.fake_pictures'
-local graphics_renderer =
-  require 'scaled_markdown.core.text_art.graphics_renderer'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_service = require 'scaled_markdown.core.image.image_service'
 local inlaid_picture_registry =
   require 'scaled_markdown.core.render.inlaid_picture_registry'
-local magick_source = require 'scaled_markdown.core.image.magick_source'
 local natural_size = require 'scaled_markdown.core.image.natural_size'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
@@ -78,8 +76,7 @@ spec.describe('heading pictures below', function()
   spec.before_each(function()
     heading_lines = nil
     requests = fake_pictures.install()
-    stub.replace(graphics_renderer, 'is_available', function() return true end)
-    stub.replace(magick_source, 'is_available', function() return true end)
+    fake_drawing.allow_pictures_in_headings()
     stub.replace(
       natural_size,
       'read',

@@ -17,7 +17,7 @@ local image_file_watcher =
 local image_redraw_watcher =
   require 'scaled_markdown.core.render.image_redraw_watcher'
 local inlaid_picture_predicate =
-  require 'scaled_markdown.core.parser.inlaid_picture_predicate'
+  require 'scaled_markdown.core.render.inlaid_picture_predicate'
 local mod_registry = require 'scaled_markdown.core.registry.mod_registry'
 local neovim_version = require 'scaled_markdown.core.setup.neovim_version'
 local positioned_image_painter =

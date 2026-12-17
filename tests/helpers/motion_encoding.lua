@@ -31,6 +31,25 @@ function motion_encoding.props(path, reader, is_video)
   }
 end
 
+---@param colors string[]
+---@return string path
+function motion_encoding.write_gif(colors)
+  local path = vim.fn.tempname() .. '.gif'
+  local command = {
+    'magick',
+    '-delay',
+    '20',
+    '-size',
+    ('%dx%d'):format(motion_encoding.WIDTH, motion_encoding.HEIGHT),
+  }
+  for _, color in ipairs(colors) do
+    command[#command + 1] = 'xc:' .. color
+  end
+  command[#command + 1] = path
+  vim.system(command):wait()
+  return path
+end
+
 ---@param path string
 ---@return MotionEncodeOutcomeProps
 function motion_encoding.encode_gif(path)

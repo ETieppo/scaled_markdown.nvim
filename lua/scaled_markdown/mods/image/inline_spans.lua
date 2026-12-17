@@ -1,7 +1,7 @@
 local highlight_override =
   require 'scaled_markdown.core.highlight.highlight_override'
 local image_highlight = require 'scaled_markdown.mods.image.highlight'
-local image_link = require 'scaled_markdown.core.image.image_link'
+local image_link = require 'scaled_markdown.core.parser.image_link'
 local image_span = require 'scaled_markdown.core.image.image_span'
 local inline_plain_text = require 'scaled_markdown.core.text.inline_plain_text'
 
