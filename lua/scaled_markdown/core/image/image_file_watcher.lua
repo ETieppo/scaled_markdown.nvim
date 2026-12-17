@@ -1,8 +1,13 @@
+local image_source = require 'scaled_markdown.core.image.image_source'
+
 local SETTLE_MS = 150
+local STARTUP_CHECK_MS = 500
+local MISSING_VERSION = ''
 
 ---@class WatchedDirectoryProps
 ---@field handle uv.uv_fs_event_t
 ---@field names table<string, boolean>
+---@field has_reported? boolean
 
 ---@class image_file_watcher
 local image_file_watcher = {}
@@ -29,6 +34,36 @@ end
 
 ---@param directory string
 ---@param names table<string, boolean>
+---@return table<string, string>
+local function read_versions(directory, names)
+  ---@type table<string, string>
+  local version_by_name = {}
+  for name in pairs(names) do
+    version_by_name[name] = image_source.version(
+      vim.fs.joinpath(directory, name)
+    ) or MISSING_VERSION
+  end
+  return version_by_name
+end
+
+---@param directory string
+---@param watched WatchedDirectoryProps
+local function check_after_startup(directory, watched)
+  local names = watched.names
+  local started_versions = read_versions(directory, names)
+  vim.defer_fn(function()
+    if watched_by_directory[directory] ~= watched then return end
+    if watched.has_reported then return end
+    if
+      not vim.deep_equal(read_versions(directory, names), started_versions)
+    then
+      report_once_settled()
+    end
+  end, STARTUP_CHECK_MS)
+end
+
+---@param directory string
+---@param names table<string, boolean>
 local function watch(directory, names)
   local watched = watched_by_directory[directory]
   if watched then
@@ -40,13 +75,18 @@ local function watch(directory, names)
   local is_started = handle:start(directory, {}, function(err, filename)
     local current = watched_by_directory[directory]
     if err or not current then return end
-    if not filename or current.names[filename] then report_once_settled() end
+    if filename and not current.names[filename] then return end
+    current.has_reported = true
+    report_once_settled()
   end)
   if not is_started then
     handle:close()
     return
   end
-  watched_by_directory[directory] = { handle = handle, names = names }
+  ---@type WatchedDirectoryProps
+  local started = { handle = handle, names = names }
+  watched_by_directory[directory] = started
+  check_after_startup(directory, started)
 end
 
 ---@param directory string
