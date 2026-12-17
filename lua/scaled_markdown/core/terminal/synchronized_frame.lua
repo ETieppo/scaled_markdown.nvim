@@ -1,6 +1,7 @@
 local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local neovim_process = require 'scaled_markdown.core.setup.neovim_process'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
+local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
 
 local START = '\27[?2026h'
 local END = '\27[?2026l'
@@ -16,6 +17,13 @@ local has_drawn = false
 ---@return string
 function synchronized_frame.wrap(output) return START .. output .. END end
 
+---@param output string
+---@return string
+local function close(output)
+  if tmux_client.is_inside() then return END .. output end
+  return output .. END
+end
+
 function synchronized_frame.flush() vim.api.nvim__redraw { flush = true } end
 
 ---@param redraw fun()
@@ -30,7 +38,7 @@ function synchronized_frame.draw(redraw, build_output)
     redraw()
     return build_output()
   end)
-  vim.api.nvim_ui_send((is_drawn and result or '') .. END)
+  vim.api.nvim_ui_send(close(is_drawn and result or ''))
   if is_synchronized_by_neovim then vim.cmd(RESUME_COMMAND) end
   synchronized_frame.flush()
   if not is_drawn then error(result, 0) end

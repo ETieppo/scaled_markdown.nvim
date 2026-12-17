@@ -38,6 +38,20 @@ local function bands_with_icon(payload)
   return bands
 end
 
+---@param payload string
+---@param band integer
+---@return integer
+local function lowest_icon_row(payload, band)
+  local lowest = 0
+  local contents = vim.split(payload, '-', { plain = true })
+  local icon = contents[band + 1]:match '%$#254(.*)' or ''
+  for sixel in icon:gmatch '[?-~]' do
+    local bits = sixel:byte() - ('?'):byte()
+    lowest = math.max(lowest, select(2, math.frexp(bits)))
+  end
+  return lowest
+end
+
 spec.describe('playback_icon', function()
   spec.it('leaves the frame alone without an icon', function()
     local payload = build_payload(WIDTH, HEIGHT, BAND_COUNT)
@@ -127,5 +141,17 @@ spec.describe('playback_icon', function()
     expect.truthy(strips[1] ~= strip, 'top half drawn')
     expect.truthy(strips[2] ~= strip, 'bottom half drawn')
     expect.truthy(strips[1] ~= strips[2], 'halves differ')
+  end)
+
+  spec.it('stays inside a strip that ends in the middle of a band', function()
+    local strip = build_payload(WIDTH, 28, 5)
+    local strips = playback_icon.draw_strips(
+      { strip, strip },
+      build_payload(WIDTH, HEIGHT, BAND_COUNT),
+      playback_icon.PLAY,
+      1
+    ) or {}
+    expect.equal(lowest_icon_row(strips[1], 4), 4, 'rows of the strip')
+    expect.equal(lowest_icon_row(strips[2], 0), 6, 'whole band')
   end)
 end)

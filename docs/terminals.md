@@ -28,7 +28,7 @@ WezTerm draws headings and pictures with sixel and plays videos as JPEG, through
 
 ## tmux
 
-The `graphics` renderer also works inside tmux. With sixel terminals, the plugin hands the image to tmux, which keeps it in the pane and redraws it on its own; no tmux option is changed. With Kitty and Ghostty (tmux 3.3 or newer), images are sent straight through the terminal connection, with no temporary files, so they work over SSH too. In that case the plugin:
+The `graphics` renderer also works inside tmux. With sixel terminals, the plugin hands the image to tmux, which keeps it in the pane and redraws it on its own; no tmux option is changed. tmux only remembers the last 20 images and counts each frame of an animation as one, so while something plays it forgets the others. With `set -g focus-events on` in `tmux.conf`, the plugin draws them again when you come back to the window. With Kitty and Ghostty (tmux 3.3 or newer), images are sent straight through the terminal connection, with no temporary files, so they work over SSH too. In that case the plugin:
 
 - reads the outer terminal, its true color support and its cell size from the tmux client
 - sets `allow-passthrough` to `all` (or `on` on tmux versions without `all`) on its own pane only, never globally, and puts the old value back when Neovim exits (turn this off with `terminal.allow_tmux_passthrough = false`)
