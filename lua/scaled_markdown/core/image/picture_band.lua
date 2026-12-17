@@ -37,4 +37,17 @@ function picture_band.build_line(win, prefix_line, cover_width)
   return line
 end
 
+---@param win integer
+---@param lines [string, string][][]
+---@param cover_width integer
+---@return [string, string][][]
+function picture_band.add_to_lines(win, lines, cover_width)
+  return vim.tbl_map(
+    ---@param line [string, string][]
+    ---@return [string, string][]
+    function(line) return picture_band.build_line(win, line, cover_width) end,
+    lines
+  )
+end
+
 return picture_band

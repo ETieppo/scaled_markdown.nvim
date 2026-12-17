@@ -1,0 +1,13 @@
+---@meta
+
+---@class ImageArtProps
+---@field positioned_image_id integer
+---@field transmitted_image_id? integer
+---@field lines? string[]
+---@field highlight? string
+---@field columns integer
+---@field rows integer
+---@field byte_count integer
+---@field width integer
+---@field height integer
+---@field box? ImageBoxProps

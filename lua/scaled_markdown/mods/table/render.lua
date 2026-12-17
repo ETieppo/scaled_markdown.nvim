@@ -205,6 +205,7 @@ function table_render.render(capture_dto, mod_context_dto)
       context_dto.line_at(row),
       table_dto.left_col
     ) > available_width
+    table_pictures.claim(context_dto, row)
     writer_by_row[row] = context_dto.writer
     if table_pictures.has_any(row_dto) then
       writer_by_row[row] = context_dto.writer.until_edited

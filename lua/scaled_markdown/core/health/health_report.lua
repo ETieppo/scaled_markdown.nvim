@@ -18,8 +18,11 @@ local typeface_renderer =
   require 'scaled_markdown.core.text_art.typeface_renderer'
 
 local PICTURES_OFF_MESSAGE = 'pictures turned off (images.enabled = false)'
-local PICTURES_NEED_SIXEL_FORMAT =
-  'pictures need sixel, the graphics protocol here is %s: they show their label'
+---@type table<GraphicsProtocolEnum, string>
+local PICTURE_LIMIT_BY_PROTOCOL = {
+  [GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER] = 'moving pictures need sixel: with kitty_placeholder, videos and animated images show their first frame',
+  [GRAPHICS_PROTOCOL_ENUM.NONE] = 'pictures need sixel or kitty_placeholder: they show their label',
+}
 local CONVERTER_FOUND_FORMAT = "picture converter '%s' found"
 local CONVERTER_MISSING_FORMAT =
   "picture converter '%s' not found: pictures show their label"
@@ -117,10 +120,8 @@ local function report_pictures()
     vim.health.info(PICTURES_OFF_MESSAGE)
     return
   end
-  local protocol = terminal_capability.protocol()
-  if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
-    vim.health.info(PICTURES_NEED_SIXEL_FORMAT:format(protocol))
-  end
+  local limit = PICTURE_LIMIT_BY_PROTOCOL[terminal_capability.protocol()]
+  if limit then vim.health.info(limit) end
   executable_health.report(
     images.command,
     CONVERTER_FOUND_FORMAT,

@@ -12,5 +12,6 @@
 ---@field text string
 ---@field chunks [string, string][]
 ---@field keeps_picture_colors? boolean
+---@field picture? PictureRequestProps
 ---@field can_draw_picture? fun(options: InlinePictureOptionsProps): boolean
 ---@field request_picture? fun(options?: InlinePictureOptionsProps): ImageSourceProps|false|nil

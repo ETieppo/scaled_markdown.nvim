@@ -5,6 +5,7 @@ local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
 local buffer_state_store =
   require 'scaled_markdown.core.buffer.buffer_state_store'
 local config_store = require 'scaled_markdown.core.config.config_store'
+local fullscreen_cells = require 'scaled_markdown.core.image.fullscreen_cells'
 local fullscreen_drawing =
   require 'scaled_markdown.core.image.fullscreen_drawing'
 local fullscreen_view = require 'scaled_markdown.core.image.fullscreen_view'
@@ -125,12 +126,15 @@ local function render(fullscreen)
   fullscreen.art = art or nil
   fullscreen.image_id = art and art.positioned_image_id or nil
   if art then
+    local top = node_width.center(screen.rows, art.rows)
+    local left = node_width.center(screen.columns, art.columns)
     image_placement_registry.add(fullscreen.buf, {
-      row = node_width.center(screen.rows, art.rows),
+      row = top,
       col = 0,
-      col_offset = node_width.center(screen.columns, art.columns),
+      col_offset = left,
       image_id = art.positioned_image_id,
     })
+    fullscreen_cells.show(fullscreen.buf, art, top, left)
   end
   positioned_image_painter.schedule()
 end

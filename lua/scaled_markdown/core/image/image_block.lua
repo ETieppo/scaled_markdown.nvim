@@ -4,10 +4,13 @@ local concealed_columns =
   require 'scaled_markdown.core.render.concealed_columns'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local html_alignment = require 'scaled_markdown.core.html.html_alignment'
+local image_cells = require 'scaled_markdown.core.image.image_cells'
 local image_placement_registry =
   require 'scaled_markdown.core.render.image_placement_registry'
 local image_prefix = require 'scaled_markdown.core.image.image_prefix'
 local image_source = require 'scaled_markdown.core.image.image_source'
+local inlaid_picture_registry =
+  require 'scaled_markdown.core.render.inlaid_picture_registry'
 local node_width = require 'scaled_markdown.core.render.node_width'
 local picture_band = require 'scaled_markdown.core.image.picture_band'
 local picture_request = require 'scaled_markdown.core.image.picture_request'
@@ -80,12 +83,15 @@ function image_block.render(context_dto, block)
   local prefix = line:sub(1, wrapper.start_col)
   local indent = limits.indent
   local picture_width = limits.picture_width
-  local art, picture = picture_request.load(
+  local art, picture, is_pending = picture_request.load(
     context_dto.buf,
     block,
     limits.max_columns,
     limits.max_rows
   )
+  if art or is_pending then
+    inlaid_picture_registry.add(context_dto.buf, block.row, block.start_col)
+  end
   if not art then return false end
   local has_marker = not utf8_text.is_blank(prefix)
   local cover_col = has_marker and wrapper.start_col or 0
@@ -102,15 +108,19 @@ function image_block.render(context_dto, block)
   local col_offset = is_centered
       and node_width.center(picture_width, art.columns)
     or nil
+  local left = has_marker and 0 or col_offset or indent
   local cover_width = math.max(
     utf8_text.display_width(line:sub(cover_col + 1)),
-    (has_marker and 0 or col_offset or indent) + art.columns
+    left + art.columns
   )
+  local extra_lines = image_cells.build_lines(art, 2, extra_line, left)
   if picture_band.is_on(context_dto.win, block.row) then
-    extra_line =
-      picture_band.build_line(context_dto.win, extra_line, cover_width)
+    extra_lines = picture_band.add_to_lines(
+      context_dto.win,
+      extra_lines,
+      art.lines and cover_width - left - art.columns or cover_width
+    )
   end
-  local extra_lines = virtual_text_chunks.repeat_line(extra_line, art.rows - 1)
   local writer = context_dto.writer.until_edited --[[@as ExtmarkWriterProps]]
   writer.drop_inline_text(block.row, wrapper.start_col, wrapper.end_col)
   image_placement_registry.drop_inline(
@@ -123,7 +133,7 @@ function image_block.render(context_dto, block)
     concealed_range.hide(writer, block.row, cover_col, block.row, #line)
   end
   writer.set_extmark(block.row, cover_col, {
-    virt_text = { virtual_text_chunks.padding(cover_width) },
+    virt_text = image_cells.cover(art, 1, left, cover_width),
     virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.OVERLAY,
     virt_lines = extra_lines,
   })

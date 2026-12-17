@@ -89,6 +89,7 @@ function image_span.build(buf, image)
     text = image.label,
     chunks = image.chunks,
     keeps_picture_colors = true,
+    picture = { src = image.src, width = image.width, height = image.height },
     can_draw_picture = function(options)
       return resolve_job(buf, image, options) ~= nil
     end,

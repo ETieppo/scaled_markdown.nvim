@@ -9,6 +9,7 @@ local MORE_CHUNKS_FLAG = 1
 local LAST_CHUNK_FLAG = 0
 local PLACEHOLDER_CONTROL_FORMAT =
   'a=T,U=1,f=32,s=%d,v=%d,t=d,q=2,i=%d,c=%d,r=%d'
+local PNG_CONTROL_FORMAT = 'a=T,U=1,f=100,t=d,q=2,i=%d,c=%d,r=%d'
 local OVERLAY_CONTROL_FORMAT = 'a=T,f=32,s=%d,v=%d,t=d,q=2,C=1,z=1'
 local FIRST_CHUNK_FORMAT = '%s,m=%d;%s'
 local NEXT_CHUNK_FORMAT = 'q=2,m=%d;%s'
@@ -36,23 +37,23 @@ local function send(control_payloads)
   vim.api.nvim_ui_send(table.concat(sequences))
 end
 
----@param encoded_pixels string
+---@param encoded_data string
 ---@return string[]
-local function split_chunks(encoded_pixels)
+local function split_chunks(encoded_data)
   ---@type string[]
   local chunks = {}
-  for chunk_start = 1, math.max(1, #encoded_pixels), CHUNK_SIZE do
+  for chunk_start = 1, math.max(1, #encoded_data), CHUNK_SIZE do
     chunks[#chunks + 1] =
-      encoded_pixels:sub(chunk_start, chunk_start + CHUNK_SIZE - 1)
+      encoded_data:sub(chunk_start, chunk_start + CHUNK_SIZE - 1)
   end
   return chunks
 end
 
 ---@param control string
----@param rgba_pixels string
+---@param image_data string
 ---@return string[]
-local function build_chunk_payloads(control, rgba_pixels)
-  local chunks = split_chunks(vim.base64.encode(rgba_pixels))
+local function build_chunk_payloads(control, image_data)
+  local chunks = split_chunks(vim.base64.encode(image_data))
   ---@type string[]
   local control_payloads = {}
   for index, chunk in ipairs(chunks) do
@@ -97,6 +98,16 @@ end
 ---@param transmit KittyTransmitProps
 function kitty_graphics_protocol.transmit_pixels(transmit)
   send(kitty_graphics_protocol.build_transmit_payloads(transmit))
+end
+
+---@param picture KittyPngProps
+function kitty_graphics_protocol.transmit_png(picture)
+  send(
+    build_chunk_payloads(
+      PNG_CONTROL_FORMAT:format(picture.image_id, picture.columns, picture.rows),
+      picture.png
+    )
+  )
 end
 
 ---@param image_id integer

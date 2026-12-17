@@ -3,6 +3,7 @@ local TABLE_ROW_KIND_ENUM =
   require 'scaled_markdown.mods.table.enums.table_row_kind_enum'
 local border_line_builder =
   require 'scaled_markdown.core.border.border_line_builder'
+local image_cells = require 'scaled_markdown.core.image.image_cells'
 local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local table_cell_builder =
   require 'scaled_markdown.mods.table.table_cell_builder'
@@ -103,6 +104,27 @@ function table_row_builder.leading_width(cell_dto, alignment, column_width)
   return resolve_leading_width(free_width), free_width
 end
 
+---@param cell_dto TableCellDto
+---@param column_width integer
+---@return TableCellDto[]
+local function list_cell_lines(cell_dto, column_width)
+  local picture = cell_dto.picture
+  if not picture then return table_cell_wrapper.wrap(cell_dto, column_width) end
+  ---@type TableCellDto[]
+  local lines = {}
+  for row_index = 1, picture.rows do
+    lines[row_index] = cell_dto
+    if picture.cells then
+      local text, highlight = image_cells.read(picture.cells, row_index)
+      lines[row_index] = {
+        text = text,
+        segments = { { text = text, is_code = false, highlight = highlight } },
+      }
+    end
+  end
+  return lines
+end
+
 ---@param row_dto TableRowDto
 ---@param column_widths integer[]
 ---@return TableCellDto[][]
@@ -114,12 +136,9 @@ local function wrap_row_cells(row_dto, column_widths)
       row_dto.cells[column_index] or EMPTY_CELL,
       column_width
     )
-    local wrapped_cells = cell_dto.picture
-        and vim.fn['repeat']({ cell_dto }, cell_dto.picture.rows)
-      or table_cell_wrapper.wrap(cell_dto, column_width)
-    for line_index, cell_dto in ipairs(wrapped_cells) do
+    for line_index, line_dto in ipairs(list_cell_lines(cell_dto, column_width)) do
       cell_lines[line_index] = cell_lines[line_index] or {}
-      cell_lines[line_index][column_index] = cell_dto
+      cell_lines[line_index][column_index] = line_dto
     end
   end
   return cell_lines
