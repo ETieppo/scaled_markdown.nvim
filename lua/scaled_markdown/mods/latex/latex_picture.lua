@@ -47,11 +47,9 @@ end
 
 ---@return integer
 function latex_picture.font_size()
-  return math.max(
-    MIN_FONT_SIZE,
-    number_rounding.round(
-      terminal_cell_size.resolve().height * FONT_SIZE_PER_CELL_HEIGHT
-    )
+  return number_rounding.round_at_least(
+    terminal_cell_size.resolve().height * FONT_SIZE_PER_CELL_HEIGHT,
+    MIN_FONT_SIZE
   )
 end
 

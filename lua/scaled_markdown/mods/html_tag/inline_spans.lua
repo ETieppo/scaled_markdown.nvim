@@ -54,11 +54,8 @@ function html_tag_inline_spans.read(text, mod_context_dto)
   then
     return {}
   end
-  local tags = html_inline_tags.collect(
-    markdown_tree.inline_root(text),
-    text,
-    function() return text end
-  )
+  local tags =
+    html_inline_tags.collect_from_text(markdown_tree.inline_root(text), text)
   local source_by_image_tag = html_picture_source.collect(tags)
   ---@type InlineSpanProps[]
   local spans = {}

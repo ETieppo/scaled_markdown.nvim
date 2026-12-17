@@ -22,15 +22,12 @@ end
 ---@return [string, string][]
 function image_cells.cover(art, row_index, left, cover_width)
   if not art.lines then return { virtual_text_chunks.padding(cover_width) } end
-  ---@type [string, string][]
-  local chunks = {}
-  if left > 0 then chunks[1] = virtual_text_chunks.padding(left) end
+  local chunks = virtual_text_chunks.append_padding({}, left)
   chunks[#chunks + 1] = { image_cells.read(art, row_index) }
-  local remaining_width = cover_width - left - art.columns
-  if remaining_width > 0 then
-    chunks[#chunks + 1] = virtual_text_chunks.padding(remaining_width)
-  end
-  return chunks
+  return virtual_text_chunks.append_padding(
+    chunks,
+    cover_width - left - art.columns
+  )
 end
 
 ---@param art ImageArtProps

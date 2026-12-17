@@ -1,4 +1,5 @@
 local expect = require 'harness.assertions'
+local file_writer = require 'scaled_markdown.core.file.file_writer'
 local generated_cache_folder = require 'helpers.generated_cache_folder'
 local natural_size = require 'scaled_markdown.core.image.natural_size'
 local spec = require 'harness.spec'
@@ -71,9 +72,7 @@ local SVG_CASES = {
 ---@return number? height
 local function read_header(reader, header, version, path)
   local source_path = path or vim.fn.tempname()
-  local file = assert(io.open(source_path, 'wb'))
-  file:write(header)
-  file:close()
+  assert(file_writer.write(source_path, header))
   return natural_size.read {
     path = source_path,
     reader = reader,
@@ -83,10 +82,11 @@ end
 
 spec.describe('natural_size', function()
   spec.it('reads a PNG', function()
-    local path = vim.fn.tempname() .. '.png'
-    generated_cache_folder.write_png(path, 320, 200)
-    local width, height =
-      natural_size.read { path = path, reader = 'png', version = '1' }
+    local width, height = natural_size.read {
+      path = generated_cache_folder.write_picture(320, 200),
+      reader = 'png',
+      version = '1',
+    }
     expect.deep_equal({ width, height }, { 320, 200 }, 'size')
   end)
 

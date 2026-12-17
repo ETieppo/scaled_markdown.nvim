@@ -29,9 +29,11 @@ local ART = {
 ---@param height integer
 ---@return ImageSourceProps
 local function write_picture(width, height)
-  local path = vim.fn.tempname() .. '.png'
-  generated_cache_folder.write_png(path, width, height)
-  return { path = path, reader = 'png', version = '1' }
+  return {
+    path = generated_cache_folder.write_picture(width, height),
+    reader = 'png',
+    version = '1',
+  }
 end
 
 ---@param picture PlacedPictureProps

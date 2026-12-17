@@ -1,3 +1,5 @@
+local byte_reader = require 'scaled_markdown.core.file.byte_reader'
+
 local BYTE_RANGE = 256
 local UINT16_RANGE = 65536
 local INT16_LIMIT = 32768
@@ -9,14 +11,10 @@ local F2DOT14_DIVISOR = 16384
 local TAG_LENGTH = 4
 
 ---@class font_binary_reader
-local font_binary_reader = {}
-
----@param data string
----@param offset integer
----@return integer
-function font_binary_reader.read_uint8(data, offset)
-  return data:byte(offset + 1) or 0
-end
+local font_binary_reader = {
+  read_uint8 = byte_reader.read_byte,
+  read_uint_of_size = byte_reader.read_big_endian,
+}
 
 ---@param data string
 ---@param offset integer
@@ -56,19 +54,6 @@ end
 function font_binary_reader.read_int32(data, offset)
   local value = font_binary_reader.read_uint32(data, offset)
   return value >= INT32_LIMIT and value - UINT32_LIMIT or value
-end
-
----@param data string
----@param offset integer
----@param size integer
----@return integer
-function font_binary_reader.read_uint_of_size(data, offset, size)
-  local value = 0
-  for byte_index = 0, size - 1 do
-    value = value * BYTE_RANGE
-      + font_binary_reader.read_uint8(data, offset + byte_index)
-  end
-  return value
 end
 
 ---@param data string

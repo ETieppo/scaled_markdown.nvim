@@ -1,3 +1,4 @@
+local captured_integers = require 'scaled_markdown.core.text.captured_integers'
 local kitty_graphics_protocol =
   require 'scaled_markdown.core.terminal.kitty_graphics_protocol'
 
@@ -45,10 +46,7 @@ end
 ---@return integer? width
 ---@return integer? height
 function kitty_frame.read(payload)
-  local image_id, width, height = payload:match(PNG_CONTROL_PATTERN)
-  return tonumber(image_id), --[[@as integer?]]
-    tonumber(width), --[[@as integer?]]
-    tonumber(height) --[[@as integer?]]
+  return captured_integers.read(payload, PNG_CONTROL_PATTERN)
 end
 
 return kitty_frame

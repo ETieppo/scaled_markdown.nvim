@@ -1,3 +1,4 @@
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local executable_lookup =
   require 'scaled_markdown.core.process.executable_lookup'
@@ -5,7 +6,8 @@ local magick_limits = require 'scaled_markdown.core.image.magick_limits'
 
 local VECTOR_DENSITY = '288'
 ---@type table<string, boolean>
-local VECTOR_READERS = { rsvg = true, svgz = true }
+local VECTOR_READERS =
+  { [IMAGE_READER_ENUM.SVG] = true, [IMAGE_READER_ENUM.SVGZ] = true }
 local FIRST_FRAME_SUFFIX = '[0]'
 ---@type string[]
 local BLEND_ONLY_DRAWN_PIXELS = {
@@ -31,7 +33,7 @@ local BLEND_ONLY_DRAWN_PIXELS = {
 }
 
 ---@class magick_source
-local magick_source = {}
+local magick_source = { TRANSPARENT = 'none' }
 
 ---@param box ImageBoxProps
 ---@return string

@@ -1,5 +1,6 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local config_store = require 'scaled_markdown.core.config.config_store'
@@ -13,9 +14,9 @@ local executable_lookup =
   require 'scaled_markdown.core.process.executable_lookup'
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
-local image_animator = require 'scaled_markdown.core.image.image_animator'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
 local image_demand = require 'scaled_markdown.core.image.image_demand'
+local image_motion = require 'scaled_markdown.core.image.image_motion'
 local image_size = require 'scaled_markdown.core.image.image_size'
 local image_source = require 'scaled_markdown.core.image.image_source'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
@@ -26,16 +27,11 @@ local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
-local terminal_image_background =
-  require 'scaled_markdown.core.terminal.terminal_image_background'
 local temporary_directory =
   require 'scaled_markdown.core.file.temporary_directory'
 
 local POSTER_FILE = 'poster.png'
-local POSTER_READER = 'png'
-local TRANSPARENT = 'none'
 local RESIZE_SETTLE_MS = 150
-local LABEL_OUTCOME = 'keeps its label'
 local PENDING_RESULT = nil
 ---@type table<GraphicsProtocolEnum, ImageConverterProps>
 local CONVERTER_BY_PROTOCOL = {
@@ -122,42 +118,6 @@ local function report_ready()
   if ready_listener then ready_listener() end
 end
 
----@param request ImageRequestProps
----@return boolean
-local function is_moving(request)
-  if not request.motion or not images_config().animate then return false end
-  return terminal_capability.protocol()
-      ~= GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
-    or terminal_capability.edits_frames()
-end
-
----@param key string
----@param request ImageRequestProps
----@param art ImageArtProps
-local function animate(key, request, art)
-  local images = images_config()
-  image_animator.start {
-    key = key,
-    art = art,
-    motion = request.motion --[[@as MotionProps]],
-    encode = {
-      path = request.source.path,
-      reader = request.source.reader,
-      is_video = image_source.is_video(request.source.path),
-      is_jpeg = terminal_capability.shows_jpeg(),
-      image_id = art.transmitted_image_id,
-      width = art.width,
-      height = art.height,
-      background = art.transmitted_image_id and TRANSPARENT
-        or terminal_image_background.resolve(),
-      magick = images.command,
-      ffmpeg = images.ffmpeg --[[@as string]],
-      video_frame_rate = images.video_frame_rate --[[@as number]],
-    },
-    on_ready = report_ready,
-  }
-end
-
 ---@param source ImageSourceProps
 ---@param poster string
 ---@return string[]
@@ -179,7 +139,11 @@ local function build_commands(conversion, source, box, directory)
   if image_source.is_video(source.path) then
     local poster = vim.fs.joinpath(directory, POSTER_FILE)
     commands[1] = build_poster_command(source, poster)
-    source = { path = poster, reader = POSTER_READER, version = source.version }
+    source = {
+      path = poster,
+      reader = IMAGE_READER_ENUM.PNG,
+      version = source.version,
+    }
   end
   commands[#commands + 1] = conversion.converter.build_command(
     source,
@@ -215,18 +179,20 @@ local function finish(conversion, directory, command, result)
     temporary_directory.remove(directory)
     return
   end
-  local moves = is_moving(request)
+  local moves = image_motion.is_moving(request)
   local art = result.code == 0
     and conversion.converter.register(directory, conversion.cell_size, moves)
   if art then
     art.box = box
     image_cache.store(conversion.key, art)
-    if moves then animate(conversion.key, request, art) end
+    if moves then
+      image_motion.start(conversion.key, request, art, report_ready)
+    end
   elseif not changed_meanwhile(request.source) then
     image_cache.store_failure(box)
     conversion_warning.report(
       request.source.path,
-      LABEL_OUTCOME,
+      conversion_warning.KEEPS_LABEL_OUTCOME,
       conversion_warning.describe(command, result)
     )
   end

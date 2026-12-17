@@ -1,6 +1,6 @@
 local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
-local image_link = require 'scaled_markdown.core.image.image_link'
+local image_link = require 'scaled_markdown.core.parser.image_link'
 local markdown_tree = require 'scaled_markdown.core.parser.markdown_tree'
 local node_children = require 'scaled_markdown.core.parser.node_children'
 
@@ -106,43 +106,54 @@ local function add_capture_ranges(ranges, capture_name, node)
   end
 end
 
+---@param ranges TextIndexRangeProps[]
+---@param capture_name string
+---@param node TSNode
+local function add_link_text_range(ranges, capture_name, node)
+  local _, start_col, _, end_col = node:range()
+  local delimiter_width = capture_name == AUTOLINK_CAPTURE
+      and AUTOLINK_DELIMITER_WIDTH
+    or 0
+  add_range(ranges, start_col + delimiter_width, end_col - delimiter_width)
+end
+
 ---@param text string
+---@param needed_pattern string
+---@param query_text string
+---@param add fun(ranges: TextIndexRangeProps[], capture_name: string, node: TSNode)
 ---@return TextIndexRangeProps[]
-function inline_markup.syntax_ranges(text)
+local function collect_ranges(text, needed_pattern, query_text, add)
   ---@type TextIndexRangeProps[]
   local ranges = {}
-  if not text:find(MARKUP_CHARACTERS_PATTERN) then return ranges end
+  if not text:find(needed_pattern) then return ranges end
   local query =
-    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN_INLINE, MARKUP_QUERY)
-  local root = markdown_tree.inline_root(text)
-  for id, node in query:iter_captures(root, text) do
-    add_capture_ranges(ranges, query.captures[id], node)
+    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN_INLINE, query_text)
+  for id, node in query:iter_captures(markdown_tree.inline_root(text), text) do
+    add(ranges, query.captures[id], node)
   end
   return ranges
 end
 
 ---@param text string
 ---@return TextIndexRangeProps[]
+function inline_markup.syntax_ranges(text)
+  return collect_ranges(
+    text,
+    MARKUP_CHARACTERS_PATTERN,
+    MARKUP_QUERY,
+    add_capture_ranges
+  )
+end
+
+---@param text string
+---@return TextIndexRangeProps[]
 function inline_markup.link_text_ranges(text)
-  ---@type TextIndexRangeProps[]
-  local ranges = {}
-  if not text:find(LINK_PATTERN) then return ranges end
-  local query =
-    vim.treesitter.query.parse(LANGUAGE_ENUM.MARKDOWN_INLINE, LINK_TEXT_QUERY)
-  local root = markdown_tree.inline_root(text)
-  for id, node in query:iter_captures(root, text) do
-    local _, start_col, _, end_col = node:range()
-    if query.captures[id] == AUTOLINK_CAPTURE then
-      add_range(
-        ranges,
-        start_col + AUTOLINK_DELIMITER_WIDTH,
-        end_col - AUTOLINK_DELIMITER_WIDTH
-      )
-    else
-      add_range(ranges, start_col, end_col)
-    end
-  end
-  return ranges
+  return collect_ranges(
+    text,
+    LINK_PATTERN,
+    LINK_TEXT_QUERY,
+    add_link_text_range
+  )
 end
 
 return inline_markup

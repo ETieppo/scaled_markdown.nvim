@@ -3,19 +3,15 @@ local GRAPHICS_PROTOCOL_ENUM =
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local buffer_factory = require 'helpers.buffer_factory'
 local expect = require 'harness.assertions'
+local fake_drawing = require 'helpers.fake_drawing'
 local generated_cache_folder = require 'helpers.generated_cache_folder'
 local generated_picture = require 'scaled_markdown.core.image.generated_picture'
 local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
-local graphics_renderer =
-  require 'scaled_markdown.core.text_art.graphics_renderer'
 local inlaid_picture_registry =
   require 'scaled_markdown.core.render.inlaid_picture_registry'
-local magick_source = require 'scaled_markdown.core.image.magick_source'
 local plugin_session = require 'helpers.plugin_session'
 local spec = require 'harness.spec'
 local stub = require 'harness.stub'
-local terminal_capability =
-  require 'scaled_markdown.core.terminal.terminal_capability'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
 local text_art_service =
@@ -66,11 +62,8 @@ end
 spec.describe('heading pictures', function()
   spec.before_each(function()
     generated_source = { path = 'out.png', reader = 'png', version = '0' }
-    stub.replace(graphics_renderer, 'is_available', function() return true end)
-    stub.replace(magick_source, 'is_available', function() return true end)
-    stub.replace(
-      terminal_capability,
-      'protocol',
+    fake_drawing.allow_pictures_in_headings()
+    fake_drawing.use_protocol(
       function() return GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER end
     )
     stub.replace(

@@ -1,3 +1,5 @@
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
+
 local URL_SCHEME_PATTERN = '^%a[%w+.-]*:'
 local ANGLE_BRACKETED_PATTERN = '^<(.*)>$'
 local FRAGMENT_PATTERN = '[#?].*$'
@@ -8,14 +10,14 @@ local VERSION_FORMAT = '%d.%09d:%d'
 
 ---@type table<string, string>
 local READER_BY_EXTENSION = {
-  png = 'png',
-  jpg = 'jpeg',
-  jpeg = 'jpeg',
-  gif = 'gif',
-  webp = 'webp',
-  bmp = 'bmp',
-  svg = 'rsvg',
-  svgz = 'svgz',
+  png = IMAGE_READER_ENUM.PNG,
+  jpg = IMAGE_READER_ENUM.JPEG,
+  jpeg = IMAGE_READER_ENUM.JPEG,
+  gif = IMAGE_READER_ENUM.GIF,
+  webp = IMAGE_READER_ENUM.WEBP,
+  bmp = IMAGE_READER_ENUM.BMP,
+  svg = IMAGE_READER_ENUM.SVG,
+  svgz = IMAGE_READER_ENUM.SVGZ,
 }
 
 ---@type table<string, string>

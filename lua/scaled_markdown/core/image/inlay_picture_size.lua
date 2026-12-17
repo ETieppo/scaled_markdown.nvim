@@ -6,12 +6,6 @@ local MAX_HEIGHT_IN_FONT_SIZES = 8
 ---@class inlay_picture_size
 local inlay_picture_size = {}
 
----@param length number
----@return integer
-local function to_pixels(length)
-  return math.max(1, number_rounding.round(length))
-end
-
 ---@param natural_width number
 ---@param natural_height number
 ---@param attributes { width?: string, height?: string }
@@ -32,8 +26,10 @@ function inlay_picture_size.resolve(
   local ratio = css_width and css_width / natural_width
     or css_height and css_height / natural_height
     or 1
-  local width = to_pixels(natural_width * ratio * css_scale)
-  local height = to_pixels(natural_height * ratio * css_scale)
+  local width =
+    number_rounding.round_at_least(natural_width * ratio * css_scale, 1)
+  local height =
+    number_rounding.round_at_least(natural_height * ratio * css_scale, 1)
   if
     width > options.max_width
     or height > options.font_size * MAX_HEIGHT_IN_FONT_SIZES

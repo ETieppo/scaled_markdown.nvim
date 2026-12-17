@@ -65,9 +65,9 @@ function image_size.parse_width(value, max_columns)
   if columns then return math.max(1, math.floor(columns)) end
   local pixels = value:match(CSS_PIXELS_PATTERN)
   if not pixels then return nil end
-  return math.max(
-    1,
-    number_rounding.round(tonumber(pixels) / CSS_PIXELS_PER_COLUMN)
+  return number_rounding.round_at_least(
+    tonumber(pixels) / CSS_PIXELS_PER_COLUMN,
+    1
   )
 end
 
@@ -98,7 +98,7 @@ local function resolve_height(request, cell_size)
   local max_height = request.max_rows * cell_size.height
   if not request.height_pixels then return max_height end
   local height = request.height_pixels * cell_size.width / CSS_PIXELS_PER_COLUMN
-  return math.min(max_height, math.max(1, number_rounding.round(height)))
+  return math.min(max_height, number_rounding.round_at_least(height, 1))
 end
 
 ---@param motion MotionProps?

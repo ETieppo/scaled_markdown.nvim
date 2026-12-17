@@ -3,7 +3,7 @@ local highlight_override =
 local decorated_label = require 'scaled_markdown.core.render.decorated_label'
 local node_range = require 'scaled_markdown.core.parser.node_range'
 local image_block = require 'scaled_markdown.core.image.image_block'
-local image_link = require 'scaled_markdown.core.image.image_link'
+local image_link = require 'scaled_markdown.core.parser.image_link'
 local image_highlight = require 'scaled_markdown.mods.image.highlight'
 
 ---@alias ImageContextDto RenderContextDto<ImageConfigProps>

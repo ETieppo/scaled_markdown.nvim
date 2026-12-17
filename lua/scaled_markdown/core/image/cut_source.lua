@@ -1,3 +1,4 @@
+local IMAGE_READER_ENUM = require 'scaled_markdown.core.enums.image_reader_enum'
 local cache_key = require 'scaled_markdown.core.cache.cache_key'
 local magick_source = require 'scaled_markdown.core.image.magick_source'
 local png_size = require 'scaled_markdown.core.image.png_size'
@@ -5,7 +6,6 @@ local sized_copy = require 'scaled_markdown.core.image.sized_copy'
 local terminal_image_background =
   require 'scaled_markdown.core.terminal.terminal_image_background'
 
-local COPY_READER = 'png'
 local COPY_COMPRESSION = 'png:compression-level=1'
 local PALETTE_WRITER = 'png8'
 local MUCH_LARGER = 2
@@ -42,7 +42,7 @@ function cut_source.is_cut(box) return (box.slice_top or box.pan_left) ~= nil en
 ---@return boolean
 function cut_source.is_worth_a_copy(source, box)
   if cut_source.is_cut(box) then return true end
-  if source.reader ~= COPY_READER then return false end
+  if source.reader ~= IMAGE_READER_ENUM.PNG then return false end
   local width = png_size.read(source.path)
   return width ~= nil and width >= box.width * MUCH_LARGER
 end
@@ -67,7 +67,7 @@ end
 ---@param path string
 ---@return string[]
 local function write_copy(command, box, path)
-  local writer = box.is_drawing and PALETTE_WRITER or COPY_READER
+  local writer = box.is_drawing and PALETTE_WRITER or IMAGE_READER_ENUM.PNG
   vim.list_extend(
     command,
     { '-define', COPY_COMPRESSION, writer .. ':' .. path }
@@ -79,7 +79,11 @@ end
 ---@param path string
 ---@return ImageSourceProps
 local function copy_of(source, path)
-  return { path = path, reader = COPY_READER, version = source.version }
+  return {
+    path = path,
+    reader = IMAGE_READER_ENUM.PNG,
+    version = source.version,
+  }
 end
 
 ---@param box ImageBoxProps

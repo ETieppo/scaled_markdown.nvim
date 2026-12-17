@@ -27,4 +27,13 @@ function generated_cache_folder.write_png(path, width, height)
   file:close()
 end
 
+---@param width integer
+---@param height integer
+---@return string path
+function generated_cache_folder.write_picture(width, height)
+  local path = vim.fn.tempname() .. '.png'
+  generated_cache_folder.write_png(path, width, height)
+  return path
+end
+
 return generated_cache_folder

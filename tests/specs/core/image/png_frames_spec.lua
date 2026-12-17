@@ -104,19 +104,7 @@ spec.describe('png_frames', function()
 
   spec.it('keep the transparency of an animated image', function()
     skip_without 'magick'
-    local path = vim.fn.tempname() .. '.gif'
-    vim
-      .system({
-        'magick',
-        '-delay',
-        '20',
-        '-size',
-        ('%dx%d'):format(motion_encoding.WIDTH, motion_encoding.HEIGHT),
-        'xc:none',
-        'xc:red',
-        path,
-      })
-      :wait()
+    local path = motion_encoding.write_gif { 'none', 'red' }
     local chunk = wait_for(
       function(on_done)
         animated_image_frames.encode(encode_props(path, 'gif', false), on_done)

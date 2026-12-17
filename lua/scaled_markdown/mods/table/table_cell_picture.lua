@@ -2,7 +2,7 @@ local html_picture_source =
   require 'scaled_markdown.core.html.html_picture_source'
 local html_picture_tag = require 'scaled_markdown.core.html.html_picture_tag'
 local html_tag_scanner = require 'scaled_markdown.core.html.html_tag_scanner'
-local image_link = require 'scaled_markdown.core.image.image_link'
+local image_link = require 'scaled_markdown.core.parser.image_link'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 ---@class table_cell_picture

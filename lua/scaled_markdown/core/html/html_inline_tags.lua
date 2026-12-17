@@ -145,4 +145,11 @@ function html_inline_tags.collect(node, source, line_at)
   return tags
 end
 
+---@param root TSNode
+---@param text string
+---@return HtmlTagProps[]
+function html_inline_tags.collect_from_text(root, text)
+  return html_inline_tags.collect(root, text, function() return text end)
+end
+
 return html_inline_tags

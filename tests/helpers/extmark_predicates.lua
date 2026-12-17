@@ -48,4 +48,12 @@ function extmark_predicates.virt_lines_below(details)
   return details.virt_lines ~= nil and details.virt_lines_above ~= true
 end
 
+---@param row integer
+---@return ExtmarkPredicateProps
+function extmark_predicates.virt_lines_below_row(row)
+  return function(details, entry)
+    return entry.row == row and extmark_predicates.virt_lines_below(details)
+  end
+end
+
 return extmark_predicates

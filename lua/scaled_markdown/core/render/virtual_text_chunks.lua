@@ -52,6 +52,14 @@ function virtual_text_chunks.padding(width)
   return virtual_text_chunks.padding_text((' '):rep(width))
 end
 
+---@param chunks [string, string][]
+---@param width integer
+---@return [string, string][]
+function virtual_text_chunks.append_padding(chunks, width)
+  if width > 0 then chunks[#chunks + 1] = virtual_text_chunks.padding(width) end
+  return chunks
+end
+
 ---@param line_chunks [string, string][]
 ---@param count integer
 ---@return [string, string][][]

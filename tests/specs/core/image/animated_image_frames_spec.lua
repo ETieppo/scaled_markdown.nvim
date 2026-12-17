@@ -19,20 +19,7 @@ end
 spec.describe('animated_image_frames', function()
   spec.it('encodes each frame of an animated GIF with its delay', function()
     skip_without_tools()
-    local path = vim.fn.tempname() .. '.gif'
-    vim
-      .system({
-        'magick',
-        '-delay',
-        '20',
-        '-size',
-        ('%dx%d'):format(motion_encoding.WIDTH, motion_encoding.HEIGHT),
-        'xc:red',
-        'xc:blue',
-        'xc:green',
-        path,
-      })
-      :wait()
+    local path = motion_encoding.write_gif { 'red', 'blue', 'green' }
     local motion = motion_encoding.encode_gif(path).chunk
     vim.fn.delete(path)
     expect.truthy(motion, 'encoded')
