@@ -68,6 +68,21 @@ function graphics_image_registry.register_positioned(
   return image_id
 end
 
+---@param payload string
+---@param columns integer
+---@param rows integer
+---@return integer
+function graphics_image_registry.register_placeholder(payload, columns, rows)
+  local image_id = next_id()
+  positioned_images_by_id[image_id] = {
+    payload = payload,
+    columns = columns,
+    rows = rows,
+    shown_payload = payload,
+  }
+  return image_id
+end
+
 ---@param image_id integer
 ---@return PositionedImageProps?
 function graphics_image_registry.positioned(image_id)

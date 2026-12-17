@@ -6,6 +6,7 @@ local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 ---@field reader string
 ---@field is_video boolean
 ---@field is_jpeg? boolean
+---@field image_id? integer
 ---@field width integer
 ---@field height integer
 ---@field background string
@@ -17,22 +18,21 @@ local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 local frame_encoding = {
   SIXEL_COLORS = tostring(playback_icon.FRAME_COLORS),
   MAX_TOTAL_BYTES = 64 * 1024 * 1024,
+  RGB_SCALE_SUFFIX = ',format=rgb24',
   SIXEL_FRAME_FILES = numbered_files.define('frame', 'six'),
 }
 
 ---@param props MotionEncodeProps
 ---@return string[]
 function frame_encoding.frame_options(props)
-  return {
-    '-alpha',
-    'remove',
-    '-alpha',
-    'off',
+  local options = props.image_id and {}
+    or { '-alpha', 'remove', '-alpha', 'off' }
+  return vim.list_extend(options, {
     '-resize',
     ('%dx%d!'):format(props.width, props.height),
     '-colors',
     frame_encoding.SIXEL_COLORS,
-  }
+  })
 end
 
 return frame_encoding

@@ -41,4 +41,16 @@ function numbered_files.list(files, directory)
   return file_reader.list_sorted(directory, files.name_pattern)
 end
 
+---@param files NumberedFilesProps
+---@param directory string
+---@return string[]
+function numbered_files.read_all(files, directory)
+  ---@type string[]
+  local contents = {}
+  for _, path in ipairs(numbered_files.list(files, directory)) do
+    contents[#contents + 1] = file_reader.read(path) or ''
+  end
+  return contents
+end
+
 return numbered_files

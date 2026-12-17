@@ -6,6 +6,8 @@ local conversion_warning =
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local jpeg_frames = require 'scaled_markdown.core.image.jpeg_frames'
+local numbered_files = require 'scaled_markdown.core.file.numbered_files'
+local png_frames = require 'scaled_markdown.core.image.png_frames'
 local raw_frames = require 'scaled_markdown.core.image.raw_frames'
 local temporary_directory =
   require 'scaled_markdown.core.file.temporary_directory'
@@ -25,6 +27,12 @@ local MISSING_FRAMES_FAILURE = 'converted frames are missing'
 ---@field is_wanted fun(): boolean
 ---@field on_done fun(frames: string[]?, failure: string?)
 
+---@class WholeFrameFormatProps
+---@field SCALE_SUFFIX string
+---@field FILES NumberedFilesProps
+---@field output_arguments fun(directory: string): string[]
+---@field build fun(content: string, props: MotionEncodeProps): string
+
 ---@class video_frames
 local video_frames = {}
 
@@ -36,11 +44,20 @@ local encoder_queue = conversion_queue.new(
 )
 
 ---@param props MotionEncodeProps
+---@return WholeFrameFormatProps?
+local function resolve_whole_format(props)
+  if props.image_id then
+    return png_frames --[[@as WholeFrameFormatProps]]
+  end
+  return props.is_jpeg and jpeg_frames --[[@as WholeFrameFormatProps]] or nil
+end
+
+---@param props MotionEncodeProps
 ---@param span VideoSpanProps
 ---@param directory string
 ---@return string[]
 local function build_extract_command(props, span, directory)
-  local format = props.is_jpeg and jpeg_frames or raw_frames
+  local format = resolve_whole_format(props) or raw_frames
   local command = ffmpeg_input.quiet_command(props.ffmpeg)
   vim.list_extend(command, {
     '-noaccurate_seek',
@@ -145,12 +162,21 @@ function video_frames.convert(props)
       finish(nil, conversion_warning.describe(command, result))
       return
     end
-    local width, height = props.encode.width, props.encode.height
-    if props.encode.is_jpeg then
-      finish(jpeg_frames.read(directory, width, height), nil)
+    local whole_format = resolve_whole_format(props.encode)
+    if whole_format then
+      finish(
+        vim.tbl_map(
+          ---@param content string
+          ---@return string
+          function(content) return whole_format.build(content, props.encode) end,
+          numbered_files.read_all(whole_format.FILES, directory)
+        ),
+        nil
+      )
       return
     end
-    local frame_count = raw_frames.count(directory, width, height)
+    local frame_count =
+      raw_frames.count(directory, props.encode.width, props.encode.height)
     if frame_count == 0 then
       finish({}, nil)
       return

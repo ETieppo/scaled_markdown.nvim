@@ -51,8 +51,9 @@ end
 
 ---@param control string
 ---@param image_data string
+---@param next_chunk_format? string
 ---@return string[]
-local function build_chunk_payloads(control, image_data)
+local function build_chunk_payloads(control, image_data, next_chunk_format)
   local chunks = split_chunks(vim.base64.encode(image_data))
   ---@type string[]
   local control_payloads = {}
@@ -60,9 +61,26 @@ local function build_chunk_payloads(control, image_data)
     local chunk_flag = index < #chunks and MORE_CHUNKS_FLAG or LAST_CHUNK_FLAG
     control_payloads[index] = index == 1
         and FIRST_CHUNK_FORMAT:format(control, chunk_flag, chunk)
-      or NEXT_CHUNK_FORMAT:format(chunk_flag, chunk)
+      or (next_chunk_format or NEXT_CHUNK_FORMAT):format(chunk_flag, chunk)
   end
   return control_payloads
+end
+
+---@param control string
+---@param image_data string
+---@param next_chunk_format? string
+---@return string
+function kitty_graphics_protocol.build_sequence(
+  control,
+  image_data,
+  next_chunk_format
+)
+  return table.concat(
+    vim.tbl_map(
+      wrap,
+      build_chunk_payloads(control, image_data, next_chunk_format)
+    )
+  )
 end
 
 ---@param transmit KittyTransmitProps
@@ -89,9 +107,9 @@ function kitty_graphics_protocol.build_overlay(
   pixel_width,
   pixel_height
 )
-  local control = OVERLAY_CONTROL_FORMAT:format(pixel_width, pixel_height)
-  return table.concat(
-    vim.tbl_map(wrap, build_chunk_payloads(control, rgba_pixels))
+  return kitty_graphics_protocol.build_sequence(
+    OVERLAY_CONTROL_FORMAT:format(pixel_width, pixel_height),
+    rgba_pixels
   )
 end
 

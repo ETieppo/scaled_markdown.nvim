@@ -8,5 +8,11 @@
 ---@field pixel_width integer
 ---@field pixel_height integer
 
+---@class FrameRectProps
+---@field left integer
+---@field top integer
+---@field width integer
+---@field height integer
+
 ---@class KittyPngProps: KittyPlacementProps
 ---@field png string

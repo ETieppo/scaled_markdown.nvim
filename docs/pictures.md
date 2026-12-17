@@ -73,22 +73,22 @@ The `html` query, for `<img>`, takes the same last line in each of its patterns.
 
 ## Videos and animated images
 
-They play on sixel terminals. With the Kitty protocol they show their first frame, and `<CR>` opens the file with the system's viewer.
+They play on sixel terminals, in Kitty and in Ghostty 1.4 or newer. In an older Ghostty, and in Kitty or Ghostty inside tmux, they show their first frame, and `<CR>` opens the file with the system's viewer.
 
 - An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too.
 - Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name.
 - A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate.
-- Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB of sixel. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
+- Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB once converted. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
 - On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
 
 ### Memory and processor use
 
 - A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing.
 - Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays.
-- Playing sends one frame at a time, only while the whole picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed.
-- A picture that is scrolled partly off, covered by a window or the popup menu, or under the command line or a long message pauses.
+- Playing sends one frame at a time, only while the picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed.
+- With sixel, a picture that is scrolled partly off or covered by a window pauses; with the Kitty protocol it plays on, and one shown in two windows is sent once. Both pause under the popup menu, the command line or a long message.
 - Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do.
-- A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. `images.animate = false` keeps every picture still.
+- A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. With the Kitty protocol frames are PNG, which is several times larger: a 1000 pixel wide video measured about 800 KB a frame, and the busiest ones played below 12 frames a second. `images.animate = false` keeps every picture still.
 
 ## Files that change or fail
 
