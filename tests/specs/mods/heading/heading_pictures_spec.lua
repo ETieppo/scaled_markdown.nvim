@@ -117,7 +117,7 @@ spec.describe('heading pictures', function()
       'A Wide and ' .. graphics_inlay.character(1),
       'only the small one'
     )
-    expect.deep_equal(inlaid_columns(buf), { 27 }, 'place')
+    expect.deep_equal(inlaid_columns(buf), { 4, 27 }, 'place')
   end)
 
   spec.it('holds the place of an image that is being prepared', function()

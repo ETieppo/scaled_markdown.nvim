@@ -10,7 +10,7 @@ local png_size = require 'scaled_markdown.core.image.png_size'
 local shared_text_area = require 'scaled_markdown.core.render.shared_text_area'
 local terminal_cell_size =
   require 'scaled_markdown.core.terminal.terminal_cell_size'
-local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local wrapped_line = require 'scaled_markdown.core.render.wrapped_line'
 
 ---@class PictureBlockProps
 ---@field first_row integer
@@ -61,7 +61,6 @@ end
 ---@return integer[] unwrapped_rows
 local function collect_anchor_rows(context_dto, block, prefix)
   local text_width = shared_text_area.resolve(context_dto).width
-  local wraps = vim.wo[context_dto.win].wrap
   ---@type integer[]
   local rows = {}
   ---@type integer[]
@@ -71,7 +70,7 @@ local function collect_anchor_rows(context_dto, block, prefix)
     local line = context_dto.line_at(row)
     if line:sub(1, #prefix) == prefix then
       rows[#rows + 1] = row
-      if not wraps or utf8_text.display_width(line) <= text_width then
+      if not wrapped_line.does_wrap(context_dto.win, line, text_width) then
         unwrapped_rows[#unwrapped_rows + 1] = row
       end
     end
