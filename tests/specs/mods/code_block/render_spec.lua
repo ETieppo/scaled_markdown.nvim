@@ -1,7 +1,9 @@
 local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
+local conceal_reader = require 'helpers.conceal_reader'
 local extmark_reader = require 'helpers.extmark_reader'
 local plugin_session = require 'helpers.plugin_session'
+local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local spec = require 'harness.spec'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
@@ -21,6 +23,11 @@ local CONTENT_ROW = 1
 local VERTICAL_BORDER = '│'
 local LUA_ICON = '\u{E620} '
 local DEFAULT_ICON = '\u{F121} '
+local SCROLLED_MAX_WIDTH = 14
+local SCROLLED_SHOWN_WIDTH = SCROLLED_MAX_WIDTH - BORDERS_AND_PADDING_WIDTH
+---@type string[]
+local SCROLLED_LINES =
+  { '```', 'abcdefghijklmnopqrst', 'ABCDEFGHIJKLMNOPQRST', '```' }
 
 ---@param lines string[]
 ---@param extra_config? table<string, any>
@@ -214,6 +221,43 @@ spec.describe('code_block render', function()
         'bar before border'
       )
     end
+  end)
+
+  spec.it('cuts every line of a block wider than its box at the box', function()
+    local buf = render(SCROLLED_LINES, { max_width = SCROLLED_MAX_WIDTH })
+    expect.equal(
+      conceal_reader.visible_text(buf, 1),
+      SCROLLED_LINES[2]:sub(1, SCROLLED_SHOWN_WIDTH),
+      'first line'
+    )
+    expect.equal(
+      conceal_reader.visible_text(buf, 2),
+      SCROLLED_LINES[3]:sub(1, SCROLLED_SHOWN_WIDTH),
+      'second line'
+    )
+  end)
+
+  spec.it('moves every line of the block by the same offset', function()
+    local buf = render(SCROLLED_LINES, { max_width = SCROLLED_MAX_WIDTH })
+    picture_pan.step(buf, 'code_block:1', 1)
+    plugin_session.render(buf)
+    local offset = picture_pan.STEP_COLUMNS
+    for row = 1, 2 do
+      expect.equal(
+        conceal_reader.visible_text(buf, row),
+        SCROLLED_LINES[row + 1]:sub(offset + 1, offset + SCROLLED_SHOWN_WIDTH),
+        'row ' .. row
+      )
+    end
+  end)
+
+  spec.it('hides nothing in a block that fits its box', function()
+    local buf = render(FENCED_LINES)
+    expect.deep_equal(
+      conceal_reader.concealed_texts(buf, CONTENT_ROW),
+      {},
+      'concealed'
+    )
   end)
 
   spec.it('renders empty fenced blocks without errors', function()

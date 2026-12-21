@@ -17,15 +17,24 @@ local gradient_chunks = require 'scaled_markdown.core.highlight.gradient_chunks'
 local gradient_palette =
   require 'scaled_markdown.core.highlight.gradient_palette'
 local node_width = require 'scaled_markdown.core.render.node_width'
+local pannable_block = require 'scaled_markdown.core.window.pannable_block'
+local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local render_context_builder =
   require 'scaled_markdown.core.render.render_context_builder'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
+local scrolled_line = require 'scaled_markdown.mods.code_block.scrolled_line'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
 local BORDER_COLUMN_COUNT = 2
 local TITLE_DECORATION_WIDTH = 6
+local PAN_KEY_FORMAT = 'code_block:%d'
+
+---@class CodeBlockScrollProps
+---@field offset integer
+---@field width integer
+---@field tabstop integer
 
 ---@alias CodeBlockContextDto RenderContextDto<CodeBlockConfigProps>
 
@@ -78,6 +87,76 @@ local function resolve_box_width(code_block_dto, context_dto)
     math.max(padded_width, mod_config.min_width or 0, title_width),
     available_width
   )
+end
+
+---@param row integer
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
+---@return string
+local function read_content(row, code_block_dto, context_dto)
+  return context_dto.line_at(row):sub(code_block_dto.left_col + 1)
+end
+
+---@param box_width integer
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
+---@return CodeBlockScrollProps?
+local function resolve_scroll(box_width, code_block_dto, context_dto)
+  local shown_width = box_width
+    - BORDER_COLUMN_COUNT
+    - (context_dto.mod_config.horizontal_padding or 0) * 2
+  local tabstop = vim.bo[context_dto.buf].tabstop
+  local widest = 0
+  for row = code_block_dto.first_content_row, code_block_dto.last_content_row do
+    widest = math.max(
+      widest,
+      scrolled_line.measure(
+        read_content(row, code_block_dto, context_dto),
+        tabstop
+      )
+    )
+  end
+  if widest <= shown_width then return nil end
+  local key = PAN_KEY_FORMAT:format(code_block_dto.first_content_row)
+  pannable_block.register(context_dto.buf, {
+    key = key,
+    first_row = code_block_dto.first_content_row,
+    last_row = code_block_dto.last_content_row,
+  })
+  return {
+    offset = picture_pan.resolve(context_dto.buf, key, widest - shown_width),
+    width = shown_width,
+    tabstop = tabstop,
+  }
+end
+
+---@param row integer
+---@param scroll CodeBlockScrollProps
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
+local function clip_row(row, scroll, code_block_dto, context_dto)
+  local left_col = code_block_dto.left_col
+  local clip = scrolled_line.clip(
+    read_content(row, code_block_dto, context_dto),
+    scroll.offset,
+    scroll.width,
+    scroll.tabstop
+  )
+  for _, padding in ipairs(clip.paddings) do
+    context_dto.writer.set_extmark(row, left_col + padding.col, {
+      virt_text = { virtual_text_chunks.padding(padding.width) },
+      virt_text_pos = VIRTUAL_TEXT_POSITION_ENUM.INLINE,
+    })
+  end
+  for _, range in ipairs(clip.hidden_ranges) do
+    concealed_range.hide(
+      context_dto.writer,
+      row,
+      left_col + range.start_col,
+      row,
+      left_col + range.end_col
+    )
+  end
 end
 
 ---@param row integer
@@ -268,6 +347,8 @@ function code_block_render.render(capture_dto, mod_context_dto)
   local last_row = code_block_dto.closing_fence_row
     or code_block_dto.last_content_row
 
+  local scroll = resolve_scroll(box_width, code_block_dto, context_dto)
+
   render_top_border(box_width, code_block_dto, context_dto)
 
   for row = code_block_dto.first_content_row, code_block_dto.last_content_row do
@@ -284,6 +365,7 @@ function code_block_render.render(capture_dto, mod_context_dto)
       code_block_dto,
       context_dto
     )
+    if scroll then clip_row(row, scroll, code_block_dto, context_dto) end
   end
 
   render_bottom_border(box_width, code_block_dto, context_dto)

@@ -189,14 +189,14 @@ require('scaled_markdown').setup({
 
 Each key is mapped only while the cursor is on something it works on, so it keeps its meaning everywhere else. `false` turns one off.
 
-| Key       | Where                                      | Action                                  | Option                              |
-| --------- | ------------------------------------------ | --------------------------------------- | ----------------------------------- |
-| `<CR>`    | A link                                     | Follow it                               | `links.keys.follow`                 |
-| `<CR>`    | A still picture                            | Open it in the system's viewer          | `images.keys.open`                  |
-| `<CR>`    | A video or an animated image               | Play and pause                          | `images.keys.play`                  |
-| `f`       | A picture, diagram or formula              | Full screen; `f`, `q` or `<Esc>` leaves | `images.keys.fullscreen`            |
-| `h` / `l` | A wide diagram or formula, and full screen | Move sideways                           | `images.keys.pan_left`, `pan_right` |
-| `+` / `-` | A wide diagram or formula, and full screen | Zoom                                    | `images.keys.zoom_in`, `zoom_out`   |
+| Key       | Where                                                  | Action                                  | Option                              |
+| --------- | ------------------------------------------------------ | --------------------------------------- | ----------------------------------- |
+| `<CR>`    | A link                                                 | Follow it                               | `links.keys.follow`                 |
+| `<CR>`    | A still picture                                        | Open it in the system's viewer          | `images.keys.open`                  |
+| `<CR>`    | A video or an animated image                           | Play and pause                          | `images.keys.play`                  |
+| `f`       | A picture, diagram or formula                          | Full screen; `f`, `q` or `<Esc>` leaves | `images.keys.fullscreen`            |
+| `h` / `l` | A wide code block, diagram or formula, and full screen | Move sideways                           | `images.keys.pan_left`, `pan_right` |
+| `+` / `-` | A wide diagram or formula, and full screen             | Zoom                                    | `images.keys.zoom_in`, `zoom_out`   |
 
 ### Renderers
 
