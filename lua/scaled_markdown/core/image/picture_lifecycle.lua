@@ -4,6 +4,7 @@ local image_file_watcher =
   require 'scaled_markdown.core.image.image_file_watcher'
 local inline_picture_wrap =
   require 'scaled_markdown.core.image.inline_picture_wrap'
+local pannable_block = require 'scaled_markdown.core.window.pannable_block'
 local picture_block_cursor =
   require 'scaled_markdown.core.window.picture_block_cursor'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
@@ -21,6 +22,7 @@ local picture_lifecycle = {}
 function picture_lifecycle.begin_render(buf)
   image_demand.clear(buf)
   image_file_watcher.clear(buf)
+  pannable_block.clear(buf)
   render_diagnostics.begin_render(buf)
 end
 
@@ -66,6 +68,7 @@ function picture_lifecycle.release(buf)
   cursor_keys.release(buf)
   inline_picture_wrap.release(buf)
   picture_pan.release(buf)
+  pannable_block.clear(buf)
   picture_zoom.release(buf)
   picture_scroll.release(buf)
 end
