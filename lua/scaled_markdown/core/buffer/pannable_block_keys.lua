@@ -1,5 +1,4 @@
 local buffer_keymap = require 'scaled_markdown.core.buffer.buffer_keymap'
-local config_store = require 'scaled_markdown.core.config.config_store'
 local pannable_block = require 'scaled_markdown.core.window.pannable_block'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local window_cursor = require 'scaled_markdown.core.window.window_cursor'
@@ -42,15 +41,14 @@ local function map_step(keymap, key, description, block_key, direction)
 end
 
 ---@param buf integer
----@param block_key string
+---@param block PannableBlockProps
 ---@return PannableBlockKeysStateProps
-local function map_all(buf, block_key)
+local function map_all(buf, block)
   local keymap = buffer_keymap.new(buf)
-  local images = config_store.get().images --[[@as ImagesProps]]
-  local keys = images.keys --[[@as ImageKeysProps]]
-  map_step(keymap, keys.pan_left, PAN_LEFT_DESCRIPTION, block_key, -1)
-  map_step(keymap, keys.pan_right, PAN_RIGHT_DESCRIPTION, block_key, 1)
-  return { key = block_key, keymap = keymap }
+  local keys = block.keys
+  map_step(keymap, keys.pan_left, PAN_LEFT_DESCRIPTION, block.key, -1)
+  map_step(keymap, keys.pan_right, PAN_RIGHT_DESCRIPTION, block.key, 1)
+  return { key = block.key, keymap = keymap }
 end
 
 ---@param buf integer
@@ -67,7 +65,7 @@ function pannable_block_keys.update(buf)
   local state = states_by_buffer[buf]
   if state and block and state.key == block.key then return end
   pannable_block_keys.release(buf)
-  if block then states_by_buffer[buf] = map_all(buf, block.key) end
+  if block then states_by_buffer[buf] = map_all(buf, block) end
 end
 
 return pannable_block_keys

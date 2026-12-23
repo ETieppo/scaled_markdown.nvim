@@ -189,14 +189,15 @@ require('scaled_markdown').setup({
 
 Each key is mapped only while the cursor is on something it works on, so it keeps its meaning everywhere else. `false` turns one off.
 
-| Key       | Where                                                  | Action                                  | Option                              |
-| --------- | ------------------------------------------------------ | --------------------------------------- | ----------------------------------- |
-| `<CR>`    | A link                                                 | Follow it                               | `links.keys.follow`                 |
-| `<CR>`    | A still picture                                        | Open it in the system's viewer          | `images.keys.open`                  |
-| `<CR>`    | A video or an animated image                           | Play and pause                          | `images.keys.play`                  |
-| `f`       | A picture, diagram or formula                          | Full screen; `f`, `q` or `<Esc>` leaves | `images.keys.fullscreen`            |
-| `h` / `l` | A wide code block, diagram or formula, and full screen | Move sideways                           | `images.keys.pan_left`, `pan_right` |
-| `+` / `-` | A wide diagram or formula, and full screen             | Zoom                                    | `images.keys.zoom_in`, `zoom_out`   |
+| Key         | Where                                      | Action                                  | Option                                       |
+| ----------- | ------------------------------------------ | --------------------------------------- | -------------------------------------------- |
+| `<CR>`      | A link                                     | Follow it                               | `links.keys.follow`                          |
+| `<CR>`      | A still picture                            | Open it in the system's viewer          | `images.keys.open`                           |
+| `<CR>`      | A video or an animated image               | Play and pause                          | `images.keys.play`                           |
+| `f`         | A picture, diagram or formula              | Full screen; `f`, `q` or `<Esc>` leaves | `images.keys.fullscreen`                     |
+| `h` / `l`   | A wide diagram or formula, and full screen | Move sideways                           | `images.keys.pan_left`, `pan_right`          |
+| `zh` / `zl` | A wide code block                          | Move sideways                           | `mods.code_block.keys.pan_left`, `pan_right` |
+| `+` / `-`   | A wide diagram or formula, and full screen | Zoom                                    | `images.keys.zoom_in`, `zoom_out`            |
 
 ### Renderers
 
@@ -251,7 +252,7 @@ And its own keys:
 | `list`                   | `l1`…`l4`, and deeper            | `icon`                                                                                                                         |
 | `checkbox`               | `checked`, `unchecked`           | `icon`                                                                                                                         |
 | `quote`                  | The callout type, such as `NOTE` | `bar`, `icon`, `title`, `color` (a highlight group)                                                                            |
-| `code_block`             | `languages.<name>`               | `icon`, `min_width`, `horizontal_padding`, `diagram` (`enabled`, `command`, `puppeteer_config`)                                |
+| `code_block`             | `languages.<name>`               | `icon`, `min_width`, `horizontal_padding`, `keys`, `diagram` (`enabled`, `command`, `puppeteer_config`)                        |
 | `table`                  |                                  | `cell_padding`, `min_column_width`, `row_underline` and `row_stripes` (`enabled`, `fg`, `bg`)                                  |
 | `thematic_break`         |                                  | `character`                                                                                                                    |
 | `html_tag`, `html_block` | `elements.<tag>`                 | `icon`, `padding`, `highlight`, `conceal_comments`                                                                             |

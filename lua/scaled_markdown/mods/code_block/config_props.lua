@@ -10,6 +10,7 @@
 ---@field icon? string
 ---@field min_width? integer
 ---@field horizontal_padding? integer
+---@field keys? PanKeysProps
 
 ---@class CodeBlockConfigProps: ModConfigProps, CodeBlockLanguageProps
 ---@field languages? table<string, CodeBlockLanguageProps>

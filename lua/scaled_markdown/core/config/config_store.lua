@@ -3,6 +3,7 @@ local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_cascade = require 'scaled_markdown.core.config.config_cascade'
+local keys_validation = require 'scaled_markdown.core.config.keys_validation'
 
 local MIN_VIDEO_FRAME_RATE = 1
 local MAX_VIDEO_FRAME_RATE = 50
@@ -46,27 +47,6 @@ local function is_valid_video_frame_rate(frame_rate)
     and frame_rate <= MAX_VIDEO_FRAME_RATE
 end
 
----@param value any
----@return boolean
-local function is_key(value)
-  return value == false or (type(value) == 'string' and value ~= '')
-end
-
----@param name string
----@param keys table<string, string|false>
----@param default_keys table<string, string|false>
-local function validate_keys(name, keys, default_keys)
-  vim.validate(name, keys, 'table')
-  for key_name in pairs(default_keys) do
-    vim.validate(
-      name .. '.' .. key_name,
-      keys[key_name],
-      is_key,
-      'a key or false'
-    )
-  end
-end
-
 ---@param config ConfigProps
 local function validate_config(config)
   vim.validate('enabled', config.enabled, 'boolean')
@@ -102,13 +82,13 @@ local function validate_config(config)
     )
   )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
-  validate_keys(
+  keys_validation.validate(
     'images.keys',
     config.images.keys --[[@as table<string, string|false>]],
     DEFAULT_CONFIG.images.keys --[[@as table<string, string|false>]]
   )
   vim.validate('links', config.links, 'table')
-  validate_keys(
+  keys_validation.validate(
     'links.keys',
     config.links.keys --[[@as table<string, string|false>]],
     DEFAULT_CONFIG.links.keys --[[@as table<string, string|false>]]

@@ -2,6 +2,7 @@ local expect = require 'harness.assertions'
 local extmark_predicates = require 'helpers.extmark_predicates'
 local conceal_reader = require 'helpers.conceal_reader'
 local extmark_reader = require 'helpers.extmark_reader'
+local pannable_block = require 'scaled_markdown.core.window.pannable_block'
 local plugin_session = require 'helpers.plugin_session'
 local picture_pan = require 'scaled_markdown.core.image.picture_pan'
 local spec = require 'harness.spec'
@@ -273,6 +274,24 @@ spec.describe('code_block render', function()
       conceal_reader.visible_text(buf, LONG_BLOCK_LINE_COUNT),
       shown,
       'last line, in view'
+    )
+  end)
+
+  spec.it('gives a scrolled block the keys of its language', function()
+    local config = {
+      max_width = SCROLLED_MAX_WIDTH,
+      languages = { lua = { keys = { pan_left = 'H' } } },
+    }
+    expect.deep_equal(
+      pannable_block.find(render(SCROLLED_LINES, config), CONTENT_ROW).keys,
+      { pan_left = 'zh', pan_right = 'zl' },
+      'default'
+    )
+    local lua_lines = { '```lua', SCROLLED_LINES[2], '```' }
+    expect.deep_equal(
+      pannable_block.find(render(lua_lines, config), CONTENT_ROW).keys,
+      { pan_left = 'H', pan_right = 'zl' },
+      'lua'
     )
   end)
 

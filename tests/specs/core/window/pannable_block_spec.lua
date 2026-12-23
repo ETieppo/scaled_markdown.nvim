@@ -4,7 +4,7 @@ local spec = require 'harness.spec'
 
 local BUF = 1
 ---@type PannableBlockProps
-local BLOCK = { key = 'block', first_row = 3, last_row = 5 }
+local BLOCK = { key = 'block', first_row = 3, last_row = 5, keys = {} }
 
 spec.describe('pannable_block', function()
   spec.before_each(function() pannable_block.clear(BUF) end)

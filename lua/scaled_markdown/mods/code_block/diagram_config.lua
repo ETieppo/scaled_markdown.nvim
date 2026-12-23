@@ -1,8 +1,7 @@
 local language_config =
   require 'scaled_markdown.mods.code_block.language_config'
 
-local ROOT_DIAGRAM_NAME = 'mods.code_block.diagram'
-local DIAGRAM_NAME_FORMAT = 'mods.code_block.%s.%s.diagram'
+local DIAGRAM_NAME_FORMAT = '%s.diagram'
 
 ---@class code_block_diagram_config
 local diagram_config = {}
@@ -23,18 +22,13 @@ end
 
 ---@param mod_config ModConfigProps
 function diagram_config.validate(mod_config)
-  local code_block_config = mod_config --[[@as CodeBlockConfigProps]]
-  if code_block_config.diagram ~= nil then
-    validate_diagram(ROOT_DIAGRAM_NAME, code_block_config.diagram)
-  end
-  for language, language_props in pairs(code_block_config.languages or {}) do
-    if language_props.diagram ~= nil then
-      validate_diagram(
-        DIAGRAM_NAME_FORMAT:format(language_config.CONTAINER, language),
-        language_props.diagram
-      )
+  language_config.visit_all(
+    mod_config --[[@as CodeBlockConfigProps]],
+    function(name, language_props)
+      if language_props.diagram == nil then return end
+      validate_diagram(DIAGRAM_NAME_FORMAT:format(name), language_props.diagram)
     end
-  end
+  )
 end
 
 return diagram_config
