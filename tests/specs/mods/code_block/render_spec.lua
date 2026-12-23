@@ -23,6 +23,7 @@ local CONTENT_ROW = 1
 local VERTICAL_BORDER = '│'
 local LUA_ICON = '\u{E620} '
 local DEFAULT_ICON = '\u{F121} '
+local LONG_BLOCK_LINE_COUNT = 500
 local SCROLLED_MAX_WIDTH = 14
 local SCROLLED_SHOWN_WIDTH = SCROLLED_MAX_WIDTH - BORDERS_AND_PADDING_WIDTH
 ---@type string[]
@@ -249,6 +250,30 @@ spec.describe('code_block render', function()
         'row ' .. row
       )
     end
+  end)
+
+  spec.it('cuts only the lines near the window', function()
+    local lines = { '```' }
+    for _ = 1, LONG_BLOCK_LINE_COUNT do
+      lines[#lines + 1] = SCROLLED_LINES[2]
+    end
+    lines[#lines + 1] = '```'
+    local buf = render(lines, { max_width = SCROLLED_MAX_WIDTH })
+    local shown = SCROLLED_LINES[2]:sub(1, SCROLLED_SHOWN_WIDTH)
+    expect.equal(conceal_reader.visible_text(buf, 1), shown, 'first line')
+    expect.deep_equal(
+      conceal_reader.concealed_texts(buf, LONG_BLOCK_LINE_COUNT),
+      {},
+      'last line, out of view'
+    )
+    vim.api.nvim_win_set_cursor(0, { LONG_BLOCK_LINE_COUNT, 0 })
+    vim.cmd.redraw()
+    plugin_session.render(buf)
+    expect.equal(
+      conceal_reader.visible_text(buf, LONG_BLOCK_LINE_COUNT),
+      shown,
+      'last line, in view'
+    )
   end)
 
   spec.it('hides nothing in a block that fits its box', function()
