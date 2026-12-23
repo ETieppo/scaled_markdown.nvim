@@ -141,6 +141,7 @@ local function resolve_scroll(
     key = key,
     first_row = code_block_dto.first_content_row,
     last_row = code_block_dto.last_content_row,
+    keys = context_dto.mod_config.keys,
   })
   local first_row, end_row =
     viewport_range.resolve(context_dto.win, context_dto.buf)

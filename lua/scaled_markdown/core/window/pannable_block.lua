@@ -2,6 +2,7 @@
 ---@field key string
 ---@field first_row integer
 ---@field last_row integer
+---@field keys PanKeysProps
 
 ---@class pannable_block
 local pannable_block = {}

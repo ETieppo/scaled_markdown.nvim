@@ -9,6 +9,10 @@ local DIAGRAM_COMMAND = 'mmdc'
 local DEFAULT_CODE_BLOCK_CONFIG = {
   min_width = 40,
   horizontal_padding = 1,
+  keys = {
+    pan_left = 'zh',
+    pan_right = 'zl',
+  },
   diagram = {
     enabled = true,
     command = DIAGRAM_COMMAND,

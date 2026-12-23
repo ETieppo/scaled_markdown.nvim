@@ -12,6 +12,8 @@ local FIRST_ROW = 1
 local LAST_ROW = 2
 local OUTSIDE_ROW = 0
 local MAX_OFFSET = picture_pan.STEP_COLUMNS * 3
+---@type PanKeysProps
+local KEYS = { pan_left = 'zh', pan_right = 'zl' }
 
 ---@param buf integer
 ---@param row integer
@@ -30,13 +32,16 @@ local function is_mapped(key)
 end
 
 ---@param max_offset integer
+---@param keys? PanKeysProps
 ---@return integer
-local function open_block(max_offset)
+local function open_block(max_offset, keys)
   local buf = buffer_factory.from_lines { 'text', 'one', 'two', 'text' }
-  pannable_block.register(
-    buf,
-    { key = KEY, first_row = FIRST_ROW, last_row = LAST_ROW }
-  )
+  pannable_block.register(buf, {
+    key = KEY,
+    first_row = FIRST_ROW,
+    last_row = LAST_ROW,
+    keys = keys or KEYS,
+  })
   picture_pan.resolve(buf, KEY, max_offset)
   return buf
 end
@@ -47,34 +52,52 @@ spec.describe('pannable_block_keys', function()
   spec.it('pans the whole block from any of its rows', function()
     local buf = open_block(MAX_OFFSET)
     move_to(buf, LAST_ROW)
-    press '2l'
+    press '2zl'
     expect.equal(
       picture_pan.resolve(buf, KEY, MAX_OFFSET),
       picture_pan.STEP_COLUMNS * 2,
-      'after 2l'
+      'after 2zl'
     )
     move_to(buf, FIRST_ROW)
-    press 'h'
+    press 'zh'
     expect.equal(
       picture_pan.resolve(buf, KEY, MAX_OFFSET),
       picture_pan.STEP_COLUMNS,
-      'after h'
+      'after zh'
     )
     pannable_block_keys.release(buf)
   end)
 
-  spec.it('leaves h and l alone outside the block', function()
+  spec.it('maps the keys only inside the block', function()
     local buf = open_block(MAX_OFFSET)
     move_to(buf, FIRST_ROW)
-    expect.truthy(is_mapped 'l', 'mapped in the block')
+    expect.truthy(is_mapped 'zl', 'mapped in the block')
+    expect.truthy(is_mapped 'zh', 'mapped in the block')
     move_to(buf, OUTSIDE_ROW)
-    expect.falsy(is_mapped 'l', 'not mapped outside')
-    expect.falsy(is_mapped 'h', 'not mapped outside')
+    expect.falsy(is_mapped 'zl', 'not mapped outside')
+    expect.falsy(is_mapped 'zh', 'not mapped outside')
   end)
 
-  spec.it('leaves h and l alone in a block that fits', function()
+  spec.it('leaves the picture keys alone in a block', function()
+    local buf = open_block(MAX_OFFSET)
+    move_to(buf, FIRST_ROW)
+    expect.falsy(is_mapped 'h', 'h')
+    expect.falsy(is_mapped 'l', 'l')
+    pannable_block_keys.release(buf)
+  end)
+
+  spec.it('maps the keys of the block and skips one turned off', function()
+    local buf = open_block(MAX_OFFSET, { pan_left = false, pan_right = 'L' })
+    move_to(buf, FIRST_ROW)
+    expect.truthy(is_mapped 'L', 'own key')
+    expect.falsy(is_mapped 'zh', 'turned off')
+    expect.falsy(is_mapped 'zl', 'replaced')
+    pannable_block_keys.release(buf)
+  end)
+
+  spec.it('maps nothing in a block that fits', function()
     local buf = open_block(0)
     move_to(buf, FIRST_ROW)
-    expect.falsy(is_mapped 'l', 'not mapped')
+    expect.falsy(is_mapped 'zl', 'not mapped')
   end)
 end)

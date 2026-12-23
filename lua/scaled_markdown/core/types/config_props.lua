@@ -17,12 +17,14 @@
 ---@field allow_tmux_passthrough? boolean
 ---@field graphics_protocol? GraphicsProtocolEnum
 
----@class ImageKeysProps
+---@class PanKeysProps
+---@field pan_left? string|false
+---@field pan_right? string|false
+
+---@class ImageKeysProps: PanKeysProps
 ---@field play? string|false
 ---@field open? string|false
 ---@field fullscreen? string|false
----@field pan_left? string|false
----@field pan_right? string|false
 ---@field zoom_in? string|false
 ---@field zoom_out? string|false
 

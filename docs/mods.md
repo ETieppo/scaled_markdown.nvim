@@ -53,6 +53,7 @@ mods = {
   code_block = {
     min_width = 40,
     horizontal_padding = 1,
+    keys = { pan_left = 'zh', pan_right = 'zl' },
     diagram = { command = 'mmdc' },
     languages = {
       lua = { icon = ' ' },
@@ -136,9 +137,9 @@ GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and O
 
 ## Code blocks
 
-`code_block` shows the language's icon before its name in the top border. `icon`, `min_width`, `horizontal_padding`, `diagram` and `enabled` apply to every block at the top and to one language inside `languages.<name>` (case-insensitive, aliases like `py` or `sh` included). `languages` is merged with the built-in Nerd Font table, so you only list what you want to change. Languages without an entry use `languages.unknown`. Icons need a Nerd Font.
+`code_block` shows the language's icon before its name in the top border. `icon`, `min_width`, `horizontal_padding`, `keys`, `diagram` and `enabled` apply to every block at the top and to one language inside `languages.<name>` (case-insensitive, aliases like `py` or `sh` included). `languages` is merged with the built-in Nerd Font table, so you only list what you want to change. Languages without an entry use `languages.unknown`. Icons need a Nerd Font.
 
-A code block keeps its box at the text width (or `max_width`). When a line is wider than the box, the block shows the part that fits and every line is cut at the same columns, as on GitHub, where the block scrolls sideways. On any line of the block, `h` and `l` move all of its lines together by eight columns, or by a count of them (`3l`), and stop at the widest line's end; elsewhere they move the cursor as usual. They are `images.keys.pan_left` and `pan_right`, the keys that move a wide formula or diagram. The syntax colors stay, and a tab is drawn as the spaces it takes. A block that fits its box is drawn as before. A revealed line (`reveal.cursor_line`) shows its whole source.
+A code block keeps its box at the text width (or `max_width`). When a line is wider than the box, the block shows the part that fits and every line is cut at the same columns, as on GitHub, where the block scrolls sideways. On any line of the block, `zh` and `zl`, Vim's own keys for scrolling sideways, move all of its lines together by eight columns, or by a count of them (`3zl`), and stop at the widest line's end; `h` and `l` move the cursor as usual. The keys are `mods.code_block.keys = { pan_left = 'zh', pan_right = 'zl' }`, separate from the `images.keys` that move a wide formula or diagram, and `false` turns one off. The syntax colors stay, and a tab is drawn as the spaces it takes. A block that fits its box is drawn as before. A revealed line (`reveal.cursor_line`) shows its whole source.
 
 ## Lists, checkboxes and links
 

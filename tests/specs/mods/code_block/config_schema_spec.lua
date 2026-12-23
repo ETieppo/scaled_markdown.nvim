@@ -63,6 +63,30 @@ spec.describe('code_block config', function()
     expect.equal(#extmark_reader.list(buf), 0, 'no extmarks')
   end)
 
+  spec.it('accepts a key or false for the pan keys', function()
+    plugin_session.start_with_only(
+      MOD_NAME,
+      { keys = { pan_left = false, pan_right = 'L' } }
+    )
+    local resolved = plugin_session.mod_config(MOD_NAME) --[[@as CodeBlockConfigProps]]
+    expect.deep_equal(
+      resolved.keys,
+      { pan_left = false, pan_right = 'L' },
+      'resolved'
+    )
+    local is_valid, message = pcall(
+      plugin_session.start_with_only,
+      MOD_NAME,
+      { keys = { pan_left = 1 } }
+    )
+    expect.falsy(is_valid, 'a number is not a key')
+    expect.matches(
+      tostring(message),
+      'mods%.code_block.*%.keys%.pan_left',
+      'names the option'
+    )
+  end)
+
   spec.it('maps the legacy icon keys', function()
     local mod_config = {
       language_icons = { Lua = 'L ' },
