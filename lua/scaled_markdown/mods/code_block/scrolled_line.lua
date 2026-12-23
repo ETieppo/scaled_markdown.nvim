@@ -17,12 +17,17 @@ local TAB = '\t'
 ---@class scrolled_line
 local scrolled_line = {}
 
+---@param column integer
+---@param tabstop integer
+---@return integer
+local function measure_tab(column, tabstop) return tabstop - column % tabstop end
+
 ---@param character string
 ---@param column integer
 ---@param tabstop integer
 ---@return integer
 local function measure_character(character, column, tabstop)
-  if character == TAB then return tabstop - column % tabstop end
+  if character == TAB then return measure_tab(column, tabstop) end
   return utf8_text.display_width(character)
 end
 
@@ -45,8 +50,9 @@ end
 ---@return integer
 function scrolled_line.measure(text, tabstop)
   local column = 0
-  for _, character in ipairs(utf8_text.split_characters(text)) do
-    column = column + measure_character(character, column, tabstop)
+  for index, segment in ipairs(vim.split(text, TAB, { plain = true })) do
+    if index > 1 then column = column + measure_tab(column, tabstop) end
+    column = column + utf8_text.display_width(segment)
   end
   return column
 end
@@ -63,6 +69,10 @@ function scrolled_line.clip(text, offset, width, tabstop)
   local column, col = 0, 0
   local is_previous_hidden_whole = false
   for _, character in ipairs(utf8_text.split_characters(text)) do
+    if column >= shown_end then
+      hide(clip.hidden_ranges, col, #text, is_previous_hidden_whole)
+      break
+    end
     local character_end = column + measure_character(character, column, tabstop)
     local is_inside = column >= offset and character_end <= shown_end
     if not is_inside or character == TAB then

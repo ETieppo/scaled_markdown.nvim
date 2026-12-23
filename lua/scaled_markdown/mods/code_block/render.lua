@@ -24,6 +24,7 @@ local render_context_builder =
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local scrolled_line = require 'scaled_markdown.mods.code_block.scrolled_line'
 local utf8_text = require 'scaled_markdown.core.text.utf8_text'
+local viewport_range = require 'scaled_markdown.core.render.viewport_range'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
@@ -35,6 +36,8 @@ local PAN_KEY_FORMAT = 'code_block:%d'
 ---@field offset integer
 ---@field width integer
 ---@field tabstop integer
+---@field first_row integer
+---@field end_row integer
 
 ---@alias CodeBlockContextDto RenderContextDto<CodeBlockConfigProps>
 
@@ -66,12 +69,12 @@ local function build_title(language, language_props)
   return (language_props.icon or '') .. language
 end
 
+---@param content_width integer
 ---@param code_block_dto CodeBlockDto
 ---@param context_dto CodeBlockContextDto
 ---@return integer
-local function resolve_box_width(code_block_dto, context_dto)
+local function resolve_box_width(content_width, code_block_dto, context_dto)
   local mod_config = context_dto.mod_config
-  local content_width = measure_content_width(code_block_dto, context_dto)
   local padded_width = content_width
     + BORDER_COLUMN_COUNT
     + (mod_config.horizontal_padding or 0) * 2
@@ -97,15 +100,11 @@ local function read_content(row, code_block_dto, context_dto)
   return context_dto.line_at(row):sub(code_block_dto.left_col + 1)
 end
 
----@param box_width integer
 ---@param code_block_dto CodeBlockDto
 ---@param context_dto CodeBlockContextDto
----@return CodeBlockScrollProps?
-local function resolve_scroll(box_width, code_block_dto, context_dto)
-  local shown_width = box_width
-    - BORDER_COLUMN_COUNT
-    - (context_dto.mod_config.horizontal_padding or 0) * 2
-  local tabstop = vim.bo[context_dto.buf].tabstop
+---@param tabstop integer
+---@return integer
+local function measure_scrolled_width(code_block_dto, context_dto, tabstop)
   local widest = 0
   for row = code_block_dto.first_content_row, code_block_dto.last_content_row do
     widest = math.max(
@@ -116,6 +115,26 @@ local function resolve_scroll(box_width, code_block_dto, context_dto)
       )
     )
   end
+  return widest
+end
+
+---@param box_width integer
+---@param content_width integer
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
+---@return CodeBlockScrollProps?
+local function resolve_scroll(
+  box_width,
+  content_width,
+  code_block_dto,
+  context_dto
+)
+  local shown_width = box_width
+    - BORDER_COLUMN_COUNT
+    - (context_dto.mod_config.horizontal_padding or 0) * 2
+  if content_width <= shown_width then return nil end
+  local tabstop = vim.bo[context_dto.buf].tabstop
+  local widest = measure_scrolled_width(code_block_dto, context_dto, tabstop)
   if widest <= shown_width then return nil end
   local key = PAN_KEY_FORMAT:format(code_block_dto.first_content_row)
   pannable_block.register(context_dto.buf, {
@@ -123,10 +142,14 @@ local function resolve_scroll(box_width, code_block_dto, context_dto)
     first_row = code_block_dto.first_content_row,
     last_row = code_block_dto.last_content_row,
   })
+  local first_row, end_row =
+    viewport_range.resolve(context_dto.win, context_dto.buf)
   return {
     offset = picture_pan.resolve(context_dto.buf, key, widest - shown_width),
     width = shown_width,
     tabstop = tabstop,
+    first_row = first_row,
+    end_row = end_row,
   }
 end
 
@@ -135,6 +158,7 @@ end
 ---@param code_block_dto CodeBlockDto
 ---@param context_dto CodeBlockContextDto
 local function clip_row(row, scroll, code_block_dto, context_dto)
+  if row < scroll.first_row or row >= scroll.end_row then return end
   local left_col = code_block_dto.left_col
   local clip = scrolled_line.clip(
     read_content(row, code_block_dto, context_dto),
@@ -341,13 +365,16 @@ function code_block_render.render(capture_dto, mod_context_dto)
   then
     return
   end
-  local box_width = resolve_box_width(code_block_dto, context_dto)
+  local content_width = measure_content_width(code_block_dto, context_dto)
+  local box_width =
+    resolve_box_width(content_width, code_block_dto, context_dto)
   local first_row = code_block_dto.opening_fence_row
     or code_block_dto.first_content_row
   local last_row = code_block_dto.closing_fence_row
     or code_block_dto.last_content_row
 
-  local scroll = resolve_scroll(box_width, code_block_dto, context_dto)
+  local scroll =
+    resolve_scroll(box_width, content_width, code_block_dto, context_dto)
 
   render_top_border(box_width, code_block_dto, context_dto)
 
