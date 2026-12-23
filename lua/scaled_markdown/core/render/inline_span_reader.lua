@@ -1,4 +1,4 @@
-local config_store = require 'scaled_markdown.core.config.config_store'
+local mod_text_reader = require 'scaled_markdown.core.render.mod_text_reader'
 
 ---@class inline_span_reader
 local inline_span_reader = {}
@@ -25,6 +25,10 @@ local function by_start(first, second)
   return first.start_index < second.start_index
 end
 
+---@param mod_props ModProps
+---@return (fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[])?
+local function find_hook(mod_props) return mod_props.read_inline_spans end
+
 ---@param registered_mods RegisteredModProps[]
 ---@param build_mod_context fun(mod_config: ModConfigProps): RenderContextDto<ModConfigProps>
 ---@return fun(text: string): InlineSpanProps[]
@@ -32,16 +36,15 @@ function inline_span_reader.new(registered_mods, build_mod_context)
   return function(text)
     ---@type InlineSpanProps[]
     local kept_spans = {}
-    for _, registered_mod in ipairs(registered_mods) do
-      local read = registered_mod.props.read_inline_spans
-      local mod_config = config_store.get_mod_config(registered_mod.props.name)
-      if read and mod_config.enabled then
-        local ok, spans = pcall(read, text, build_mod_context(mod_config))
-        for _, span in ipairs(ok and spans or {}) do
-          if not overlaps_any(kept_spans, span) then
-            kept_spans[#kept_spans + 1] = span
-          end
-        end
+    local spans = mod_text_reader.collect(
+      registered_mods,
+      build_mod_context,
+      find_hook,
+      text
+    )
+    for _, span in ipairs(spans) do
+      if not overlaps_any(kept_spans, span) then
+        kept_spans[#kept_spans + 1] = span
       end
     end
     table.sort(kept_spans, by_start)

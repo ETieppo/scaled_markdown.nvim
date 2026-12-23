@@ -144,6 +144,8 @@ GitHub callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARN`, `WARNING`, `CAUTION`) and O
 
 ## Tables
 
+Bold, italic, struck-through text and links in a cell are drawn without their markup, in the colors of the `text` and `link` mods, and the columns are sized to the text shown. A link in a cell has no icon.
+
 `table` takes `fg` for its borders and cell text (one hex color or a list for a gradient along the borders; `gradient.colors` when not set) and `bg` for its background, and can separate body rows without adding lines: `row_underline` draws a thin colored underline at the bottom of every body row but the last, and `row_stripes` gives every second body row a slightly lighter background.
 
 Both are off by default and take `fg` and `bg`, each one hex color or a list of them for a gradient across the row: in `row_underline`, `fg` is the color of the underline and `bg` the background of the underlined line; in `row_stripes`, `bg` is the stripe and `fg` the text on it.

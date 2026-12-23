@@ -30,6 +30,22 @@ local EMPTY_CELL = { text = '', segments = {} }
 ---@class table_row_builder
 local table_row_builder = {}
 
+---@param cell_segment TableCellSegmentProps
+---@param cell_highlights TableCellHighlightsProps
+---@return string|string[]
+local function resolve_highlight(cell_segment, cell_highlights)
+  local own_highlight = cell_segment.highlight
+    or cell_segment.is_code and cell_highlights.code
+    or nil
+  if not cell_segment.styles then
+    return own_highlight or cell_highlights.text
+  end
+  local highlights =
+    vim.list_extend({ cell_highlights.text }, cell_segment.styles)
+  highlights[#highlights + 1] = own_highlight
+  return highlights
+end
+
 ---@param segments GradientSegmentProps[]
 ---@param cell_dto TableCellDto
 ---@param leading_width integer
@@ -47,9 +63,7 @@ local function append_cell_segments(
   for _, cell_segment in ipairs(cell_dto.segments) do
     segments[#segments + 1] = {
       text = cell_segment.text,
-      highlight = cell_segment.highlight
-        or cell_segment.is_code and cell_highlights.code
-        or cell_highlights.text,
+      highlight = resolve_highlight(cell_segment, cell_highlights),
     }
   end
   segments[#segments + 1] =

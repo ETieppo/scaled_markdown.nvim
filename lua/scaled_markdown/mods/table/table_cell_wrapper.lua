@@ -21,6 +21,7 @@ local function flatten_characters(cell_dto)
         text = character,
         is_code = segment.is_code,
         highlight = segment.highlight,
+        styles = segment.styles,
       }
     end
   end
@@ -54,7 +55,8 @@ local function rebuild_line(line, characters, position)
         segments,
         character,
         separator ~= nil and separator.is_code,
-        separator and separator.highlight
+        separator and separator.highlight,
+        separator and separator.styles
       )
       position = skip_whitespace(characters, position)
     else
@@ -64,7 +66,8 @@ local function rebuild_line(line, characters, position)
         segments,
         character,
         source_character and source_character.is_code or false,
-        source_character and source_character.highlight
+        source_character and source_character.highlight,
+        source_character and source_character.styles
       )
       position = position + 1
     end

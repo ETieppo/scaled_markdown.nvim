@@ -3,6 +3,7 @@ local graphics_inlay = require 'scaled_markdown.core.text_art.graphics_inlay'
 local graphics_renderer =
   require 'scaled_markdown.core.text_art.graphics_renderer'
 local heading_highlight = require 'scaled_markdown.mods.heading.highlight'
+local index_range = require 'scaled_markdown.core.text.index_range'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local inline_plain_text = require 'scaled_markdown.core.text.inline_plain_text'
 local link_mask = require 'scaled_markdown.core.text.link_mask'
@@ -30,18 +31,6 @@ local function collect_edits(text, spans, replace)
     }
   end
   return vim.list_extend(edits, inline_plain_text.edits(text))
-end
-
----@param ranges TextIndexRangeProps[]
----@param index integer
----@return boolean
-local function is_inside(ranges, index)
-  for _, range in ipairs(ranges) do
-    if index >= range.start_index and index <= range.end_index then
-      return true
-    end
-  end
-  return false
 end
 
 ---@param result HeadingPlainTextProps
@@ -83,7 +72,7 @@ local function substitute(text, spans, replace)
     text,
     collect_edits(text, spans, replace),
     function(piece, start_index)
-      append(result, piece, is_inside(link_ranges, start_index))
+      append(result, piece, index_range.any_contains(link_ranges, start_index))
     end
   )
   trim_end(result)

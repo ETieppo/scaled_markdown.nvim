@@ -4,6 +4,12 @@
 ---@field text string
 ---@field is_code boolean
 ---@field highlight? string
+---@field styles? string[]
+
+---@class TableCellMarkupProps
+---@field text string
+---@field hidden_ranges TextIndexRangeProps[]
+---@field styles InlineStyleProps[]
 
 ---@class TableCellPictureProps
 ---@field image_id integer

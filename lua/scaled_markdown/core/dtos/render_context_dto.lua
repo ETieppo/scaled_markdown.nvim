@@ -8,5 +8,6 @@
 ---@field line_at fun(row: integer): string
 ---@field decorate_line_prefix fun(row: integer, prefix_col: integer): [string, string][]
 ---@field inline_spans fun(text: string): InlineSpanProps[]
+---@field inline_styles fun(text: string): InlineStyleProps[]
 ---@field render_fenced_block fun(fenced_block_dto: FencedBlockDto): boolean
 ---@field mod_config C

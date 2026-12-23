@@ -2,7 +2,7 @@
 
 ---@class GradientSegmentProps
 ---@field text string
----@field highlight? string
+---@field highlight? string|string[]
 ---@field variant? GradientVariantEnum
 
 ---@class GradientPaletteProps: ColorProps
