@@ -11,6 +11,7 @@
 ---@field release? fun(buf: integer)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextDto<ModConfigProps>): [string, string][]?
 ---@field read_inline_spans? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[]
+---@field read_inline_styles? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineStyleProps[]
 ---@field render_fenced_block? fun(fenced_block_dto: FencedBlockDto, context_dto: RenderContextDto<ModConfigProps>): boolean
 ---@field finish_render? fun(context_dto: RenderContextDto<ModConfigProps>, entries: ExtmarkBatchEntryProps[], start_row: integer, end_row: integer)
 ---@field check_health? fun(mod_config: ModConfigProps)

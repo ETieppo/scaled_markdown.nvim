@@ -1,17 +1,8 @@
-local highlight_override =
-  require 'scaled_markdown.core.highlight.highlight_override'
 local concealed_range = require 'scaled_markdown.core.render.concealed_range'
 local highlighted_range =
   require 'scaled_markdown.core.render.highlighted_range'
 local TEXT_CAPTURE_ENUM = require 'scaled_markdown.mods.text.enums.capture_enum'
 local text_highlight = require 'scaled_markdown.mods.text.highlight'
-
----@type table<string, string>
-local HIGHLIGHT_GROUP_BY_CAPTURE = {
-  [TEXT_CAPTURE_ENUM.EMPHASIS] = text_highlight.GROUPS.EMPHASIS,
-  [TEXT_CAPTURE_ENUM.STRONG_EMPHASIS] = text_highlight.GROUPS.STRONG_EMPHASIS,
-  [TEXT_CAPTURE_ENUM.STRIKETHROUGH] = text_highlight.GROUPS.STRIKETHROUGH,
-}
 
 ---@alias TextContextDto RenderContextDto<TextConfigProps>
 
@@ -29,13 +20,13 @@ function text_render.render(capture_dto, mod_context_dto)
     end
     return
   end
+  local highlight_group =
+    text_highlight.capture_group(capture_dto.name, context_dto.mod_config)
+  if not highlight_group then return end
   highlighted_range.apply_range(
     context_dto.writer,
     capture_dto,
-    highlight_override.group(
-      HIGHLIGHT_GROUP_BY_CAPTURE[capture_dto.name],
-      context_dto.mod_config
-    )
+    highlight_group
   )
 end
 

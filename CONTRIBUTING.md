@@ -99,6 +99,7 @@ Each mod exports a `ModProps` table from its `init.lua`:
 ---@field release? fun(buf: integer)
 ---@field decorate_line_prefix? fun(row: integer, prefix_col: integer, context_dto: RenderContextDto<ModConfigProps>): [string, string][]?
 ---@field read_inline_spans? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineSpanProps[]
+---@field read_inline_styles? fun(text: string, context_dto: RenderContextDto<ModConfigProps>): InlineStyleProps[]
 ---@field render_fenced_block? fun(fenced_block_dto: FencedBlockDto, context_dto: RenderContextDto<ModConfigProps>): boolean
 ---@field finish_render? fun(context_dto: RenderContextDto<ModConfigProps>, entries: ExtmarkBatchEntryProps[], start_row: integer, end_row: integer)
 ---@field check_health? fun(mod_config: ModConfigProps)
@@ -125,6 +126,7 @@ The kernel registers the mod, runs its tree-sitter `query` against the buffer, a
 | `dtos/`              | The mod's DTOs, named `*_dto.lua` with classes ending in `Dto` |
 | `dto_builder.lua`    | Turns raw captures into the mod's DTOs, when needed           |
 | `inline_spans.lua`   | Reads the mod's inline spans for other mods (`read_inline_spans`) |
+| `inline_styles.lua`  | Reads the highlights the mod gives a text, for other mods (`read_inline_styles`) |
 | `health.lua`         | The mod's `:checkhealth` report (`check_health`)              |
 | `config_schema.lua`  | Cascade axes, legacy migration and validation of the config   |
 | `legacy_config.lua`  | Migrates old config keys to the cascaded shape                |

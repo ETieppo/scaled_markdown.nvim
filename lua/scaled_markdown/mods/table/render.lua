@@ -161,7 +161,11 @@ function table_render.render(capture_dto, mod_context_dto)
     context_dto.buf,
     mod_config.min_column_width,
     table_pictures.loader(context_dto, resolve_limits),
-    table_cell_builder.new(context_dto, resolve_limits)
+    table_cell_builder.new(
+      context_dto,
+      resolve_limits,
+      context_dto.inline_styles
+    )
   )
   if #table_dto.rows == 0 or #table_dto.column_widths == 0 then return end
   local column_widths = table_column_fitter.fit(
