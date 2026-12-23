@@ -3,7 +3,6 @@ local index_range = require 'scaled_markdown.core.text.index_range'
 local inline_markup = require 'scaled_markdown.core.text.inline_markup'
 local table_cell_segments =
   require 'scaled_markdown.mods.table.table_cell_segments'
-local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 
 local ESCAPE_CHARACTER = '\\'
 
@@ -72,6 +71,29 @@ function table_cell_markup.styles_at(markup, index)
   return #highlights > 0 and highlights or nil
 end
 
+---@param markup TableCellMarkupProps
+---@param start_index integer
+---@param end_index integer
+---@return integer[]
+local function list_piece_starts(markup, start_index, end_index)
+  ---@type table<integer, boolean>
+  local is_start = { [start_index] = true }
+  for _, ranges in ipairs { markup.hidden_ranges, markup.styles } do
+    for _, range in ipairs(ranges) do
+      is_start[range.start_index] = true
+      is_start[range.end_index + 1] = true
+    end
+  end
+  local starts = vim.tbl_filter(
+    ---@param index integer
+    ---@return boolean
+    function(index) return index >= start_index and index <= end_index end,
+    vim.tbl_keys(is_start)
+  )
+  table.sort(starts)
+  return starts
+end
+
 ---@param segments TableCellSegmentProps[]
 ---@param markup TableCellMarkupProps
 ---@param start_index integer
@@ -84,20 +106,21 @@ function table_cell_markup.append_visible(
   end_index,
   is_code
 )
-  local index = start_index
-  for _, character in
-    ipairs(utf8_text.split_characters(markup.text:sub(start_index, end_index)))
-  do
-    if is_code or not index_range.any_contains(markup.hidden_ranges, index) then
+  local starts = list_piece_starts(markup, start_index, end_index)
+  for position, piece_start in ipairs(starts) do
+    if
+      is_code
+      or not index_range.any_contains(markup.hidden_ranges, piece_start)
+    then
+      local piece_end = (starts[position + 1] or end_index + 1) - 1
       table_cell_segments.append(
         segments,
-        character,
+        markup.text:sub(piece_start, piece_end),
         is_code,
         nil,
-        table_cell_markup.styles_at(markup, index)
+        table_cell_markup.styles_at(markup, piece_start)
       )
     end
-    index = index + #character
   end
 end
 

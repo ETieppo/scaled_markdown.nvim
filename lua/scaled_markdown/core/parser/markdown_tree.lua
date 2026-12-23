@@ -3,6 +3,11 @@ local LANGUAGE_ENUM = require 'scaled_markdown.core.enums.language_enum'
 ---@class markdown_tree
 local markdown_tree = {}
 
+---@type string?
+local last_inline_text = nil
+---@type TSNode?
+local last_inline_root = nil
+
 ---@param buf integer
 ---@return vim.treesitter.LanguageTree?
 function markdown_tree.parser(buf)
@@ -26,9 +31,14 @@ end
 ---@param text string
 ---@return TSNode
 function markdown_tree.inline_root(text)
+  if last_inline_root and last_inline_text == text then
+    return last_inline_root
+  end
   local parser =
     vim.treesitter.get_string_parser(text, LANGUAGE_ENUM.MARKDOWN_INLINE)
-  return parser:parse()[1]:root()
+  local root = parser:parse()[1]:root()
+  last_inline_text, last_inline_root = text, root
+  return root
 end
 
 return markdown_tree
