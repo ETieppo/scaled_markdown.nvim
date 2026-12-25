@@ -211,6 +211,24 @@ spec.describe('table render', function()
     end
   )
 
+  spec.it('draws a hidden row above the row after it', function()
+    local buf = plugin_session.render_only(MOD_NAME, LONG_CELL_TABLE_LINES)
+    expect.is_nil(
+      extmark_reader.find(
+        buf,
+        extmark_predicates.virt_lines_below_row(LONG_CELL_ROW - 1)
+      ),
+      'no lines between the row before and the hidden row'
+    )
+    expect.truthy(
+      extmark_reader.find(
+        buf,
+        extmark_predicates.virt_lines_above_row(LONG_CELL_ROW + 1)
+      ),
+      'lines above the row after'
+    )
+  end)
+
   spec.it('leaves the table as markdown when it cannot fit', function()
     local buf = plugin_session.render_only(MOD_NAME, {
       '|' .. string.rep(' x |', MANY_COLUMN_COUNT),

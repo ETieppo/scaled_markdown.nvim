@@ -42,14 +42,21 @@ end
 ---@param entries TableRowEntryProps[]
 ---@param preceding_row? integer
 ---@param following_row? integer
+---@param is_following_row_blank? boolean
 ---@return TableLinePlanProps
-local function plan_table(entries, preceding_row, following_row)
+local function plan_table(
+  entries,
+  preceding_row,
+  following_row,
+  is_following_row_blank
+)
   return table_line_planner.plan(
     TOP_LINE,
     entries,
     BOTTOM_LINE,
     preceding_row,
-    following_row
+    following_row,
+    is_following_row_blank
   ) --[[@as TableLinePlanProps]]
 end
 
@@ -90,6 +97,84 @@ spec.describe('table_line_planner', function()
       'in order'
     )
   end)
+
+  spec.it('draws wide rows above the fitting row after them', function()
+    local plan_dto = plan_table {
+      build_entry(0, { 'a1', 'a2' }),
+      build_entry(1, { 'w1', 'w2' }, { is_wide = true }),
+      build_entry(2, { 'b1' }),
+    }
+    expect.deep_equal(plan_dto.concealed_rows, { 1 }, 'concealed')
+    expect.deep_equal(
+      line_names(plan_dto.anchors[1].lines_below),
+      {},
+      'nothing before the concealed row'
+    )
+    expect.deep_equal(
+      line_names(plan_dto.anchors[2].lines_above),
+      { 'a2', 'w1', 'w2' },
+      'in order'
+    )
+  end)
+
+  spec.it(
+    'draws trailing wide rows above a blank row after the table',
+    function()
+      local plan_dto = plan_table({
+        build_entry(0, { 'a1' }),
+        build_entry(1, { 'w1' }, { is_wide = true }),
+      }, nil, 2, true)
+      expect.deep_equal(
+        line_names(plan_dto.anchors[1].lines_below),
+        {},
+        'nothing before the concealed row'
+      )
+      expect.equal(plan_dto.anchors[2].row, 2, 'following row')
+      expect.deep_equal(
+        line_names(plan_dto.anchors[2].lines_above),
+        { 'w1', 'bottom' },
+        'in order'
+      )
+    end
+  )
+
+  spec.it(
+    'keeps trailing wide rows off a row of text after the table',
+    function()
+      local plan_dto = plan_table({
+        build_entry(0, { 'a1' }),
+        build_entry(1, { 'w1' }, { is_wide = true }),
+      }, nil, 2, false)
+      expect.equal(#plan_dto.anchors, 1, 'anchors')
+      expect.deep_equal(
+        line_names(plan_dto.anchors[1].lines_below),
+        { 'w1', 'bottom' },
+        'below the row before'
+      )
+    end
+  )
+
+  spec.it(
+    'keeps wide rows before a revealed row below the row before',
+    function()
+      local plan_dto = plan_table {
+        build_entry(0, { 'a1' }),
+        build_entry(1, { 'w1' }, { is_wide = true }),
+        build_entry(2, { 'r1' }, { is_revealed = true }),
+        build_entry(3, { 'b1' }),
+      }
+      expect.deep_equal(
+        line_names(plan_dto.anchors[1].lines_below),
+        { 'w1' },
+        'before the revealed row'
+      )
+      expect.deep_equal(
+        line_names(plan_dto.anchors[2].lines_above),
+        {},
+        'nothing after the revealed row'
+      )
+    end
+  )
 
   spec.it('draws leading wide rows above the first fitting row', function()
     local plan_dto = plan_table {
