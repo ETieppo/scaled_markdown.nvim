@@ -18,6 +18,7 @@ local table_pictures = require 'scaled_markdown.mods.table.table_pictures'
 local table_row_builder = require 'scaled_markdown.mods.table.table_row_builder'
 local table_row_decoration =
   require 'scaled_markdown.mods.table.table_row_decoration'
+local utf8_text = require 'scaled_markdown.core.text.utf8_text'
 local virtual_text_chunks =
   require 'scaled_markdown.core.render.virtual_text_chunks'
 
@@ -225,6 +226,7 @@ function table_render.render(capture_dto, mod_context_dto)
       is_revealed = writer_by_row[row].is_revealed(row),
     }
   end
+  local following_row = find_following_row(table_dto, context_dto)
   local plan_dto = table_line_planner.plan(
     gradient_chunks.from_text(
       border_line_builder.build_grid_top(padded_widths),
@@ -238,7 +240,9 @@ function table_render.render(capture_dto, mod_context_dto)
       mod_config
     ),
     find_preceding_row(table_dto, context_dto),
-    find_following_row(table_dto, context_dto)
+    following_row,
+    following_row ~= nil
+      and utf8_text.is_blank(context_dto.line_at(following_row))
   )
   if not plan_dto then return end
   write_plan(plan_dto, table_dto, context_dto, writer_by_row)

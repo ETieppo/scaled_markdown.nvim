@@ -50,6 +50,14 @@ end
 
 ---@param row integer
 ---@return ExtmarkPredicateProps
+function extmark_predicates.virt_lines_above_row(row)
+  return function(details, entry)
+    return entry.row == row and extmark_predicates.virt_lines_above(details)
+  end
+end
+
+---@param row integer
+---@return ExtmarkPredicateProps
 function extmark_predicates.virt_lines_below_row(row)
   return function(details, entry)
     return entry.row == row and extmark_predicates.virt_lines_below(details)
