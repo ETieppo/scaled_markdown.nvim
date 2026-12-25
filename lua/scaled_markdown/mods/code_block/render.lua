@@ -327,15 +327,34 @@ local function render_top_border(box_width, code_block_dto, context_dto)
   )
 end
 
+---@param code_block_dto CodeBlockDto
+---@param context_dto CodeBlockContextDto
+---@return integer?
+local function find_blank_row_after_closing_fence(code_block_dto, context_dto)
+  local fence_row = code_block_dto.closing_fence_row
+  if not fence_row or not has_content_rows(code_block_dto) then return nil end
+  local following_row = fence_row + 1
+  if following_row >= vim.api.nvim_buf_line_count(context_dto.buf) then
+    return nil
+  end
+  if context_dto.writer.is_revealed(following_row) then return nil end
+  if not utf8_text.is_blank(context_dto.line_at(following_row)) then
+    return nil
+  end
+  return following_row
+end
+
 ---@param box_width integer
 ---@param code_block_dto CodeBlockDto
 ---@param context_dto CodeBlockContextDto
 local function render_bottom_border(box_width, code_block_dto, context_dto)
+  local blank_row =
+    find_blank_row_after_closing_fence(code_block_dto, context_dto)
   render_border(
     code_block_dto.closing_fence_row,
     border_line_builder.build_bottom(box_width),
-    code_block_dto.last_content_row,
-    false,
+    blank_row or code_block_dto.last_content_row,
+    blank_row ~= nil,
     code_block_dto,
     context_dto
   )
