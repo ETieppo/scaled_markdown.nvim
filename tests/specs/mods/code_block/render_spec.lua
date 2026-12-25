@@ -112,6 +112,39 @@ spec.describe('code_block render', function()
     expect.equal(bottom.row, CONTENT_ROW, 'bottom border below content')
   end)
 
+  spec.it(
+    'draws the bottom border above a blank row after the block',
+    function()
+      local buf = render { '```lua', 'local a = 1', '```', '', 'text' }
+      local borders =
+        extmark_reader.find_all(buf, extmark_predicates.virt_lines_above)
+      expect.is_nil(
+        extmark_reader.find(buf, extmark_predicates.virt_lines_below),
+        'no line between the content and the hidden fence'
+      )
+      expect.equal(borders[2].row, #FENCED_LINES, 'bottom border')
+      expect.truthy(
+        vim.startswith(
+          extmark_reader.virt_line_string(borders[2].details.virt_lines[1]),
+          '╰'
+        ),
+        'bottom line'
+      )
+    end
+  )
+
+  spec.it(
+    'keeps the bottom border off a row of text after the block',
+    function()
+      local buf = render { '```lua', 'local a = 1', '```', 'text' }
+      expect.equal(
+        extmark_reader.find(buf, extmark_predicates.virt_lines_below).row,
+        CONTENT_ROW,
+        'bottom border below content'
+      )
+    end
+  )
+
   spec.it('shows the default icon for unknown languages', function()
     local buf = render { '```brainfuck', '+', '```' }
     expect.truthy(
