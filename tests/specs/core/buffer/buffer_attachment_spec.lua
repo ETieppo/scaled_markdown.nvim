@@ -13,6 +13,7 @@ local APPENDED_LINES = { '', '## Another' }
 local BUFFER_AUGROUP_PREFIX = 'ScaledMarkdownBuffer'
 local ORIGINAL_CONCEALLEVEL = 0
 local ATTACHED_CONCEALLEVEL = 2
+local CHOSEN_CONCEALLEVEL = 1
 local INVALID_BUFFER = 99999
 local RERENDER_WAIT_MS = 1000
 
@@ -52,6 +53,57 @@ spec.describe('buffer_attachment', function()
     expect.falsy(buffer_attachment.is_attached(buf), 'detached')
     expect.equal(#extmark_reader.list(buf), 0, 'cleared')
     expect.falsy(has_buffer_augroup(buf), 'augroup removed')
+    expect.equal(vim.wo.conceallevel, ORIGINAL_CONCEALLEVEL, 'restored')
+  end)
+
+  spec.it('restores a window split from a rendered one', function()
+    local buf = buffer_factory.from_lines(LINES)
+    vim.wo.conceallevel = ORIGINAL_CONCEALLEVEL
+    buffer_attachment.attach(buf)
+    vim.cmd.split()
+    local split_win = vim.api.nvim_get_current_win()
+    buffer_attachment.detach(buf)
+    local conceallevel = vim.wo[split_win].conceallevel
+    vim.api.nvim_win_close(split_win, true)
+    expect.equal(conceallevel, ORIGINAL_CONCEALLEVEL, 'split restored')
+    expect.equal(vim.wo.conceallevel, ORIGINAL_CONCEALLEVEL, 'first restored')
+  end)
+
+  spec.it('keeps an option set by hand in a split', function()
+    local buf = buffer_factory.from_lines(LINES)
+    vim.wo.conceallevel = ORIGINAL_CONCEALLEVEL
+    buffer_attachment.attach(buf)
+    vim.cmd.split()
+    local split_win = vim.api.nvim_get_current_win()
+    vim.wo[split_win][0].conceallevel = CHOSEN_CONCEALLEVEL
+    buffer_attachment.detach(buf)
+    local conceallevel = vim.wo[split_win].conceallevel
+    vim.api.nvim_win_close(split_win, true)
+    expect.equal(conceallevel, CHOSEN_CONCEALLEVEL, 'kept')
+  end)
+
+  spec.it('restores after another buffer was toggled in the window', function()
+    local buf = buffer_factory.from_lines(LINES)
+    vim.wo.conceallevel = ORIGINAL_CONCEALLEVEL
+    buffer_attachment.attach(buf)
+    local other_buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_win_set_buf(0, other_buf)
+    buffer_attachment.attach(other_buf)
+    buffer_attachment.detach(other_buf)
+    vim.api.nvim_win_set_buf(0, buf)
+    buffer_attachment.detach(buf)
+    expect.equal(vim.wo.conceallevel, ORIGINAL_CONCEALLEVEL, 'restored')
+  end)
+
+  spec.it('restores in a new window after the first one closed', function()
+    local buf = buffer_factory.from_lines(LINES)
+    vim.wo.conceallevel = ORIGINAL_CONCEALLEVEL
+    vim.cmd.new()
+    vim.cmd.wincmd 'p'
+    buffer_attachment.attach(buf)
+    vim.cmd.close()
+    vim.api.nvim_win_set_buf(0, buf)
+    buffer_attachment.detach(buf)
     expect.equal(vim.wo.conceallevel, ORIGINAL_CONCEALLEVEL, 'restored')
   end)
 
