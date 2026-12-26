@@ -28,14 +28,21 @@
 ---@field zoom_in? string|false
 ---@field zoom_out? string|false
 
+---@class VideoSoundProps
+---@field enabled? boolean
+---@field command? string
+
 ---@class ImagesProps
 ---@field enabled? boolean
 ---@field command? string
 ---@field animate? boolean
----@field ffmpeg? string
----@field video_frame_rate? number
 ---@field smooth_scroll? boolean
 ---@field keys? ImageKeysProps
+
+---@class VideosProps
+---@field ffmpeg? string
+---@field frame_rate? number
+---@field sound? VideoSoundProps
 
 ---@class LinkKeysProps
 ---@field follow? string|false
@@ -53,5 +60,6 @@
 ---@field gradient? GradientProps
 ---@field terminal? TerminalProps
 ---@field images? ImagesProps
+---@field videos? VideosProps
 ---@field links? LinksProps
 ---@field mods? table<string, ModConfigProps>

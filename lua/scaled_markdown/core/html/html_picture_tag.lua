@@ -64,6 +64,7 @@ function html_picture_tag.to_request(tag, source_by_image_tag)
     video = tag.name == html_element_config.VIDEO_ELEMENT and {
       autoplay = attributes.autoplay ~= nil,
       loop = attributes.loop ~= nil,
+      muted = attributes.muted ~= nil or nil,
     } or nil,
   }
 end

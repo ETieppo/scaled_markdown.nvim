@@ -79,6 +79,7 @@ Optional:
 | A Nerd Font                                                       | The default icons                                                   |
 | ImageMagick (`magick`)                                            | Pictures, diagrams and typeset math                                 |
 | `ffmpeg`                                                          | Videos                                                              |
+| `mpv`                                                             | The sound of videos, off by default                                 |
 | [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) | Mermaid diagrams ([setup](docs/diagrams.md#installing-mermaid-cli)) |
 | [RaTeX](https://github.com/erweixin/RaTeX) (`ratex-render`)       | Typeset math ([setup](docs/latex.md#math-as-pictures))              |
 | `toilet`, `figlet`                                                | The renderers of the same name                                      |
@@ -148,8 +149,6 @@ require('scaled_markdown').setup({
     enabled = true,
     command = 'magick',
     animate = true,
-    ffmpeg = 'ffmpeg',
-    video_frame_rate = 12,
     smooth_scroll = true,
     keys = {
       play = '<CR>',
@@ -159,6 +158,14 @@ require('scaled_markdown').setup({
       pan_right = 'l',
       zoom_in = '+',
       zoom_out = '-',
+    },
+  },
+  videos = {
+    ffmpeg = 'ffmpeg',
+    frame_rate = 12,
+    sound = {
+      enabled = false,
+      command = 'mpv',
     },
   },
   links = {
@@ -180,10 +187,13 @@ require('scaled_markdown').setup({
 | `terminal.cell_width_pixels`, `terminal.cell_height_pixels` | The cell size, when it cannot be measured                                                        |
 | `terminal.allow_tmux_passthrough`                           | Lets the plugin turn on `allow-passthrough` for its own tmux pane                                |
 | `images.enabled`                                            | Draw pictures                                                                                    |
-| `images.command`, `images.ffmpeg`                           | The ImageMagick and ffmpeg commands                                                              |
+| `images.command`                                            | The ImageMagick command                                                                          |
 | `images.animate`                                            | Play animated images and videos. `false` keeps them still                                        |
-| `images.video_frame_rate`                                   | Frames a video plays each second, from 1 to 50                                                   |
 | `images.smooth_scroll`                                      | Scroll past pictures a row at a time                                                             |
+| `videos.ffmpeg`                                             | The ffmpeg command                                                                               |
+| `videos.frame_rate`                                         | Frames a video plays each second, from 1 to 50                                                   |
+| `videos.sound.enabled`                                      | Play the sound of a video you start. Off by default, needs mpv                                   |
+| `videos.sound.command`                                      | The mpv command                                                                                  |
 
 ### Keys
 

@@ -76,6 +76,7 @@ function fullscreen_drawing.build_request(fullscreen, frame, screen, drawing)
     motion = motion and {
       loop = motion.loop,
       autoplay = true,
+      muted = motion.muted,
       is_fullscreen = true,
     } or nil,
   }

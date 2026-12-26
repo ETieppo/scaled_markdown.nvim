@@ -83,16 +83,16 @@ local function drawn_id(path, slice)
   return cache_key.join { path, image_size.slice_key(slice) }
 end
 
----@return ImagesProps
-local function images_config()
-  return config_store.get().images --[[@as ImagesProps]]
+---@return string
+local function ffmpeg_command()
+  return config_store.get().videos.ffmpeg --[[@as string]]
 end
 
 ---@param path string
 ---@return boolean
 function image_service.can_draw(path)
   return not image_source.is_video(path)
-    or executable_lookup.exists_cached(images_config().ffmpeg)
+    or executable_lookup.exists_cached(ffmpeg_command())
 end
 
 ---@return boolean
@@ -122,7 +122,7 @@ end
 ---@param poster string
 ---@return string[]
 local function build_poster_command(source, poster)
-  local command = ffmpeg_input.quiet_command(images_config().ffmpeg)
+  local command = ffmpeg_input.quiet_command(ffmpeg_command())
   vim.list_extend(command, ffmpeg_input.arguments(source.reader, source.path))
   vim.list_extend(command, { '-frames:v', '1', poster })
   return command

@@ -28,8 +28,6 @@ local DEFAULT_CONFIG = {
     enabled = true,
     command = 'magick',
     animate = true,
-    ffmpeg = 'ffmpeg',
-    video_frame_rate = 12,
     smooth_scroll = true,
     keys = {
       play = '<CR>',
@@ -39,6 +37,14 @@ local DEFAULT_CONFIG = {
       pan_right = 'l',
       zoom_in = '+',
       zoom_out = '-',
+    },
+  },
+  videos = {
+    ffmpeg = 'ffmpeg',
+    frame_rate = 12,
+    sound = {
+      enabled = false,
+      command = 'mpv',
     },
   },
   links = {

@@ -1,3 +1,4 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local number_rounding = require 'scaled_markdown.core.math.number_rounding'
 local animation_player = require 'scaled_markdown.core.image.animation_player'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
@@ -78,7 +79,8 @@ local function slow_down_when_late(stream, span)
   local late_ms = animation_player.late_ms(stream.props.art.positioned_image_id)
   if late_ms == 0 then return end
   local seconds = span.frame_count / span.frame_rate
-  local kept_up_rate = span.frame_count / (seconds + late_ms / 1000)
+  local kept_up_rate = span.frame_count
+    / (seconds + late_ms / CORE_CONSTANTS.MILLISECONDS_PER_SECOND)
   stream.frame_rate = math.max(
     MIN_FRAME_RATE,
     math.min(stream.frame_rate, kept_up_rate * CATCH_UP_RATIO)
@@ -119,9 +121,15 @@ local function receive(stream, index, span, frames)
   ---@type integer[]
   local delays_ms = {}
   for frame = 1, #frames do
-    delays_ms[frame] = math.floor(1000 / span.frame_rate)
+    delays_ms[frame] =
+      math.floor(CORE_CONSTANTS.MILLISECONDS_PER_SECOND / span.frame_rate)
   end
-  store(stream, index, { frames = frames, delays_ms = delays_ms })
+  store(stream, index, {
+    frames = frames,
+    delays_ms = delays_ms,
+    start_ms = span.start_seconds * CORE_CONSTANTS.MILLISECONDS_PER_SECOND,
+    frame_ms = CORE_CONSTANTS.MILLISECONDS_PER_SECOND / span.frame_rate,
+  })
   if stream.is_started or not stream.props.window.has(1) then return end
   stream.is_started = true
   stream.props.on_start(function() video_stream.pull(stream) end)
