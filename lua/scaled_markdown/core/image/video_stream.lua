@@ -118,17 +118,17 @@ local function receive(stream, index, span, frames)
   end
   if #frames == 0 then return end
   if stream.is_started then slow_down_when_late(stream, span) end
-  ---@type integer[]
+  local frame_ms = CORE_CONSTANTS.MILLISECONDS_PER_SECOND / span.frame_rate
+  ---@type number[]
   local delays_ms = {}
   for frame = 1, #frames do
-    delays_ms[frame] =
-      math.floor(CORE_CONSTANTS.MILLISECONDS_PER_SECOND / span.frame_rate)
+    delays_ms[frame] = frame_ms
   end
   store(stream, index, {
     frames = frames,
     delays_ms = delays_ms,
     start_ms = span.start_seconds * CORE_CONSTANTS.MILLISECONDS_PER_SECOND,
-    frame_ms = CORE_CONSTANTS.MILLISECONDS_PER_SECOND / span.frame_rate,
+    frame_ms = frame_ms,
   })
   if stream.is_started or not stream.props.window.has(1) then return end
   stream.is_started = true
@@ -182,7 +182,10 @@ end
 function video_stream.start(props)
   video_stream.pull {
     props = props,
-    frame_rate = props.encode.video_frame_rate,
+    frame_rate = math.min(
+      props.encode.video_frame_rate,
+      animation_player.MAX_FRAME_RATE
+    ),
     spans = {},
     is_converting = {},
     converting_count = 0,

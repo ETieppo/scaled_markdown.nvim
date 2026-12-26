@@ -191,7 +191,7 @@ require('scaled_markdown').setup({
 | `images.animate`                                            | Play animated images and videos. `false` keeps them still                                        |
 | `images.smooth_scroll`                                      | Scroll past pictures a row at a time                                                             |
 | `videos.ffmpeg`                                             | The ffmpeg command                                                                               |
-| `videos.frame_rate`                                         | Frames a video plays each second, from 1 to 50                                                   |
+| `videos.frame_rate`                                         | Frames a video plays each second, at least 1. Lowered by itself when it cannot keep up           |
 | `videos.sound.enabled`                                      | Play the sound of a video you start. Off by default, needs mpv                                   |
 | `videos.sound.command`                                      | The mpv command                                                                                  |
 
@@ -313,6 +313,7 @@ Run `:checkhealth scaled_markdown` to see which renderers your setup supports, w
 - mermaid-cli is large: it needs Node.js 22.13+ and a Chromium-family browser, about 460 MB of packages plus the browser.
 - RaTeX names its binary `render`. Install it as `ratex-render`, or set `mods.latex.command` to its path.
 - A long video keeps several processor cores busy while it plays. `images.animate = false` keeps every picture still.
+- `videos.frame_rate` takes any rate, such as 30, 60 or 144, and a video that cannot be converted that fast plays at a lower one. A higher rate uses more processor and battery, mostly to convert the frames: in one test, 60 took about three to five times the processor time of 12. A rate above the video's own only repeats frames, so 24 or 30 suits most videos.
 
 ## Documentation
 

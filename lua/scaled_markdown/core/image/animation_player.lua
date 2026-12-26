@@ -1,7 +1,10 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
+local config_store = require 'scaled_markdown.core.config.config_store'
 local frame_pacer = require 'scaled_markdown.core.terminal.frame_pacer'
 local frame_window = require 'scaled_markdown.core.image.frame_window'
 local graphics_image_registry =
   require 'scaled_markdown.core.text_art.graphics_image_registry'
+local number_range = require 'scaled_markdown.core.math.number_range'
 local playback_icon = require 'scaled_markdown.core.image.playback_icon'
 local playback_sound = require 'scaled_markdown.core.image.playback_sound'
 local positioned_image_painter =
@@ -9,7 +12,9 @@ local positioned_image_painter =
 local screen_image_geometry =
   require 'scaled_markdown.core.render.screen_image_geometry'
 
-local TICK_MS = 20
+local MIN_TICK_MS = 5
+local MAX_TICK_MS = 20
+local TICKS_PER_FRAME = 4
 local FLASH_HOLD_MS = 500
 local FLASH_FADE_MS = 700
 local FLASH_STEP_MS = 60
@@ -40,7 +45,9 @@ local OVERDRAWING_MODE_PREFIXES = { c = true, r = true }
 ---@field is_sound_requested? boolean
 
 ---@class animation_player
-local animation_player = {}
+local animation_player = {
+  MAX_FRAME_RATE = CORE_CONSTANTS.MILLISECONDS_PER_SECOND / MIN_TICK_MS,
+}
 
 ---@type table<integer, AnimationProps>
 local animations_by_image_id = {}
@@ -283,11 +290,21 @@ local function tick()
   end
 end
 
+---@return integer
+local function resolve_tick_ms()
+  local frame_rate = config_store.get().videos.frame_rate --[[@as number]]
+  local ticks_per_second = frame_rate * TICKS_PER_FRAME
+  local tick_ms =
+    math.floor(CORE_CONSTANTS.MILLISECONDS_PER_SECOND / ticks_per_second)
+  return number_range.clamp(tick_ms, MIN_TICK_MS, MAX_TICK_MS)
+end
+
 local function start_timer()
   if timer then return end
   timer = vim.uv.new_timer()
   if not timer then return end
-  timer:start(TICK_MS, TICK_MS, vim.schedule_wrap(tick))
+  local tick_ms = resolve_tick_ms()
+  timer:start(tick_ms, tick_ms, vim.schedule_wrap(tick))
 end
 
 ---@param source AnimationSourceProps
