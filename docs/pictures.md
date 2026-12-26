@@ -76,10 +76,20 @@ The `html` query, for `<img>`, takes the same last line in each of its patterns.
 They play on sixel terminals, in Kitty and in Ghostty 1.4 or newer. In an older Ghostty, and in Kitty or Ghostty inside tmux, they show their first frame, and `<CR>` opens the file with the system's viewer.
 
 - An animated GIF or WebP plays, as on GitHub. A local `<video src="clip.mp4">` (MP4, M4V, MOV, WebM, MKV or OGV) shows its first frame and a play icon, and plays by itself when it has `autoplay`; `loop` makes it loop. `![alt](clip.mp4)` shows one too.
-- Videos need ffmpeg (`images.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name.
-- A video of any length plays, at `images.video_frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate.
+- Videos need ffmpeg (`videos.ffmpeg`), which reads only local files, as the container the extension names; a video that is not drawn shows the video icon and its file name.
+- A video of any length plays, at `videos.frame_rate` frames a second (12 by default). On a computer that cannot convert it that fast, it waits for its next frames and then plays at a lower rate.
 - Animated images keep their own speed and play at most 300 frames, as many as fit in 64 MB once converted. An animated image is read whole while it is converted, so one whose frames add up to more than 48 megapixels (100 frames of 800×600, about 1.1 GB while converting) stays still.
-- On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning, and there is no sound. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
+- On the line of a video or an animated image, `<CR>` plays and pauses it, and so does that key or `<Space>` in full screen. Full screen starts from the beginning. A paused picture keeps a play icon; a pause icon shows for a moment when it starts and when the cursor lands on it. `images.keys = { play = ... }` changes the key, and `false` turns it off.
+
+### Sound
+
+Videos are silent by default. `videos = { sound = { enabled = true } }` plays their sound with [mpv](https://mpv.io) (`videos.sound.command`), on Linux and macOS.
+
+- Only a video you start with the play key, or open full screen, is heard. `autoplay` stays silent until you pause it and play it again, and `muted` is always silent.
+- The frames follow the sound: a computer that cannot convert them in time skips some instead of falling behind.
+- The sound pauses with the video, when it leaves the screen, when a window covers it, and under the popup menu or the command line. mpv is closed after ten seconds of pause and when Neovim exits.
+- A video without a sound track, or whose sound cannot be played, plays silently as before.
+- mpv runs without your mpv configuration and scripts, and reads only the local file.
 
 ### Memory and processor use
 

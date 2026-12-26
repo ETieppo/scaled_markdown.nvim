@@ -39,3 +39,4 @@
 ---@field screen_col integer
 ---@field image_id integer
 ---@field strip? integer
+---@field is_hidden? boolean

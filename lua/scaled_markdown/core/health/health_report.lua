@@ -29,7 +29,11 @@ local CONVERTER_ADVICE = 'Install ImageMagick, or set images.command'
 local VIDEO_READER_FOUND_FORMAT = "video reader '%s' found"
 local VIDEO_READER_MISSING_FORMAT =
   "video reader '%s' not found: videos show their label"
-local VIDEO_READER_ADVICE = 'Install ffmpeg, or set images.ffmpeg'
+local VIDEO_READER_ADVICE = 'Install ffmpeg, or set videos.ffmpeg'
+local SOUND_PLAYER_FOUND_FORMAT = "video sound player '%s' found"
+local SOUND_PLAYER_MISSING_FORMAT =
+  "video sound player '%s' not found: videos play without sound"
+local SOUND_PLAYER_ADVICE = 'Install mpv, or set videos.sound.command'
 ---@type string[]
 local REQUIRED_PARSERS = { 'markdown', 'markdown_inline' }
 ---@type table<RendererEnum, fun(): boolean>
@@ -124,6 +128,7 @@ end
 
 local function report_pictures()
   local images = config_store.get().images --[[@as ImagesProps]]
+  local videos = config_store.get().videos --[[@as VideosProps]]
   if not images.enabled then
     vim.health.info(PICTURES_OFF_MESSAGE)
     return
@@ -137,10 +142,18 @@ local function report_pictures()
     CONVERTER_ADVICE
   )
   executable_health.report(
-    images.ffmpeg,
+    videos.ffmpeg,
     VIDEO_READER_FOUND_FORMAT,
     VIDEO_READER_MISSING_FORMAT,
     VIDEO_READER_ADVICE
+  )
+  local sound = videos.sound --[[@as VideoSoundProps]]
+  if not sound.enabled then return end
+  executable_health.report(
+    sound.command,
+    SOUND_PLAYER_FOUND_FORMAT,
+    SOUND_PLAYER_MISSING_FORMAT,
+    SOUND_PLAYER_ADVICE
   )
 end
 

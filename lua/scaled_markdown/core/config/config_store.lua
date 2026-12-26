@@ -4,6 +4,7 @@ local GRAPHICS_PROTOCOL_ENUM =
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
 local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 local keys_validation = require 'scaled_markdown.core.config.keys_validation'
+local legacy_config = require 'scaled_markdown.core.config.legacy_config'
 
 local MIN_VIDEO_FRAME_RATE = 1
 local MAX_VIDEO_FRAME_RATE = 50
@@ -71,22 +72,26 @@ local function validate_config(config)
   vim.validate('images.enabled', config.images.enabled, 'boolean')
   vim.validate('images.command', config.images.command, 'string')
   vim.validate('images.animate', config.images.animate, 'boolean')
-  vim.validate('images.ffmpeg', config.images.ffmpeg, 'string')
-  vim.validate(
-    'images.video_frame_rate',
-    config.images.video_frame_rate,
-    is_valid_video_frame_rate,
-    ('a number from %d to %d'):format(
-      MIN_VIDEO_FRAME_RATE,
-      MAX_VIDEO_FRAME_RATE
-    )
-  )
   vim.validate('images.smooth_scroll', config.images.smooth_scroll, 'boolean')
   keys_validation.validate(
     'images.keys',
     config.images.keys --[[@as table<string, string|false>]],
     DEFAULT_CONFIG.images.keys --[[@as table<string, string|false>]]
   )
+  vim.validate('videos', config.videos, 'table')
+  vim.validate('videos.ffmpeg', config.videos.ffmpeg, 'string')
+  vim.validate(
+    'videos.frame_rate',
+    config.videos.frame_rate,
+    is_valid_video_frame_rate,
+    ('a number from %d to %d'):format(
+      MIN_VIDEO_FRAME_RATE,
+      MAX_VIDEO_FRAME_RATE
+    )
+  )
+  vim.validate('videos.sound', config.videos.sound, 'table')
+  vim.validate('videos.sound.enabled', config.videos.sound.enabled, 'boolean')
+  vim.validate('videos.sound.command', config.videos.sound.command, 'string')
   vim.validate('links', config.links, 'table')
   keys_validation.validate(
     'links.keys',
@@ -136,7 +141,7 @@ function config_store.setup(
   local merged_config = vim.tbl_deep_extend(
     'force',
     vim.deepcopy(DEFAULT_CONFIG),
-    user_config or {}
+    legacy_config.migrate(vim.deepcopy(user_config or {}))
   )
 
   for mod_name, mod_default_config in pairs(mod_default_configs) do

@@ -164,6 +164,16 @@ local function is_drawable(image_rect, window_rect, covering_rects)
   return true
 end
 
+---@param image_rect ScreenRectProps
+---@param covering_rects ScreenRectProps[]
+---@return boolean
+local function is_hidden(image_rect, covering_rects)
+  for _, covering_rect in ipairs(covering_rects) do
+    if contains(covering_rect, image_rect) then return true end
+  end
+  return false
+end
+
 ---@param win integer
 ---@param placement ImagePlacementProps
 ---@param window_rect ScreenRectProps
@@ -299,6 +309,7 @@ local function collect_window(
           screen_row = top,
           screen_col = left,
           image_id = placement.image_id,
+          is_hidden = is_hidden(image_rect, covering_rects) or nil,
         }
       else
         for strip_index = 1, #(image.strips or {}) do

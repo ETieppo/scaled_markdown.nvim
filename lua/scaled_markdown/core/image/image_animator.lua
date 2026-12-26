@@ -12,6 +12,7 @@ local STILL_OUTCOME = 'stays still'
 ---@class MotionProps
 ---@field loop boolean
 ---@field autoplay boolean
+---@field muted? boolean
 ---@field is_fullscreen? boolean
 
 ---@class ImageAnimatorProps
@@ -19,6 +20,7 @@ local STILL_OUTCOME = 'stays still'
 ---@field art ImageArtProps
 ---@field motion MotionProps
 ---@field encode MotionEncodeProps
+---@field sound? SoundSourceProps
 ---@field on_ready fun()
 
 ---@class image_animator
@@ -57,6 +59,8 @@ local function play(props, window, on_chunk)
     window = window,
     path = choice_path(props),
     on_chunk = on_chunk,
+    sound = props.sound,
+    is_sound_requested = props.motion.is_fullscreen,
   })
   props.on_ready()
 end

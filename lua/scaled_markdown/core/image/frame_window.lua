@@ -3,6 +3,8 @@ local READ_AHEAD_CHUNKS = 2
 ---@class FrameChunkProps
 ---@field frames string[]
 ---@field delays_ms integer[]
+---@field start_ms? number
+---@field frame_ms? number
 
 ---@class FramePositionProps
 ---@field chunk integer
@@ -15,6 +17,7 @@ local READ_AHEAD_CHUNKS = 2
 ---@field read fun(position: FramePositionProps): string, integer
 ---@field find_next fun(position: FramePositionProps): FramePositionProps?
 ---@field is_end fun(position: FramePositionProps): boolean
+---@field span_ms fun(position: FramePositionProps): number?, number?
 ---@field list_upcoming fun(index: integer): integer[]
 ---@field evict fun(index: integer): integer?
 ---@field byte_count fun(): integer
@@ -115,6 +118,15 @@ function frame_window.new(is_looping)
         and chunk ~= nil
         and position.chunk == chunk_count
         and position.frame == #chunk.frames
+    end,
+
+    span_ms = function(position)
+      local chunk = chunks[position.chunk]
+      if not chunk or not chunk.start_ms or not chunk.frame_ms then
+        return nil
+      end
+      local end_ms = chunk.start_ms + position.frame * chunk.frame_ms
+      return math.max(chunk.start_ms, end_ms - chunk.frame_ms), end_ms
     end,
 
     list_upcoming = list_upcoming,

@@ -8,6 +8,7 @@ local CSS_PIXELS_PATTERN = '^%s*(%d+%.?%d*)%s*p?x?%s*$'
 local PERCENT_PATTERN = '^%s*(%d+%.?%d*)%s*%%%s*$'
 local MOTION_KEY_FORMAT = '%s/%s/%s'
 local NO_MOTION_KEY = ''
+local MUTED_KEY_SUFFIX = '/muted'
 local SLICE_KEY_FORMAT = '%d+%d'
 local NO_SLICE_KEY = ''
 local PAN_KEY_FORMAT = '%d/%d'
@@ -109,7 +110,7 @@ local function motion_key(motion)
     motion.loop,
     motion.autoplay,
     motion.is_fullscreen == true
-  )
+  ) .. (motion.muted and MUTED_KEY_SUFFIX or '')
 end
 
 ---@param slice ImageSliceProps?

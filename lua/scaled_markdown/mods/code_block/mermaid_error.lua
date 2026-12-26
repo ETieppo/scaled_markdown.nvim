@@ -1,3 +1,4 @@
+local CORE_CONSTANTS = require 'scaled_markdown.core.constants'
 local process_output = require 'scaled_markdown.core.process.process_output'
 local process_runner = require 'scaled_markdown.core.text_art.process_runner'
 
@@ -7,7 +8,6 @@ local ANSI_ESCAPE_PATTERN = '\27%[[%d;]*%a'
 local ERROR_LINE_PATTERN = '^%s*[%w_$]*Error:'
 local LINE_SEPARATOR = '\n'
 local TRAILING_SPACE_PATTERN = '%s+$'
-local MILLISECONDS_PER_SECOND = 1000
 ---@type string[]
 local STACK_LINE_PATTERNS = {
   '^%s+at ',
@@ -64,7 +64,7 @@ function mermaid_error.describe(command, result, timeout_ms)
   if result.code == process_runner.TIMEOUT_EXIT_CODE then
     return TIMEOUT_FORMAT:format(
       command,
-      math.floor(timeout_ms / MILLISECONDS_PER_SECOND)
+      math.floor(timeout_ms / CORE_CONSTANTS.MILLISECONDS_PER_SECOND)
     )
   end
   local stderr = result.stderr or ''

@@ -126,22 +126,19 @@ spec.describe('config_store', function()
       expect.fails(
         function()
           config_store.setup(
-            invalid_config { images = { video_frame_rate = frame_rate } },
+            invalid_config { videos = { frame_rate = frame_rate } },
             {}
           )
         end,
-        'images.video_frame_rate',
+        'videos.frame_rate',
         'invalid frame rate ' .. tostring(frame_rate)
       )
     end
   end)
 
   spec.it('accepts a video frame rate that is not whole', function()
-    local config = config_store.setup(
-      { images = { video_frame_rate = 23.976 } },
-      {}
-    )
-    expect.equal(config.images.video_frame_rate, 23.976, 'frame rate')
+    local config = config_store.setup({ videos = { frame_rate = 23.976 } }, {})
+    expect.equal(config.videos.frame_rate, 23.976, 'frame rate')
   end)
 
   spec.it('accepts an unset or positive integer max_width', function()
