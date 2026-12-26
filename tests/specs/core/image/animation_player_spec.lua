@@ -16,6 +16,8 @@ local FRAME_DELAY_MS = 40
 local SLOW_FRAME_DELAY_MS = 10000
 local ICON_HOLD_MS = 300
 local WAIT_MS = 1000
+---@type table<integer, integer>
+local TICK_MS_BY_FRAME_RATE = { [12] = 20, [30] = 8, [60] = 5, [144] = 5 }
 
 ---@param frames string[]
 ---@param delay_ms? integer
@@ -220,6 +222,29 @@ spec.describe('animation_player', function()
     is_busy = false
     vim.wait(WAIT_MS, function() return #sent > 0 end)
     expect.matches(sent[1] or '', 'two', 'sent before the next one is due')
+  end)
+
+  spec.it('checks for due frames as often as the frame rate needs', function()
+    ---@type integer?
+    local interval_ms = nil
+    stub.replace(vim.uv, 'new_timer', function()
+      return {
+        start = function(_, _, repeat_ms) interval_ms = repeat_ms end,
+        stop = function() end,
+        close = function() end,
+      }
+    end)
+    for frame_rate, expected_ms in pairs(TICK_MS_BY_FRAME_RATE) do
+      plugin_session.start {
+        renderer = 'plain',
+        videos = { frame_rate = frame_rate },
+      }
+      animation_player.reset()
+      paint {
+        { screen_row = 1, screen_col = 1, image_id = register_animation() },
+      }
+      expect.equal(interval_ms, expected_ms, 'at ' .. frame_rate)
+    end
   end)
 
   spec.it('stops on the last frame without loop', function()

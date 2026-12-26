@@ -122,7 +122,7 @@ spec.describe('config_store', function()
   end)
 
   spec.it('rejects a video frame rate that cannot be played', function()
-    for _, frame_rate in ipairs { 0, -5, 51, '12' } do
+    for _, frame_rate in ipairs { 0, -5, '12' } do
       expect.fails(
         function()
           config_store.setup(
@@ -139,6 +139,11 @@ spec.describe('config_store', function()
   spec.it('accepts a video frame rate that is not whole', function()
     local config = config_store.setup({ videos = { frame_rate = 23.976 } }, {})
     expect.equal(config.videos.frame_rate, 23.976, 'frame rate')
+  end)
+
+  spec.it('accepts a video frame rate as high as a fast screen', function()
+    local config = config_store.setup({ videos = { frame_rate = 144 } }, {})
+    expect.equal(config.videos.frame_rate, 144, 'frame rate')
   end)
 
   spec.it('accepts an unset or positive integer max_width', function()

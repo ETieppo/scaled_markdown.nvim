@@ -7,7 +7,6 @@ local keys_validation = require 'scaled_markdown.core.config.keys_validation'
 local legacy_config = require 'scaled_markdown.core.config.legacy_config'
 
 local MIN_VIDEO_FRAME_RATE = 1
-local MAX_VIDEO_FRAME_RATE = 50
 ---@type ModConfigSchemaProps
 local FLAT_CONFIG_SCHEMA = { axes = {} }
 
@@ -43,9 +42,7 @@ end
 ---@param frame_rate any
 ---@return boolean
 local function is_valid_video_frame_rate(frame_rate)
-  return type(frame_rate) == 'number'
-    and frame_rate >= MIN_VIDEO_FRAME_RATE
-    and frame_rate <= MAX_VIDEO_FRAME_RATE
+  return type(frame_rate) == 'number' and frame_rate >= MIN_VIDEO_FRAME_RATE
 end
 
 ---@param config ConfigProps
@@ -84,10 +81,7 @@ local function validate_config(config)
     'videos.frame_rate',
     config.videos.frame_rate,
     is_valid_video_frame_rate,
-    ('a number from %d to %d'):format(
-      MIN_VIDEO_FRAME_RATE,
-      MAX_VIDEO_FRAME_RATE
-    )
+    ('a number of at least %d'):format(MIN_VIDEO_FRAME_RATE)
   )
   vim.validate('videos.sound', config.videos.sound, 'table')
   vim.validate('videos.sound.enabled', config.videos.sound.enabled, 'boolean')

@@ -2,7 +2,7 @@ local READ_AHEAD_CHUNKS = 2
 
 ---@class FrameChunkProps
 ---@field frames string[]
----@field delays_ms integer[]
+---@field delays_ms number[]
 ---@field start_ms? number
 ---@field frame_ms? number
 
@@ -14,7 +14,7 @@ local READ_AHEAD_CHUNKS = 2
 ---@field put fun(index: integer, chunk: FrameChunkProps)
 ---@field finish fun(last_index: integer)
 ---@field has fun(index: integer): boolean
----@field read fun(position: FramePositionProps): string, integer
+---@field read fun(position: FramePositionProps): string, number
 ---@field find_next fun(position: FramePositionProps): FramePositionProps?
 ---@field is_end fun(position: FramePositionProps): boolean
 ---@field span_ms fun(position: FramePositionProps): number?, number?

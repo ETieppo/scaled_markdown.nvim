@@ -30,8 +30,11 @@ local playing_chunk = 1
 local late_ms = 0
 
 ---@param is_looping boolean
+---@param frame_rate? number
 ---@return StreamFixtureProps
-local function start(is_looping)
+local function start(is_looping, frame_rate)
+  local encode = motion_encoding.props(KEY, 'mov', true)
+  encode.video_frame_rate = frame_rate or encode.video_frame_rate
   ---@type ImageArtProps
   local art = {
     positioned_image_id = graphics_image_registry.register_positioned(
@@ -57,7 +60,7 @@ local function start(is_looping)
   video_stream.start {
     key = KEY,
     art = art,
-    encode = motion_encoding.props(KEY, 'mov', true),
+    encode = encode,
     window = fixture.window,
     on_start = function(pull)
       fixture.pull = pull
@@ -195,6 +198,22 @@ spec.describe('video_stream', function()
     expect.equal(span.start_seconds, 3, 'goes on where it was')
     expect.truthy(math.abs(span.frame_rate - 5.4) < 0.01, 'half, with margin')
     expect.equal(span.frame_count, CHUNK_FRAMES, 'frames')
+  end)
+
+  spec.it('plays no faster than the player can show', function()
+    start(true, animation_player.MAX_FRAME_RATE * 2)
+    expect.equal(
+      requests[1].span.frame_rate,
+      animation_player.MAX_FRAME_RATE,
+      'frame rate'
+    )
+  end)
+
+  spec.it('shows each frame for its exact time', function()
+    local stream = start(true, 60)
+    answer(1)
+    local _, delay_ms = stream.window.read { chunk = 1, frame = 1 }
+    expect.truthy(math.abs(delay_ms - 1000 / 60) < 0.01, 'not rounded')
   end)
 
   spec.it('is not late before it has started', function()
