@@ -55,6 +55,7 @@ local function restore_window_options(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     window_option_guard.restore(win)
   end
+  window_option_guard.release(buf)
 end
 
 ---@param buf integer
