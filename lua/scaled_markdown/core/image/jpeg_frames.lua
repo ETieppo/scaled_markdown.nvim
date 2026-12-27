@@ -1,5 +1,5 @@
+local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local iterm_image = require 'scaled_markdown.core.terminal.iterm_image'
-local numbered_files = require 'scaled_markdown.core.file.numbered_files'
 
 local SCALE_SUFFIX = ':out_color_matrix=bt601:out_range=full'
 local PIXEL_FORMAT = 'yuvj420p'
@@ -8,22 +8,21 @@ local QUALITY = '4'
 ---@class jpeg_frames
 local jpeg_frames = {
   SCALE_SUFFIX = SCALE_SUFFIX,
-  FILES = numbered_files.define('frame', 'jpg'),
+  END_MARKER = '\255\217',
 }
 
----@param directory string
 ---@return string[]
-function jpeg_frames.output_arguments(directory)
+function jpeg_frames.output_arguments()
   return {
     '-f',
-    'image2',
+    'image2pipe',
     '-c:v',
     'mjpeg',
     '-pix_fmt',
     PIXEL_FORMAT,
     '-q:v',
     QUALITY,
-    numbered_files.template_path(jpeg_frames.FILES, directory),
+    ffmpeg_input.STANDARD_OUTPUT,
   }
 end
 

@@ -4,6 +4,7 @@ local animation_player = require 'scaled_markdown.core.image.animation_player'
 local frame_encoding = require 'scaled_markdown.core.image.frame_encoding'
 local frame_window = require 'scaled_markdown.core.image.frame_window'
 local image_cache = require 'scaled_markdown.core.image.image_cache'
+local video_decoder = require 'scaled_markdown.core.image.video_decoder'
 local video_frames = require 'scaled_markdown.core.image.video_frames'
 
 local CHUNK_FRAMES = 12
@@ -26,6 +27,7 @@ local CATCH_UP_RATIO = 0.9
 
 ---@class VideoStreamStateProps
 ---@field props VideoStreamProps
+---@field decoder VideoDecoderProps
 ---@field frame_rate number
 ---@field spans VideoChunkSpanProps[]
 ---@field is_converting table<integer, boolean>
@@ -144,6 +146,7 @@ local function convert(stream, index)
   video_frames.convert {
     encode = stream.props.encode,
     span = span,
+    decoder = stream.decoder,
     is_wanted = function() return is_wanted(stream) end,
     on_done = function(frames, failure)
       stream.is_converting[index] = nil
@@ -182,6 +185,7 @@ end
 function video_stream.start(props)
   video_stream.pull {
     props = props,
+    decoder = video_decoder.new(),
     frame_rate = math.min(
       props.encode.video_frame_rate,
       animation_player.MAX_FRAME_RATE

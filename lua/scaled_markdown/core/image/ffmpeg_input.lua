@@ -2,7 +2,7 @@ local LOG_LEVEL_OPTION = '-v'
 local ERRORS_ONLY_LEVEL = 'error'
 
 ---@class ffmpeg_input
-local ffmpeg_input = {}
+local ffmpeg_input = { STANDARD_OUTPUT = 'pipe:1' }
 
 ---@param executable string
 ---@return string[]

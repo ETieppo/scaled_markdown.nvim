@@ -93,7 +93,7 @@ Videos are silent by default. `videos = { sound = { enabled = true } }` plays th
 
 ### Memory and processor use
 
-- A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing.
+- A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing. In WezTerm and with the Kitty protocol, one ffmpeg reads on through the whole video, waits while enough frames are ready, and is closed after ten seconds without a request.
 - Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays.
 - Playing sends one frame at a time, only while the picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed.
 - With sixel, a picture that is scrolled partly off or covered by a window pauses; with the Kitty protocol it plays on, and one shown in two windows is sent once. Both pause under the popup menu, the command line or a long message.
