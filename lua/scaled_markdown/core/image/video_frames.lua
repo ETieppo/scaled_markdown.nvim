@@ -6,11 +6,11 @@ local conversion_warning =
 local ffmpeg_input = require 'scaled_markdown.core.image.ffmpeg_input'
 local file_reader = require 'scaled_markdown.core.file.file_reader'
 local jpeg_frames = require 'scaled_markdown.core.image.jpeg_frames'
-local numbered_files = require 'scaled_markdown.core.file.numbered_files'
 local png_frames = require 'scaled_markdown.core.image.png_frames'
 local raw_frames = require 'scaled_markdown.core.image.raw_frames'
 local temporary_directory =
   require 'scaled_markdown.core.file.temporary_directory'
+local video_decoder = require 'scaled_markdown.core.image.video_decoder'
 
 local MAX_ENCODERS = 8
 local BATCH_FRAMES = 2
@@ -24,13 +24,14 @@ local MISSING_FRAMES_FAILURE = 'converted frames are missing'
 ---@class VideoFramesProps
 ---@field encode MotionEncodeProps
 ---@field span VideoSpanProps
+---@field decoder? VideoDecoderProps
 ---@field is_wanted fun(): boolean
 ---@field on_done fun(frames: string[]?, failure: string?)
 
 ---@class WholeFrameFormatProps
 ---@field SCALE_SUFFIX string
----@field FILES NumberedFilesProps
----@field output_arguments fun(directory: string): string[]
+---@field END_MARKER string
+---@field output_arguments fun(): string[]
 ---@field build fun(content: string, props: MotionEncodeProps): string
 
 ---@class video_frames
@@ -54,10 +55,9 @@ end
 
 ---@param props MotionEncodeProps
 ---@param span VideoSpanProps
----@param directory string
+---@param scale_suffix string
 ---@return string[]
-local function build_extract_command(props, span, directory)
-  local format = resolve_whole_format(props) or raw_frames
+local function build_input_command(props, span, scale_suffix)
   local command = ffmpeg_input.quiet_command(props.ffmpeg)
   vim.list_extend(command, {
     '-noaccurate_seek',
@@ -71,13 +71,20 @@ local function build_extract_command(props, span, directory)
       span.frame_rate,
       props.width,
       props.height,
-      format.SCALE_SUFFIX
+      scale_suffix
     ),
-    '-frames:v',
-    tostring(span.frame_count),
   })
-  vim.list_extend(command, format.output_arguments(directory))
   return command
+end
+
+---@param props MotionEncodeProps
+---@param span VideoSpanProps
+---@param directory string
+---@return string[]
+local function build_extract_command(props, span, directory)
+  local command = build_input_command(props, span, raw_frames.SCALE_SUFFIX)
+  vim.list_extend(command, { '-frames:v', tostring(span.frame_count) })
+  return vim.list_extend(command, raw_frames.output_arguments(directory))
 end
 
 ---@param directory string
@@ -146,7 +153,36 @@ local function encode(props, directory, frame_count, finish)
 end
 
 ---@param props VideoFramesProps
+---@param format WholeFrameFormatProps
+local function decode_whole(props, format)
+  local decoder = props.decoder or video_decoder.new()
+  local command =
+    build_input_command(props.encode, props.span, format.SCALE_SUFFIX)
+  decoder.read {
+    command = vim.list_extend(command, format.output_arguments()),
+    end_marker = format.END_MARKER,
+    span = props.span,
+    is_wanted = props.is_wanted,
+    on_done = function(contents, failure)
+      local frames = contents
+        and vim.tbl_map(
+          ---@param content string
+          ---@return string
+          function(content) return format.build(content, props.encode) end,
+          contents
+        )
+      props.on_done(frames, failure)
+    end,
+  }
+end
+
+---@param props VideoFramesProps
 function video_frames.convert(props)
+  local whole_format = resolve_whole_format(props.encode)
+  if whole_format then
+    decode_whole(props, whole_format)
+    return
+  end
   local directory = temporary_directory.create()
 
   ---@param frames string[]?
@@ -160,19 +196,6 @@ function video_frames.convert(props)
   conversion_process.run(command, function(result)
     if result.code ~= 0 then
       finish(nil, conversion_warning.describe(command, result))
-      return
-    end
-    local whole_format = resolve_whole_format(props.encode)
-    if whole_format then
-      finish(
-        vim.tbl_map(
-          ---@param content string
-          ---@return string
-          function(content) return whole_format.build(content, props.encode) end,
-          numbered_files.read_all(whole_format.FILES, directory)
-        ),
-        nil
-      )
       return
     end
     local frame_count =
