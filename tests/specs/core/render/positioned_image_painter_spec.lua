@@ -17,6 +17,7 @@ local terminal_capability =
   require 'scaled_markdown.core.terminal.terminal_capability'
 
 local PAYLOAD = '\27Pq#0~\27\\'
+local PLACEHOLDER_PAYLOAD = '\27_Ga=f;AAAA\27\\'
 local IMAGE_COLUMNS = 4
 local IMAGE_ROWS = 2
 
@@ -593,5 +594,109 @@ spec.describe('positioned image painter', function()
     positioned_image_painter.request_damage_check()
     positioned_image_painter.paint()
     expect.equal(#sent, 3, 'sent when the cursor leaves its row')
+  end)
+
+  spec.it('draws a positioned image beside placeholders', function()
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    positioned_image_painter.reset()
+    ---@type integer[]
+    local painted_ids = {}
+    positioned_image_painter.set_painted_listener(function(placements)
+      painted_ids = vim.tbl_map(
+        ---@param placement ScreenImagePlacementProps
+        ---@return integer
+        function(placement) return placement.image_id end,
+        placements
+      )
+    end)
+    local sent = capture_terminal_output()
+    local placeholder_id = graphics_image_registry.register_placeholder(
+      PLACEHOLDER_PAYLOAD,
+      IMAGE_COLUMNS,
+      IMAGE_ROWS
+    )
+    local buf, image_id = place_image(2)
+    image_placement_registry.add(
+      buf,
+      { row = 6, col = 0, image_id = placeholder_id }
+    )
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    expect.equal(#sent, 1, 'drawn once')
+    expect.falsy(
+      sent[1]:find(PLACEHOLDER_PAYLOAD, 1, true),
+      'no placeholder at a screen position'
+    )
+    table.sort(painted_ids)
+    expect.deep_equal(painted_ids, { placeholder_id, image_id }, 'both play')
+    positioned_image_painter.paint()
+    expect.equal(#sent, 1, 'not drawn again in the same place')
+  end)
+
+  spec.it('clears beside placeholders only for a moved image', function()
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    positioned_image_painter.reset()
+    capture_terminal_output()
+    local placeholder_id = graphics_image_registry.register_placeholder(
+      PLACEHOLDER_PAYLOAD,
+      IMAGE_COLUMNS,
+      IMAGE_ROWS
+    )
+    local buf, image_id = place_image(10)
+    image_placement_registry.add(
+      buf,
+      { row = 2, col = 0, image_id = placeholder_id }
+    )
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    local commands = capture_editor_commands()
+    image_placement_registry.clear(buf)
+    image_placement_registry.add(
+      buf,
+      { row = 10, col = 0, image_id = image_id }
+    )
+    positioned_image_painter.paint()
+    expect.falsy(vim.tbl_contains(commands, 'mode'), 'placeholder left')
+    vim.fn.winrestview { topline = 2, lnum = 2 }
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    expect.truthy(vim.tbl_contains(commands, 'mode'), 'image moved')
+  end)
+
+  spec.it('reports when the last placeholder leaves the screen', function()
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    positioned_image_painter.reset()
+    local painted_count = 0
+    positioned_image_painter.set_painted_listener(
+      function(placements) painted_count = #placements end
+    )
+    local placeholder_id = graphics_image_registry.register_placeholder(
+      PLACEHOLDER_PAYLOAD,
+      IMAGE_COLUMNS,
+      IMAGE_ROWS
+    )
+    image_placement_registry.add(
+      vim.api.nvim_get_current_buf(),
+      { row = 2, col = 0, image_id = placeholder_id }
+    )
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    expect.equal(painted_count, 1, 'on screen')
+    vim.fn.winrestview { topline = 50, lnum = 50 }
+    vim.cmd.redraw()
+    positioned_image_painter.paint()
+    expect.equal(painted_count, 0, 'gone')
   end)
 end)

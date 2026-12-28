@@ -136,6 +136,21 @@ spec.describe('config_store', function()
     end
   end)
 
+  spec.it('rejects a video format it does not know', function()
+    for _, format in ipairs { 'png', '', 1 } do
+      expect.fails(
+        function()
+          config_store.setup(
+            invalid_config { videos = { format = format } },
+            {}
+          )
+        end,
+        'videos.format',
+        'invalid format ' .. tostring(format)
+      )
+    end
+  end)
+
   spec.it('accepts a video frame rate that is not whole', function()
     local config = config_store.setup({ videos = { frame_rate = 23.976 } }, {})
     expect.equal(config.videos.frame_rate, 23.976, 'frame rate')

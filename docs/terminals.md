@@ -26,6 +26,8 @@ With sixel, keep these limits in mind:
 
 WezTerm draws headings and pictures with sixel and plays videos as JPEG, through the iTerm2 image protocol, because it draws JPEG several times faster. The icon on such a video uses the Kitty graphics protocol. Inside tmux, or with `terminal.graphics_protocol = 'sixel'`, videos play in sixel there too.
 
+A build of WezTerm that draws Kitty placeholders can use both: with `terminal.graphics_protocol = 'kitty_placeholder'` and `videos.format = 'jpeg'`, headings and pictures live in the text and videos play as JPEG. Such a video is drawn at its screen position, so it follows the rules of [sixel](#sixel) when it is scrolled partly off or covered, and while one is in view, playing or not, the whole screen is cleared and redrawn each time it moves, for example on each scroll. Until it first plays, it shows a still in sixel, with 256 colors. Without `videos.format`, videos are PNG there, which keeps every color exact but is several times larger and slower. `videos.format` changes nothing in other terminals or inside tmux.
+
 ## tmux
 
 The `graphics` renderer also works inside tmux. With sixel terminals, the plugin hands the image to tmux, which keeps it in the pane and redraws it on its own; no tmux option is changed. tmux only remembers the last 20 images and counts each frame of an animation as one, so while something plays it forgets the others. With `set -g focus-events on` in `tmux.conf`, the plugin draws them again when you come back to the window. With Kitty and Ghostty (tmux 3.3 or newer), images are sent straight through the terminal connection, with no temporary files, so they work over SSH too. In that case the plugin:

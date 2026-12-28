@@ -2,6 +2,7 @@ local DEFAULT_CONFIG = require 'scaled_markdown.core.config.default_config'
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
+local VIDEO_FORMAT_ENUM = require 'scaled_markdown.core.enums.video_format_enum'
 local config_cascade = require 'scaled_markdown.core.config.config_cascade'
 local keys_validation = require 'scaled_markdown.core.config.keys_validation'
 local legacy_config = require 'scaled_markdown.core.config.legacy_config'
@@ -26,6 +27,12 @@ end
 ---@return boolean
 local function is_valid_graphics_protocol(protocol)
   return vim.tbl_contains(vim.tbl_values(GRAPHICS_PROTOCOL_ENUM), protocol)
+end
+
+---@param format any
+---@return boolean
+local function is_valid_video_format(format)
+  return vim.tbl_contains(vim.tbl_values(VIDEO_FORMAT_ENUM), format)
 end
 
 ---@param max_width any
@@ -82,6 +89,12 @@ local function validate_config(config)
     config.videos.frame_rate,
     is_valid_video_frame_rate,
     ('a number of at least %d'):format(MIN_VIDEO_FRAME_RATE)
+  )
+  vim.validate(
+    'videos.format',
+    config.videos.format,
+    is_valid_video_format,
+    'a VideoFormatEnum value'
   )
   vim.validate('videos.sound', config.videos.sound, 'table')
   vim.validate('videos.sound.enabled', config.videos.sound.enabled, 'boolean')

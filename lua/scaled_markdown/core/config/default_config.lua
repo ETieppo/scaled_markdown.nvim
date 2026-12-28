@@ -1,6 +1,7 @@
 local GRAPHICS_PROTOCOL_ENUM =
   require 'scaled_markdown.core.enums.graphics_protocol_enum'
 local RENDERER_ENUM = require 'scaled_markdown.core.enums.renderer_enum'
+local VIDEO_FORMAT_ENUM = require 'scaled_markdown.core.enums.video_format_enum'
 
 ---@type ConfigProps
 local DEFAULT_CONFIG = {
@@ -42,6 +43,7 @@ local DEFAULT_CONFIG = {
   videos = {
     ffmpeg = 'ffmpeg',
     frame_rate = 12,
+    format = VIDEO_FORMAT_ENUM.AUTO,
     sound = {
       enabled = false,
       command = 'mpv',

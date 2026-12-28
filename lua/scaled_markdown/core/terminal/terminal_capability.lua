@@ -3,6 +3,7 @@ local GRAPHICS_PROTOCOL_ENUM =
 local TERM_PROGRAM_ENUM = require 'scaled_markdown.core.enums.term_program_enum'
 local TERMINAL_NAME_ENUM =
   require 'scaled_markdown.core.enums.terminal_name_enum'
+local VIDEO_FORMAT_ENUM = require 'scaled_markdown.core.enums.video_format_enum'
 local config_store = require 'scaled_markdown.core.config.config_store'
 local terminal_query = require 'scaled_markdown.core.terminal.terminal_query'
 local tmux_client = require 'scaled_markdown.core.terminal.tmux_client'
@@ -232,11 +233,20 @@ function terminal_capability.is_detecting()
     and terminal_capability.protocol() == GRAPHICS_PROTOCOL_ENUM.NONE
 end
 
+---@param protocol GraphicsProtocolEnum
+---@return boolean
+local function allows_jpeg(protocol)
+  if protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER then
+    return config_store.get().videos.format == VIDEO_FORMAT_ENUM.JPEG
+  end
+  return protocol == GRAPHICS_PROTOCOL_ENUM.SIXEL
+    and read_configured_protocol() == GRAPHICS_PROTOCOL_ENUM.AUTO
+end
+
 ---@return boolean
 function terminal_capability.shows_jpeg()
   local capability = terminal_capability.detect()
-  return read_configured_protocol() == GRAPHICS_PROTOCOL_ENUM.AUTO
-    and capability.protocol == GRAPHICS_PROTOCOL_ENUM.SIXEL
+  return allows_jpeg(capability.protocol)
     and not capability.is_inside_tmux
     and terminal_query.identity().name == TERMINAL_NAME_ENUM.WEZTERM
 end

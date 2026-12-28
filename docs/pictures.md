@@ -96,9 +96,9 @@ Videos are silent by default. `videos = { sound = { enabled = true } }` plays th
 - A video is converted 12 frames at a time, in the background, a little ahead of where it plays, so a paused video or one off screen soon converts nothing.
 - Its frames are kept up to about 64 MB: a video that fits loops from memory, and a longer one drops frames that have played and converts them again when it loops, which keeps several processor cores busy for as long as it plays.
 - Playing sends one frame at a time, only while the picture is on screen, and only once the terminal has read the one before: a terminal that cannot draw them all shows fewer frames a second, at the same speed.
-- With sixel, a picture that is scrolled partly off or covered by a window pauses; with the Kitty protocol it plays on, and one shown in two windows is sent once. Both pause under the popup menu, the command line or a long message.
+- With sixel, or a video played as JPEG, a picture that is scrolled partly off or covered by a window pauses, and one shown in two windows is sent for each; with the Kitty protocol it plays on, and is sent once. Both pause under the popup menu, the command line or a long message.
 - Frames count toward the same 128 MB as the pictures, so many animations evict older pictures rather than add up; a picture on screen is never evicted for them, and an animated image that does not fit plays the frames that do.
-- A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. With the Kitty protocol frames are PNG, which is several times larger: a 1000 pixel wide video measured about 800 KB a frame, and the busiest ones played below 12 frames a second. `images.animate = false` keeps every picture still.
+- A frame of a 600 pixel wide video is 30 to 100 KB of sixel depending on how busy it is: two such videos measured about 830 KB a second, and busy ones can pass 2 MB a second. With the Kitty protocol frames are PNG, which is several times larger: a 1000 pixel wide video measured about 800 KB a frame, and the busiest ones played below 12 frames a second. In WezTerm, `videos.format = 'jpeg'` avoids that, see [WezTerm](terminals.md#wezterm). `images.animate = false` keeps every picture still.
 
 ## Files that change or fail
 

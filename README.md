@@ -163,6 +163,7 @@ require('scaled_markdown').setup({
   videos = {
     ffmpeg = 'ffmpeg',
     frame_rate = 12,
+    format = 'auto',
     sound = {
       enabled = false,
       command = 'mpv',
@@ -192,6 +193,7 @@ require('scaled_markdown').setup({
 | `images.smooth_scroll`                                      | Scroll past pictures a row at a time                                                             |
 | `videos.ffmpeg`                                             | The ffmpeg command                                                                               |
 | `videos.frame_rate`                                         | Frames a video plays each second, at least 1. Lowered by itself when it cannot keep up           |
+| `videos.format`                                             | `jpeg` plays videos as JPEG in WezTerm with `kitty_placeholder`. `auto` follows the protocol     |
 | `videos.sound.enabled`                                      | Play the sound of a video you start. Off by default, needs mpv                                   |
 | `videos.sound.command`                                      | The mpv command                                                                                  |
 

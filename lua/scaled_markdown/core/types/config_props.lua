@@ -42,6 +42,7 @@
 ---@class VideosProps
 ---@field ffmpeg? string
 ---@field frame_rate? number
+---@field format? VideoFormatEnum
 ---@field sound? VideoSoundProps
 
 ---@class LinkKeysProps
