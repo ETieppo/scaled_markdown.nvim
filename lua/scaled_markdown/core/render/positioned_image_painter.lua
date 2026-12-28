@@ -140,7 +140,7 @@ local function clear_and_redraw() vim.cmd(CLEAR_AND_REDRAW_COMMAND) end
 ---@param screen_placements ScreenImagePlacementProps[]
 local function repaint_all(entries, signature, screen_placements)
   if #entries == 0 and next(painted_cells_by_entry) == nil then
-    positioned_image_painter.reset()
+    forget_painted()
     return
   end
   local has_dropped = drops_painted_entry(entries)
@@ -158,38 +158,52 @@ local function repaint_all(entries, signature, screen_placements)
   remember_painted(entries, screen_placements)
   needs_repaint = false
   needs_damage_check = false
-  report_painted(screen_placements)
 end
 
+---@param screen_placement ScreenImagePlacementProps
+---@return boolean
+local function is_placeholder(screen_placement)
+  local image = graphics_image_registry.positioned(screen_placement.image_id)
+  return image ~= nil and image.shown_payload ~= nil
+end
+
+---@param screen_placements ScreenImagePlacementProps[]
 ---@return ScreenImagePlacementProps[]
-local function show_placeholders()
-  local screen_placements = screen_image_geometry.collect()
-  local images = build_images(screen_placements)
+local function show_placeholders(screen_placements)
+  ---@type ScreenImagePlacementProps[]
+  local placeholders = {}
+  ---@type ScreenImagePlacementProps[]
+  local drawn_placements = {}
+  for _, screen_placement in ipairs(screen_placements) do
+    local group = is_placeholder(screen_placement) and placeholders
+      or drawn_placements
+    group[#group + 1] = screen_placement
+  end
+  local images = build_images(placeholders)
   if images ~= '' then vim.api.nvim_ui_send(synchronized_frame.wrap(images)) end
-  return screen_placements
+  return drawn_placements
 end
 
 ---@return boolean is_changed
 ---@return string[] entries
----@return ScreenImagePlacementProps[] screen_placements
+---@return ScreenImagePlacementProps[] drawn_placements
 local function paint_changed()
   local protocol = terminal_capability.protocol()
-  if protocol ~= GRAPHICS_PROTOCOL_ENUM.SIXEL then
-    forget_painted()
-    report_painted(
-      protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER
-          and show_placeholders()
-        or {}
-    )
+  if protocol == GRAPHICS_PROTOCOL_ENUM.NONE then
+    positioned_image_painter.reset()
     return true, {}, {}
   end
   local screen_placements = screen_image_geometry.collect()
+  local drawn_placements = show_placeholders(screen_placements)
   local entries =
-    vim.tbl_map(positioned_image_painter.entry_of, screen_placements)
+    vim.tbl_map(positioned_image_painter.entry_of, drawn_placements)
   local signature = table.concat(entries, SIGNATURE_SEPARATOR)
   local is_changed = signature ~= painted_signature or needs_repaint
-  if is_changed then repaint_all(entries, signature, screen_placements) end
-  return is_changed, entries, screen_placements
+  if is_changed then repaint_all(entries, signature, drawn_placements) end
+  if is_changed or protocol == GRAPHICS_PROTOCOL_ENUM.KITTY_PLACEHOLDER then
+    report_painted(screen_placements)
+  end
+  return is_changed, entries, drawn_placements
 end
 
 function positioned_image_painter.paint()

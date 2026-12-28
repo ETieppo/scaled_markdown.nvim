@@ -153,6 +153,38 @@ spec.describe('terminal_capability', function()
     expect.falsy(terminal_capability.shows_jpeg(), 'no jpeg')
   end)
 
+  spec.it('shows jpeg beside placeholders when asked to', function()
+    for _, case in ipairs {
+      { format = 'jpeg', version = 'WezTerm 20261224', shows_jpeg = true },
+      { format = 'auto', version = 'WezTerm 20261224', shows_jpeg = false },
+      { format = 'jpeg', version = 'kitty(0.40.0)', shows_jpeg = false },
+      { format = 'jpeg', version = 'ghostty 1.4.0', shows_jpeg = false },
+    } do
+      plugin_session.start {
+        renderer = 'plain',
+        terminal = { graphics_protocol = KITTY_PLACEHOLDER },
+        videos = { format = case.format },
+      }
+      report_version(case.version)
+      expect.equal(
+        terminal_capability.shows_jpeg(),
+        case.shows_jpeg,
+        case.format .. ' in ' .. case.version
+      )
+    end
+  end)
+
+  spec.it('shows no jpeg beside placeholders inside tmux', function()
+    set_environment(TMUX_ENVIRONMENT)
+    plugin_session.start {
+      renderer = 'plain',
+      terminal = { graphics_protocol = KITTY_PLACEHOLDER },
+      videos = { format = 'jpeg' },
+    }
+    report_version 'WezTerm 20261224'
+    expect.falsy(terminal_capability.shows_jpeg(), 'no jpeg')
+  end)
+
   spec.it('uses sixel when the terminal reports it', function()
     set_environment { TERM = 'foot' }
     terminal_query.handle_response(SIXEL_ATTRIBUTES_RESPONSE)

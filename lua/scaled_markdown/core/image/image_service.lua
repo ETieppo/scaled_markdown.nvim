@@ -101,8 +101,20 @@ function image_service.is_available()
     and CONVERTER_BY_PROTOCOL[terminal_capability.protocol()] ~= nil
 end
 
+---@param request ImageRequestProps
+---@return boolean
+local function plays_in_jpeg(request)
+  return image_source.is_video(request.source.path)
+    and image_motion.is_moving(request)
+    and terminal_capability.shows_jpeg()
+end
+
+---@param request ImageRequestProps
 ---@return ImageConverterProps
-local function resolve_converter()
+local function resolve_converter(request)
+  if plays_in_jpeg(request) then
+    return CONVERTER_BY_PROTOCOL[GRAPHICS_PROTOCOL_ENUM.SIXEL]
+  end
   return CONVERTER_BY_PROTOCOL[terminal_capability.protocol()]
     or CONVERTER_BY_PROTOCOL[GRAPHICS_PROTOCOL_ENUM.SIXEL]
 end
@@ -175,7 +187,7 @@ end
 local function finish(conversion, directory, command, result)
   local request, box = conversion.request, conversion.box
   pending_keys[conversion.key] = nil
-  if conversion.converter ~= resolve_converter() then
+  if conversion.converter ~= resolve_converter(request) then
     temporary_directory.remove(directory)
     return
   end
@@ -254,7 +266,7 @@ local function resolve_conversion(request)
     request = request,
     box = box,
     cell_size = cell_size,
-    converter = resolve_converter(),
+    converter = resolve_converter(request),
   }
 end
 

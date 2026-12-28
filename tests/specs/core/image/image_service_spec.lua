@@ -447,6 +447,64 @@ spec.describe('image_service', function()
     image_service.clear_cache()
   end)
 
+  spec.it('places only a jpeg video on the screen in kitty', function()
+    stub.replace(process_runner, 'run_async', fake_run_async)
+    stub.replace(image_animator, 'start', function() end)
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    stub.replace(terminal_capability, 'shows_jpeg', function() return true end)
+    stub.replace(
+      terminal_capability,
+      'keeps_pictures_still',
+      function() return false end
+    )
+    ---@type table<string, boolean>
+    local is_sixel_by_path = { ['/clip.mp4'] = true, ['/cat.gif'] = false }
+    for path, is_sixel in pairs(is_sixel_by_path) do
+      image_service.clear_cache()
+      commands = {}
+      local request = fake_request(MAX_COLUMNS)
+      request.source = { path = path, reader = 'any', version = '1' }
+      request.motion = { autoplay = true, loop = false }
+      image_service.request(request)
+      vim.wait(CONVERSION_WAIT_MS, function() return #commands > 0 end)
+      vim.wait(SETTLE_MS)
+      local last_command = table.concat(commands[#commands], ' ')
+      expect.equal(last_command:find('sixel:', 1, true) ~= nil, is_sixel, path)
+    end
+    image_service.clear_cache()
+  end)
+
+  spec.it('keeps a still jpeg video in the text in kitty', function()
+    stub.replace(process_runner, 'run_async', fake_run_async)
+    stub.replace(
+      terminal_capability,
+      'protocol',
+      function() return 'kitty_placeholder' end
+    )
+    stub.replace(terminal_capability, 'shows_jpeg', function() return true end)
+    stub.replace(
+      terminal_capability,
+      'keeps_pictures_still',
+      function() return false end
+    )
+    plugin_session.start { renderer = 'plain', images = { animate = false } }
+    image_service.clear_cache()
+    commands = {}
+    local request = fake_request(MAX_COLUMNS)
+    request.source = { path = '/clip.mp4', reader = 'mov', version = '1' }
+    request.motion = { autoplay = true, loop = false }
+    image_service.request(request)
+    vim.wait(CONVERSION_WAIT_MS, function() return #commands > 0 end)
+    vim.wait(SETTLE_MS)
+    local last_command = table.concat(commands[#commands], ' ')
+    expect.falsy(last_command:find('sixel:', 1, true), 'not positioned')
+    image_service.clear_cache()
+  end)
+
   spec.it('needs a sixel terminal', function()
     plugin_session.start { renderer = 'plain' }
     spec.skip_unless(
